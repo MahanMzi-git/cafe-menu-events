@@ -27,6 +27,10 @@ export function RouteScroll() {
     document.title = pageTitles[location.pathname] ?? pageTitles[routes.home];
     const pathChanged = previousPath.current !== location.pathname;
     previousPath.current = location.pathname;
+    // Event category fragments are filter state, not in-page scroll destinations.
+    const isEventCategory = (location.pathname === routes.events || location.pathname === routes.eventsAlias)
+      && ['#all', '#kids', '#arts', '#music'].includes(location.hash);
+    if (!pathChanged && isEventCategory) return;
     let pendingFrame = 0;
     // Gallery content and event selection synchronize from the URL in effects.
     // A second frame lets that render finish before looking up the destination.

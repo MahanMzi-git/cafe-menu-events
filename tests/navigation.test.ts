@@ -4,6 +4,7 @@ import { BrowserRouter, Link } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RouteScroll } from '../src/components/RouteScroll';
 import { MenuPage } from '../src/pages/MenuPage';
+import { EventsPage } from '../src/pages/EventsPage';
 
 describe('static page navigation scroll compatibility', () => {
   let container: HTMLDivElement;
@@ -71,6 +72,29 @@ describe('static page navigation scroll compatibility', () => {
     root = createRoot(container);
     flushFrames();
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it.each(['/events.html', '/events-curves.html'])('keeps the scroll position when filtering categories on %s', async (pathname) => {
+    const scrollIntoView = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { configurable: true, value: scrollIntoView });
+    window.history.replaceState(null, '', pathname);
+    try {
+      await act(async () => root.render(createElement(BrowserRouter, null,
+        createElement(RouteScroll), createElement(EventsPage))));
+      flushFrames();
+      scrollTo.mockClear();
+      scrollIntoView.mockClear();
+      for (const category of ['kids', 'arts', 'music', 'all']) {
+        await act(async () => (container.querySelector(`#category-tab-${category}`) as HTMLButtonElement).click());
+        flushFrames();
+        expect(window.location.hash).toBe(`#${category}`);
+        expect(container.querySelector(`#${category}`)?.hasAttribute('hidden')).toBe(false);
+        expect(scrollIntoView).not.toHaveBeenCalled();
+        expect(scrollTo).not.toHaveBeenCalled();
+      }
+    } finally {
+      Reflect.deleteProperty(HTMLElement.prototype, 'scrollIntoView');
+    }
   });
 
   it('reveals a menu search destination excluded by the current category filter', async () => {
