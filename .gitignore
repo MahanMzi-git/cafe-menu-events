@@ -1,1 +1,7 @@
 node_modules/
+dist/
+.tmp-*/
+.codex/
+.impeccable/config.local.json
+.impeccable/review/
+*.tmp

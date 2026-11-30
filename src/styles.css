@@ -1,0 +1,85 @@
+@import "tailwindcss" source(none);
+@source "./";
+@source "../index.html";
+@source "../menu.html";
+@source "../events.html";
+@source "../events-curves.html";
+@source "../shop.html";
+
+@theme {
+  --color-paper: #f4ead7;
+  --color-cream: #fffdf7;
+  --color-tea: #2a1912;
+  --color-red: #a83a28;
+  --color-pistachio: #667344;
+  --color-ink: #4a3a30;
+  --color-events-blue: #365a8c;
+  --color-sand: #ead6bb;
+  --color-tan: #c8ae8d;
+  --color-linen: #d9c4a7;
+  --color-ivory: #fff8ed;
+  --color-events-deep: #082a40;
+  --color-events-ink: #16364b;
+  --color-navy: #102b4c;
+  --color-shop-paper: #f8f0e5;
+  --color-gold: #c69a54;
+  --color-wine: #642e38;
+  --font-display: Rakkas, serif;
+  --font-body: "Markazi Text", serif;
+  --font-shop: "Markazi Text", serif;
+}
+
+@font-face {
+  font-family: "Markazi Text";
+  src: url('./assets/fonts/MarkaziText.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400 700;
+}
+
+@font-face {
+  font-family: Rakkas;
+  src: url('./assets/fonts/Rakkas.woff2') format('woff2');
+  font-display: swap;
+  font-weight: 400;
+}
+
+/* Only document defaults live here. Component layout and state use utilities. */
+@layer base {
+  :root {
+    font-family: var(--font-body);
+    color: var(--color-tea);
+    background: var(--color-paper);
+    font-synthesis: none;
+    line-height: 1.5;
+  }
+
+  html {
+    overflow-x: clip;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    min-width: 0;
+    overflow-x: clip;
+    background: var(--color-paper);
+  }
+
+  a { color: inherit; }
+  button, input, select { font: inherit; }
+  main[id="main"] { scroll-margin-top: 5rem; }
+
+  :is(a, button, input, select, summary):focus-visible {
+    outline: 3px solid var(--color-events-blue);
+    outline-offset: 3px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      scroll-behavior: auto !important;
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+  }
+}

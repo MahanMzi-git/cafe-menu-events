@@ -1,84 +1,50 @@
 # Khane Cinadia
 
-A Persian RTL cafe website for Khane Cinadia, a warm neighborhood space for coffee, conversation, reading, and intimate cultural events.
+Khane Cinadia is a Persian RTL cafe, events, and jewelry gallery site. The active frontend is a React + Vite + TypeScript application with Tailwind CSS v4 and stable static HTML entry points for local hosting and GitHub Pages.
 
-<p align="center">
-<img src="cafe-menu-events-main/assets/images/project-preview-final.png" width="100%">
-</p>
+## Routes
 
-## Features
+- `index.html` — cinematic cafe home, featured menu, events, story, and reservation demo
+- `menu.html` — full 54-item menu with nine category filters
+- `events.html` — event catalog with hash-driven category navigation
+- `events-curves.html` — preserved events alias route
+- `shop.html` — editorial jewelry gallery with women/men categories, search, and contact links
 
-- RTL Persian interface with a nostalgic Iranian visual direction
-- Coffee shop menu with coffee, drinks, cakes, and pastries
-- Featured menu with 14 popular items and a separate menu.html page with the confirmed menu
-- Upcoming live music, poetry, and coffee workshop events
-- Cafe story section and image-led editorial layout
-- Reservation request form for tables and events
-- Responsive layout for desktop and mobile screens
-- Accessible navigation, labels, focus states, and reduced-motion support
-
-## Cinematic Build
-
-The production `index.html` and the standalone page in `cafe-menu-events-main/` both serve the cinematic experience. One muted video element is reused for the intro and hero. The optimized H.264 intro is 488 KB, with a 45 KB WebP poster; this makes its first frame available quickly on slower connections. Reduced-motion visitors receive a paused intro video. The 357 KB story video loads when it approaches the viewport, pauses when out of view, and stays paused for reduced-motion visitors unless they choose playback. Both pages share the same video and poster assets. Menu, home, and store entry actions are available, and Escape remains the keyboard exit.
-
-Scrolling expands the darkened hero video across the entire viewport behind the header, logo, and navigation. The Persian sentence “سینا و نادیا / یک زوج هنری” is centered independently over it. Reduced motion keeps this composition static with manual playback available.
-
-## Tech Stack
-
-The November 26 performance pass adds responsive WebP menu/event images, locally hosted WOFF2 fonts, deferred event-category images and cached hero animation geometry. See [PERFORMANCE.md](PERFORMANCE.md) for exact before/after asset sizes and verification scope.
-
-This lightweight static website uses HTML5, CSS3, and vanilla JavaScript. Images are loaded from Unsplash. No build step or package installation is required.
-
-## Run Locally
-
-From the repository root, serve the cinematic build:
+## Development
 
 ```powershell
-python -m http.server 8000
+npm install
+npm run dev
 ```
 
-Then open http://localhost:8000. The root entry uses the same tested cinematic build as the standalone folder. See `cafe-menu-events-main/README.md` for the video lifecycle, fallback, accessibility, and asset details.
+Open the Vite URL shown in the terminal. The app keeps the local `/index.html`, `/menu.html`, `/events.html`, `/events-curves.html`, and `/shop.html` URLs so the existing static links remain usable.
 
-## Project Structure
-
-- `index.html` - production entry for GitHub Pages, referencing the shared cinematic assets
-- `cafe-menu-events-main/index.html` - standalone entry with folder-relative asset paths
-- `cafe-menu-events-main/styles.css` - shared visual system, layout, and responsive styles
-- `cafe-menu-events-main/script.js` - shared video, hero, navigation, menu, and reservation interactions
-- `cafe-menu-events-main/assets/media/cinadia-hero.mp4` - supplied cinematic video
-- Root-level `styles.css` and `script.js` - earlier files retained for reference; not loaded by the production entry
-
-The two HTML entries contain the same page content. When updating the standalone entry, keep the root entry synchronized and prefix its three local asset paths with `cafe-menu-events-main/`.
-
-## Shared responsive navigation
-
-The house, menu, events, and jewelry shop share `cafe-menu-events-main/shared-header.js` and `shared-header.css`, including the standalone café entries and the retained shop test page. The menu button remains visible beside the home and search controls at every width, with its icon and accessible label reflecting whether navigation is open. Below 700px it opens a viewport-constrained dropdown, choosing above or below the header according to available space. Escape restores focus to the button; outside clicks, link selection, and opening search dismiss the mobile menu. Search and navigation never remain open together. Resizing clears the mobile state. At 700px and above, the button manually opens or closes the existing single-row navigation below the header; downward scrolling still hides that row, while upward scrolling or keyboard focus restores it. Reduced motion disables navigation transitions. The shop keeps its gallery search, gallery contact, category routes, and collection controls.
-
-## Jewelry store preview
-
-Open `shop.html` for the Sinadia jewelry category page. Both café intro “فروشگاه” links open this route. It uses the approved sapphire / cream reference, exactly four reusable arched category cards, and local Markazi Text fonts. Category links are bookmarkable through `?category=necklaces`, `rings`, `bracelets`, and `earrings`.
-
-Shop styling uses locally compiled Tailwind CSS, with `shop:` utilities, no global Preflight, and one shared SVG architectural arch for image clipping and gold outlines. To change Shop styling, run the following from the repository root:
+## Verification
 
 ```powershell
-npm ci
+npm run typecheck
+npm test
 npm run build
+npm run build:pages
+npm run check:build -- dist /cafe-menu-events/
 ```
 
-Use `npm run watch:shop` while editing. The generated `cafe-menu-events-main/shop.css` is committed and served directly; visitors and the café/menu/events pages need no Node runtime. The only Tailwind development dependencies are exact matching versions 4.3.5 of `tailwindcss` and `@tailwindcss/cli`.
+`npm run build:pages` emits the GitHub Pages variant with `/cafe-menu-events/` as its base path. Images and local fonts are resolved through the Vite base URL helper in `src/lib/assets.ts`.
 
-No product inventory or prices were supplied. Each category currently provides its own collection heading and a link to the existing gallery Instagram for current models and availability. See `SHOP-DESIGN.md` for the route's visual contract and `assets/jewelry/PROVENANCE.md` for the reference-image crop sources and their resolution limits.
+For a root build, run `npm run build` followed by `npm run check:build`. The checker verifies all five generated pages, their script/style references, CSS font/media references, and every literal public media path in the React content and components, including lazy-loaded images.
 
-## Live Demo
+## GitHub Pages deployment
 
-https://mahanmzi-git.github.io/cafe-menu-events/
+The **Verify and deploy frontend** workflow in `.github/workflows/pages.yml` verifies pull requests and automatically deploys successful pushes to `main`. A manual dispatch on `main` can redeploy the current version. It installs the lockfile dependencies, runs typecheck and tests, builds the Pages variant, validates its assets, and uploads only `dist/`. Pull requests cannot deploy. The repository's Pages source must be **GitHub Actions**.
 
-## Reservation Note
+Each deployment publishes `deployment.json` with its commit SHA and Actions run ID, so the live version can be checked against the successful workflow. The base path is `/cafe-menu-events/`; change the build command and validation argument together if the repository path changes.
 
-The reservation form is currently a front-end demo. It shows local confirmation feedback and does not send or store real reservations.
+## Architecture
 
-## License
+Shared chrome lives in `src/components/`, page experiences in `src/pages/`, domain types in `src/types/`, and typed local fixtures in `src/content/`. The local fixtures are intentionally shaped as future Django REST Framework data, but this repository does not implement a backend, admin panel, reservation persistence, inventory, cart, or checkout.
 
-This project is provided for the Khane Cinadia website concept.
+Layout, responsive breakpoints, typography, and interaction states use Tailwind utilities in the React markup, including the cinematic home scene and curved event masthead. `src/styles.css` is limited to Tailwind theme tokens, local font declarations, and document-wide accessibility defaults. Semantic class names remain as navigation and test hooks; they do not own CSS rules. Tailwind scans only `src/` and the five active HTML entries, excluding legacy references and build artifacts. `tests/styling.test.ts` guards this boundary.
 
-The latest compact-navigation, dedicated-menu, hero-text-fit, and blue-event updates were checked in Chromium at 320, 390, 563, and 1440 CSS pixels. All 14 prices, menu navigation, return links, video text bounds across four scroll positions, and menu-page overflow passed; no JavaScript errors were reported. External stock images may fail when their host is unavailable.
+See [docs/frontend-architecture.md](docs/frontend-architecture.md), [docs/frontend-migration-report.md](docs/frontend-migration-report.md), and [docs/frontend-migration-skills.md](docs/frontend-migration-skills.md) for the architecture record, verification report, and skill provenance.
+
+The retained `cafe-menu-events-main/` folder and original assets remain available as reference material and attribution records. `docs/backend-admin-audit.md`, when present in a downstream checkout, remains the original discovery record and should not be removed.
