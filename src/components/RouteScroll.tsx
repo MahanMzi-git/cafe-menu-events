@@ -1,0 +1,46 @@
+import { useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { routes } from '../app/routes';
+
+const pageTitles: Record<string, string> = {
+  [routes.home]: 'خانه سینادیا',
+  [routes.menu]: 'منو | خانه سینادیا',
+  [routes.events]: 'ایونت‌ها | خانه سینادیا',
+  [routes.eventsAlias]: 'ایونت‌ها | خانه سینادیا',
+  [routes.shop]: 'گالری زیورآلات | سینادیا'
+};
+
+/** Apply static-page scroll semantics after React has rendered the destination. */
+export function RouteScroll() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const previousPath = useRef<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const section = params.get('homeSection');
+    if ((location.pathname === routes.home || location.pathname === '/') && (section === 'menu' || section === 'events')) {
+      params.delete('homeSection');
+      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash || `#${section}` }, { replace: true });
+      return;
+    }
+    document.title = pageTitles[location.pathname] ?? pageTitles[routes.home];
+    const pathChanged = previousPath.current !== location.pathname;
+    previousPath.current = location.pathname;
+    let pendingFrame = 0;
+    // Gallery content and event selection synchronize from the URL in effects.
+    // A second frame lets that render finish before looking up the destination.
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = requestAnimationFrame(() => {
+        let id = location.hash.slice(1);
+        try { id = decodeURIComponent(id); } catch { /* Keep malformed fragments literal. */ }
+        const target = id ? document.getElementById(id) : null;
+        if (target) target.scrollIntoView({ block: 'start', behavior: 'instant' });
+        else if (pathChanged) window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      });
+    });
+    return () => cancelAnimationFrame(pendingFrame);
+  }, [location.key, location.pathname, location.hash, location.search, navigate]);
+
+  return null;
+}

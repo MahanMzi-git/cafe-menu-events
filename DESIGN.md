@@ -1,3 +1,38 @@
+---
+name: Khane Cinadia
+description: Persian RTL cafe, cultural events, and jewelry gallery
+colors:
+  paper: "#f4ead7"
+  cream: "#fffdf7"
+  tea: "#2a1912"
+  saffron-red: "#a83a28"
+  pistachio: "#667344"
+  ink: "#4a3a30"
+  events-blue: "#365a8c"
+  shop-navy: "#102b4c"
+  shop-paper: "#f8f0e5"
+  shop-gold: "#c69a54"
+typography:
+  display:
+    fontFamily: "Rakkas, serif"
+    fontWeight: 400
+  body:
+    fontFamily: "Markazi Text, serif"
+    lineHeight: 1.5
+rounded:
+  control: "999px"
+  field: "0.4rem"
+components:
+  button-primary:
+    backgroundColor: "{colors.saffron-red}"
+    textColor: "{colors.cream}"
+    rounded: "{rounded.control}"
+    padding: "0.55rem 1.1rem"
+  shop-button:
+    backgroundColor: "{colors.shop-navy}"
+    textColor: "{colors.shop-paper}"
+---
+
 # Design
 
 <!-- impeccable:design-schema 1 -->
@@ -6,7 +41,7 @@
 
 Khane Cinadia uses a 1960s Tehran neighbourhood-cafe ephemera world: cream paper, saffron red, pistachio green, dark tea brown, and crisp old-print typography. Printed menu cards and event notices feel collected rather than digitally generic.
 
-## Palette
+## Colors
 
 - Paper: #F4EAD7
 - White: #FFFDF7
@@ -15,6 +50,8 @@ Khane Cinadia uses a 1960s Tehran neighbourhood-cafe ephemera world: cream paper
 - Pistachio: #667344
 - Ink: #4A3A30
 - Events blue: #365A8C (muted event CTA); event section uses the supplied blue Persian rug image
+
+The active React stylesheet defines these cafe colors in `src/styles.css` under `@theme`. Layout, typography, responsive behavior, and component states are expressed with Tailwind utilities in `src/pages/` and `src/components/`; the stylesheet contains only theme tokens, fonts, and document-wide defaults. Jewelry surfaces retain their distinct navy (#102B4C), warm paper (#F8F0E5), and gold (#C69A54) palette. Preserve that distinction when extending shared components.
 
 ## Typography
 
@@ -50,3 +87,16 @@ Event cards use white surfaces over the supplied rug, compact 108–144px minimu
 
 ## Featured printed menu
 Home favorites use three accessible RTL category tabs, compact name/price lists, and a cinnamon latte feature. All 14 confirmed prices remain intact. The supplied red Persian textile is restricted to a decorative left gutter, keeping the cream reading surface clear. Full-menu navigation remains available.
+
+## Components
+
+These values describe the active React implementation in `src/styles.css`, `src/components/SiteChrome.tsx`, and `src/pages/`; the preceding legacy notes preserve the original design intent where migration parity is still under review.
+
+- **Buttons:** primary actions use saffron red with cream text, pill corners, `0.55rem 1.1rem` padding, and a minimum height of `2.75rem`. Hover and focus darken the primary background to #7C2D22. Outline actions inherit the surrounding foreground color.
+- **Keyboard focus:** links, buttons, inputs, selects, and summaries use a `3px` events-blue outline with a `3px` offset. Keep focus visible on every surface.
+- **Navigation:** shared site chrome contains the brand, search, home action, and menu toggle. The home header is transparent over the cinematic scene; other cafe routes retain the paper surface. Jewelry navigation keeps the gallery palette.
+- **Tabs and filters:** controls wrap at narrow widths and maintain a `2.75rem` minimum height. Selected cafe tabs use tea brown and cream; gallery audience tabs use navy and warm paper. Keep selected states and keyboard behavior synchronized.
+- **Menu rows:** cream reading surfaces pair local images with names, category text, and isolated price numerals. The typed content contains 54 full-menu items across nine categories and 14 homepage favorites; the earlier 14-item dedicated-menu note is historical.
+- **Event cards:** local artwork, Persian titles, date/time, descriptions, and reservation links remain together. Cards adapt from multiple columns to one on narrow viewports.
+- **Fields:** reservation inputs and selects use cream surfaces, tea-brown text, `0.4rem` corners, and a `2.75rem` minimum height. Every field retains a visible label; demo submission feedback must explicitly avoid claiming a real booking.
+- **Media:** retain the supplied hero video, muted best-effort autoplay, conditional manual play action, visibility pausing, and static readable reduced-motion alternative. Animation timing and viewport parity still require rendered verification; documentation is not proof that those checks passed.
