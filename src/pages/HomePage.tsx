@@ -261,7 +261,7 @@ export function HomePage() {
             <SiteHeader active="home" />
             <div className="hero-visual absolute inset-0 z-0 grid place-items-center motion-reduce:overflow-hidden">
               <div ref={heroFrameRef} className="hero-frame relative h-[min(44.1svh,428px)] w-[min(47.88vw,617px)] origin-center overflow-hidden rounded-[2px]
-                border border-cream shadow-[0_24px_70px_#2a191233] will-change-transform max-[720px]:h-[41.58svh]
+                shadow-[0_24px_70px_#2a191233] will-change-transform max-[720px]:h-[41.58svh]
                 max-[720px]:w-[calc((100%_-_28px)*.63)] motion-reduce:h-full! motion-reduce:w-full!
                 motion-reduce:transform-none! motion-reduce:filter-none!">
                 <div className={`hero-media absolute inset-0 z-0 bg-tea after:pointer-events-none after:absolute after:inset-0
@@ -279,8 +279,12 @@ export function HomePage() {
               text-center text-cream [&>*]:[grid-area:1/1] [&_h1]:m-0 [&_h1]:max-w-[820px] [&_h1]:font-display
               [&_h1]:font-normal [&_h1]:leading-[1.5] [&_h1]:text-balance [&_h1]:[text-shadow:0_3px_26px_#190e096b]
               motion-reduce:transform-none motion-reduce:opacity-100">
-              <p ref={englishMessageRef} className="hero-opening m-0 text-[clamp(1rem,2vw,1.6rem)] leading-[1.3] tracking-normal text-balance text-cream
-                transition-none motion-reduce:hidden" lang="en" dir="ltr">Where flowers bloom and memories live.</p>
+              <p ref={englishMessageRef} className="hero-opening relative isolate m-0 max-w-[min(43vw,560px)] font-verse text-[clamp(1.3rem,2.6vw,2.08rem)] font-normal leading-[2.4] tracking-normal text-balance text-cream
+                before:pointer-events-none before:absolute before:-inset-x-8 before:-inset-y-6 before:z-[-1] before:bg-[radial-gradient(ellipse_at_center,#130e0bbf_0%,#130e0b80_45%,#130e0b00_75%)] before:content-[''] [text-shadow:0_2px_6px_#130e0bb3]
+                transition-none max-[720px]:max-w-[calc((100vw_-_28px)*.57)] max-[720px]:text-[clamp(.75rem,3.1vw,1.3rem)] motion-reduce:hidden" lang="fa" dir="rtl">
+                <span className="block whitespace-nowrap">عشق بود کان هنر، عشق بود معدن زر</span>
+                <span className="block whitespace-nowrap">دوست شود جلوه از آن پوست شود پر زر</span>
+              </p>
               <div ref={persianMessageRef} className="hero-message origin-center opacity-0 motion-reduce:transform-none! motion-reduce:opacity-100!">
                 <h1 id="hero-title">سینا و نادیا<br />یک زوج هنری</h1>
               </div>
