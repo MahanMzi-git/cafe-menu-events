@@ -1,0 +1,91 @@
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import { useLocation } from 'react-router-dom';
+import { events, resolveEvent } from '../content/events';
+import { cafeContact } from '../content/contact';
+
+export function Reservation() {
+  const location = useLocation();
+  const requestedEvent = resolveEvent(new URLSearchParams(location.search).get('event') || '')?.id || '';
+  const [event, setEvent] = useState(requestedEvent);
+  const [request, setRequest] = useState('');
+  const summaryRef = useRef<HTMLTextAreaElement>(null);
+  const [status, setStatus] = useState('');
+  const [today] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  });
+
+  useEffect(() => {
+    setEvent(requestedEvent);
+    setRequest('');
+    setStatus('');
+  }, [requestedEvent]);
+
+  useEffect(() => {
+    if (request) summaryRef.current?.focus();
+  }, [request]);
+
+  function submit(formEvent: FormEvent<HTMLFormElement>) {
+    formEvent.preventDefault();
+    const data = new FormData(formEvent.currentTarget);
+    const name = String(data.get('name') || '').trim();
+    const selectedEvent = resolveEvent(String(data.get('event') || ''));
+    const guests = Number(data.get('guests') || 1).toLocaleString('fa-IR');
+    const date = String(data.get('date'));
+    const dateLabel = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long' }).format(new Date(`${date}T12:00:00`));
+    setRequest([
+      'درخواست رزرو در خانه سینادیا',
+      `نام: ${name}`,
+      `تلفن تماس: ${String(data.get('phone')).trim()}`,
+      `برنامه: ${selectedEvent?.title || 'رزرو میز'}`,
+      `تاریخ درخواستی: ${dateLabel}`,
+      `ساعت درخواستی: ${String(data.get('time'))}`,
+      `تعداد نفرات: ${guests}`,
+    ].join('\n'));
+    setStatus('خلاصه آماده است. برای هماهنگی با کافه تماس بگیرید؛ رزرو پس از تأیید کافه قطعی می‌شود.');
+  }
+
+  async function copyRequest() {
+    try {
+      await navigator.clipboard.writeText(request);
+      setStatus('خلاصه کپی شد. برای هماهنگی رزرو با کافه تماس بگیرید.');
+    } catch {
+      summaryRef.current?.focus();
+      summaryRef.current?.select();
+      setStatus('کپی خودکار در دسترس نیست؛ متن انتخاب‌شده را دستی کپی کنید و با کافه تماس بگیرید.');
+    }
+  }
+
+  return <section className="section reserve mx-auto grid max-w-none grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] gap-[clamp(2rem,8vw,8rem)]
+    bg-wine px-4 py-20 text-cream [&>div]:mx-auto [&>div]:max-w-[550px] [&_form]:mx-auto [&_form]:grid
+    [&_form]:w-full [&_form]:max-w-[550px] [&_form]:gap-[.9rem] [&_.eyebrow]:text-sand [&_label]:grid
+    [&_label]:gap-[.3rem] [&_legend]:grid [&_legend]:gap-[.3rem] [&_input]:min-h-11 [&_input]:w-full
+    [&_input]:rounded-[.4rem] [&_input]:border [&_input]:border-sand [&_input]:bg-cream [&_input]:px-[.7rem]
+    [&_input]:py-2 [&_input]:text-tea [&_select]:min-h-11 [&_select]:w-full [&_select]:rounded-[.4rem]
+    [&_select]:border [&_select]:border-sand [&_select]:bg-cream [&_select]:px-[.7rem] [&_select]:py-2
+    [&_select]:text-tea max-[700px]:grid-cols-1 max-[700px]:gap-8 max-[700px]:py-14 [&_h2]:m-0 [&_h2]:font-display
+    [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2] [&_h2]:text-balance" id="reserve">
+    <div><h2>برای میزتان هماهنگ کنید</h2><p id="reservation-help">جزئیات درخواستتان را آماده کنید و با کافه تماس بگیرید. ظرفیت و زمان برنامه‌ها در تماس بررسی می‌شود و رزرو پس از تأیید کافه قطعی است.</p><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={cafeContact.phoneHref}>تماس با کافه: <bdi className="ms-2">{cafeContact.phoneLabel}</bdi></a></div>
+    <form onSubmit={submit} aria-describedby="reservation-help" onChange={() => { setRequest(''); setStatus(''); }}>
+      <label>انتخاب ایونت<select name="event" value={event} onChange={(e) => setEvent(e.target.value)}><option value="">فقط رزرو میز</option>{events.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+      <label>نام و نام خانوادگی<input name="name" autoComplete="name" required pattern=".*\S.*" maxLength={100} placeholder="نام و نام خانوادگی…" /></label>
+      <label>شماره تلفن<input name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="۰۹۱۲۳۴۵۶۷۸۹…" /></label>
+      <div className="form-grid grid min-w-0 grid-cols-2 gap-3 max-[360px]:grid-cols-1"><label className="min-w-0">تاریخ درخواستی<input className="min-w-0" name="date" type="date" min={today} required /></label><label className="min-w-0">ساعت درخواستی<input className="min-w-0" name="time" type="time" required /></label></div>
+      <fieldset><legend>تعداد نفرات</legend><div className="guest-options flex gap-[.4rem] [&_label]:block! [&_input]:absolute [&_input]:opacity-0 [&_span]:grid
+        [&_span]:size-11 [&_span]:cursor-pointer [&_span]:place-items-center [&_span]:rounded-[.4rem] [&_span]:border
+        [&_span]:border-sand [&_input:checked+span]:bg-cream [&_input:checked+span]:text-wine [&_input:focus-visible+span]:outline-3 [&_input:focus-visible+span]:outline-ivory [&_input:focus-visible+span]:outline-offset-3 max-[400px]:grid
+        max-[400px]:grid-cols-[repeat(3,2.75rem)]">{[1, 2, 3, 4, 5, 6].map((count) => <label key={count}><input type="radio" name="guests" value={count} defaultChecked={count === 1} /><span>{count.toLocaleString('fa-IR')}</span></label>)}</div></fieldset>
+      <button className="button primary inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
+        py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
+        motion-reduce:transition-none border-transparent bg-red text-cream hover:bg-[#7c2d22]
+        focus-visible:bg-[#7c2d22]" type="submit">آماده کردن درخواست</button>
+      {request && <div className="grid min-w-0 gap-3">
+        <label>خلاصهٔ درخواست<textarea ref={summaryRef} className="min-h-56 w-full rounded-[.4rem] border border-sand bg-cream p-3 text-tea" readOnly value={request} /></label>
+        <button className="min-h-11 cursor-pointer rounded-full border border-sand px-4 py-2 hover:bg-cream hover:text-wine" type="button" onClick={copyRequest}>کپی جزئیات درخواست</button>
+        <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-cream px-4 py-2 text-wine underline underline-offset-4" href={cafeContact.phoneHref}>تماس برای هماهنگی رزرو <bdi className="ms-2">{cafeContact.phoneLabel}</bdi></a>
+      </div>}
+      <p className="form-status m-0 min-h-[1.7rem] text-ivory" role="status" aria-live="polite">{status}</p>
+    </form>
+  </section>;
+}

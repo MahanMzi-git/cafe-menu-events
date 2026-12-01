@@ -8,6 +8,7 @@ import { ShopPage } from './pages/ShopPage';
 import { RouteScroll } from './components/RouteScroll';
 import { basenameFromBaseUrl, routes } from './app/routes';
 import './styles.css';
+import './styles/restoration.css';
 function App() {
   return (
     <Routes>
