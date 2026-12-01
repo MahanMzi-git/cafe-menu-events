@@ -25,6 +25,7 @@
   --color-gold: #c69a54;
   --color-wine: #642e38;
   --font-display: Rakkas, serif;
+  --font-verse: "Noto Nastaliq Urdu", serif;
   --font-body: "Markazi Text", serif;
   --font-shop: "Markazi Text", serif;
 }
@@ -40,6 +41,14 @@
   font-family: Rakkas;
   src: url('./assets/fonts/Rakkas.woff2') format('woff2');
   font-display: swap;
+  font-weight: 400;
+}
+
+@font-face {
+  font-family: "Noto Nastaliq Urdu";
+  src: url('./assets/fonts/NotoNastaliqUrdu.woff2') format('woff2');
+  font-display: swap;
+  font-style: normal;
   font-weight: 400;
 }
 
