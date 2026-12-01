@@ -1,0 +1,24 @@
+{
+  "checkedFiles": 2919,
+  "altered": [
+    ".tmp-preview-persistent.log",
+    "dist\\events-curves.html",
+    "dist\\events.html",
+    "dist\\index.html",
+    "dist\\menu.html",
+    "dist\\shop.html",
+    "src\\pages\\HomePage.tsx"
+  ],
+  "missing": [
+    "dist\\assets\\Katibeh-Regular-BsimsYS5.ttf",
+    "dist\\assets\\main-Bv-n77ai.js",
+    "dist\\assets\\main-yjFuLgoW.css"
+  ],
+  "added": [
+    ".tmp-hero-stage\\HomePage.tsx",
+    "dist\\assets\\main-BWoI3U81.js",
+    "dist\\assets\\main-C0ou6yzf.css",
+    "dist\\assets\\NotoNastaliqUrdu-Dwq0hh_J.woff2"
+  ],
+  "dependencyAndGitDirectoriesExcluded": true
+}

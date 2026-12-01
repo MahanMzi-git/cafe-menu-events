@@ -1,0 +1,40 @@
+/* Match the public menu's active category and headline red from restoration.css.
+   Shared accent-token aliases are overridden only while the café menu is active. */
+.menu-theme {
+  --olive: #8b3023;
+  --dark-olive: #7c2d22;
+  --menu-soft: #f3e5df;
+  --menu-soft-border: #e3c8bc;
+}
+.menu-theme ::selection {
+  color: var(--olive);
+  background: #ecd3c8;
+}
+.menu-theme .sidebar .nav-link.active,
+.menu-theme .bottom-nav .active {
+  background: var(--olive);
+}
+.menu-theme .more-nav .active,
+.menu-theme .avatar,
+.menu-theme .availability:not(.unavailable) {
+  color: var(--olive);
+  background: var(--menu-soft);
+}
+.menu-theme .availability:not(.unavailable):hover {
+  background: #ead5cb;
+}
+.menu-theme .mobile-brand,
+.menu-theme .source-price {
+  color: var(--olive);
+}
+.menu-theme .icon-button:not(:disabled):hover {
+  background: #8b302310;
+}
+.menu-theme .upload-label {
+  background: var(--menu-soft);
+  border-color: var(--menu-soft-border);
+}
+.menu-theme .upload-label:focus-within,
+.menu-theme :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline-color: var(--olive);
+}

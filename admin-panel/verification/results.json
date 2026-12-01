@@ -1,0 +1,324 @@
+{
+  "results": [
+    {
+      "width": 320,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 320,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 320,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 320,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 320,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 320,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 360,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 360,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 360,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 360,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 360,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 360,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 375,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 375,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 375,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 375,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 375,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 375,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 390,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 390,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 390,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 390,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 390,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 390,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 414,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 414,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 414,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 414,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 414,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 414,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 430,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 430,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 430,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 430,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 430,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 430,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 768,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 768,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 768,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 768,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 768,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 768,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 1024,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 1024,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 1024,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 1024,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 1024,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 1024,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 1280,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 1280,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 1280,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 1280,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 1280,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 1280,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "width": 1440,
+      "route": "dashboard",
+      "result": "passed"
+    },
+    {
+      "width": 1440,
+      "route": "menu",
+      "result": "passed"
+    },
+    {
+      "width": 1440,
+      "route": "events",
+      "result": "passed"
+    },
+    {
+      "width": 1440,
+      "route": "collections",
+      "result": "passed"
+    },
+    {
+      "width": 1440,
+      "route": "content",
+      "result": "passed"
+    },
+    {
+      "width": 1440,
+      "route": "settings",
+      "result": "passed"
+    },
+    {
+      "orientation": "844x390",
+      "result": "passed"
+    },
+    {
+      "orientation": "1024x768",
+      "result": "passed"
+    },
+    {
+      "orientation": "768x1024",
+      "result": "passed"
+    },
+    {
+      "interactions": "desktop/mobile navigation, search, notifications, category filter, empty state, featured, availability, reorder, validation, image upload, menu CRUD, category create/delete guard, event CRUD/status, collection CRUD/status, content edit, settings validation/save, modal Escape/focus, reduced motion, reload",
+      "result": "passed"
+    }
+  ],
+  "errors": [],
+  "consoleErrors": [],
+  "failedRequests": [],
+  "externalRequests": []
+}

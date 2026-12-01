@@ -1,0 +1,21 @@
+{
+  "name": "sinadia-admin-panel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --configLoader runner --host 127.0.0.1 --port 5178 --strictPort",
+    "build": "vite build --configLoader runner",
+    "preview": "vite preview --configLoader runner --host 127.0.0.1 --port 5178 --strictPort",
+    "verify": "node tools/verify.mjs && node tools/verify-gallery.mjs && node tools/verify-categories.mjs",
+    "verify:boundaries": "node tools/check-boundaries.cjs"
+  },
+  "dependencies": {
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "5.0.4",
+    "vite": "7.1.12"
+  }
+}
