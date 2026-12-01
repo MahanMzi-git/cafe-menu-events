@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { SiteHeader, Footer } from '../components/SiteChrome';
-import { events, resolveEvent } from '../content/events';
-import { getFeaturedMenu, menuCategories } from '../content/menu';
+import { events } from '../content/events';
+import { MenuCard } from '../components/MenuCard';
+import { Reservation } from '../components/Reservation';
+import { getFeaturedMenu } from '../content/menu';
 import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
 
@@ -254,17 +255,17 @@ export function HomePage() {
         </div>
       </div>}
       <div aria-hidden={intro} inert={intro}>
+      <SiteHeader active="home" />
       <main id="main">
         <section ref={heroRef} className="hero cinematic-hero relative isolate block min-h-[168svh] overflow-clip bg-tea text-cream
           max-[720px]:min-h-[130svh] motion-reduce:min-h-0! motion-reduce:p-0" id="hero">
           <div className="hero-stage sticky top-0 h-svh w-full overflow-hidden motion-reduce:relative motion-reduce:min-h-[560px]">
-            <SiteHeader active="home" />
             <div className="hero-visual absolute inset-0 z-0 grid place-items-center motion-reduce:overflow-hidden">
               <div ref={heroFrameRef} className="hero-frame relative h-[min(44.1svh,428px)] w-[min(47.88vw,617px)] origin-center overflow-hidden rounded-[2px]
                 border border-cream shadow-[0_24px_70px_#2a191233] will-change-transform max-[720px]:h-[41.58svh]
                 max-[720px]:w-[calc((100%_-_28px)*.63)] motion-reduce:h-full! motion-reduce:w-full!
                 motion-reduce:transform-none! motion-reduce:filter-none!">
-                <div className={`hero-media absolute inset-0 z-0 bg-tea after:pointer-events-none after:absolute after:inset-0
+                <div className={`hero-media absolute inset-0 z-0 bg-tea after:pointer-events-none after:absolute after:inset-0 after:z-[2]
                   after:bg-[linear-gradient(180deg,#130e0ba3,#130e0b8f_48%,#130e0bad)] after:content-[''] [&_video]:absolute
                   [&_video]:inset-0 [&_video]:z-[1] [&_video]:block [&_video]:size-full [&_video]:object-cover
                   [&_video]:object-center max-[720px]:[&_video]:object-[58%_50%] [&.is-failed_video]:hidden
@@ -319,18 +320,10 @@ export function HomePage() {
               <button key={id} id={`featured-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls="featured-panel" onClick={() => setTab(id)} onKeyDown={(event) => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); if (event.key === 'Home' || event.key === 'End') { const next = event.key === 'Home' ? 'coffee' : 'tea'; setTab(next); document.getElementById(`featured-tab-${next}`)?.focus(); } else moveFeaturedTab(id, event.key === 'ArrowLeft' ? 1 : -1); }}>{label}</button>
             )}
           </div>
-          <div className="menu-list grid gap-2" id="featured-panel" role="tabpanel" aria-labelledby={`featured-tab-${tab}`}>
-            {featured.map((item) => <article className="menu-row grid min-h-[142px] grid-cols-[84px_1fr_auto] items-center gap-4 border border-sand bg-cream p-2
-              [&_img]:size-[84px] [&_img]:object-cover [&_h3]:m-0 [&_h3]:text-[1.55rem] [&_p]:my-[.1rem]
-              [&_p]:text-pistachio [&_strong]:text-[1.35rem] [&_strong]:tabular-nums [&_strong_small]:text-[.75rem]
-              [&_strong_small]:font-normal max-[900px]:min-h-[106px] max-[700px]:min-h-[86px]
-              max-[700px]:grid-cols-[68px_1fr_auto] max-[700px]:gap-[.65rem] max-[700px]:[&_img]:size-[68px]
-              max-[700px]:[&_h3]:text-[1.3rem] max-[700px]:[&_p]:text-[.9rem] max-[700px]:[&_strong]:text-[1.05rem]" key={item.id}>
-              <img src={assetUrl(item.image)} alt="" loading="lazy" width="160" height="160" />
-              <div><h3>{item.name}</h3><p>{item.description || menuCategories[item.category]}</p></div>
-              <strong><bdi dir="ltr">{item.price}</bdi><small> تومان</small></strong>
-            </article>)}
+          <div className="menu-list printed-featured-grid" id="featured-panel" role="tabpanel" aria-labelledby={`featured-tab-${tab}`}>
+            {featured.map((item) => <MenuCard item={item} showDescription={false} key={item.id} />)}
           </div>
+          <div className="popular-footer"><Link to={routes.menu}>دیدن منوی کامل ←</Link></div>
         </section>
         <section className="section events-preview mx-auto max-w-none bg-events-blue px-4 py-20 text-cream max-[700px]:py-14
           [&>.section-heading]:mx-auto [&>.section-heading]:max-w-[1160px] [&>.event-grid]:mx-auto
@@ -342,6 +335,7 @@ export function HomePage() {
           <div className="event-grid grid grid-cols-4 gap-4 max-[900px]:grid-cols-2 max-[700px]:grid-cols-1">{events.map((event) => <article className="event-card flex min-w-0 flex-col overflow-hidden rounded-[.4rem] bg-cream text-tea [&_img]:aspect-[1.1]
             [&_img]:w-full [&_img]:object-cover [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div]:gap-2 [&>div]:p-4
             [&_h3]:m-0 [&_h3]:text-[1.65rem] [&_h2]:m-0 [&_h2]:text-[1.65rem] [&_p]:m-0" key={event.id}>
+            <div className="event-day" aria-hidden="true"><strong>{event.dateLabel.split(' ')[0]}</strong><span>{event.dateLabel.split(' ')[1]}</span></div>
             <img src={assetUrl(event.image)} alt={event.alt} loading="lazy" width="320" height="240" />
             <div><p className="event-date text-[.95rem] text-events-blue">{event.dateLabel} · {event.time}</p><h3>{event.title}</h3><p>{event.description}</p>
               <Link className="text-link mt-auto underline underline-offset-[3px]" to={`${routes.home}?event=${encodeURIComponent(event.id)}#reserve`}>رزرو این برنامه ←</Link>
@@ -356,7 +350,7 @@ export function HomePage() {
           [&_h2]:text-balance" id="story">
           <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video muted loop playsInline controls poster={assetUrl('/assets/cafe/media/cinadia-story-poster.webp')}>
             <source src={assetUrl('/assets/cafe/media/landingpage-video.mp4')} type="video/mp4" />
-          </video></div>
+          </video><img className="story-frame" src={assetUrl('/assets/cafe/images/story-gold-frame.webp')} alt="" width="420" height="620" /></div>
           <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>یک خانه برای با هم بودن</h2><p>سینادیا از دلِ گفت‌وگو و هنر شکل گرفت؛ جایی که هر فنجان شروع یک مکث تازه است.</p><blockquote>«برای کمی ماندن، همیشه جا هست.»</blockquote></div>
         </section>
         <Reservation />
@@ -365,57 +359,4 @@ export function HomePage() {
       </div>
     </div>
   );
-}
-
-function Reservation() {
-  const location = useLocation();
-  const requestedEvent = resolveEvent(new URLSearchParams(location.search).get('event') || '')?.id || '';
-  const [event, setEvent] = useState(requestedEvent);
-  const selectedEvent = resolveEvent(event);
-  const [status, setStatus] = useState('');
-  const [today] = useState(() => {
-    const now = new Date();
-    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  });
-
-  useEffect(() => setEvent(requestedEvent), [requestedEvent]);
-
-  function submit(formEvent: FormEvent<HTMLFormElement>) {
-    formEvent.preventDefault();
-    const data = new FormData(formEvent.currentTarget);
-    const name = String(data.get('name') || '');
-    const selectedEvent = resolveEvent(String(data.get('event') || ''));
-    const guests = Number(data.get('guests') || 1).toLocaleString('fa-IR');
-    const detail = selectedEvent ? ` برای «${selectedEvent.title}» در ${selectedEvent.dateLabel} ساعت ${selectedEvent.time}، برای ${guests} نفر` : ` برای ${guests} نفر`;
-    setStatus(`${name} عزیز، درخواست نمایشی شما${detail} بررسی شد؛ رزرو واقعی ثبت نشده است.`);
-    formEvent.currentTarget.reset();
-    setEvent('');
-  }
-
-  return <section className="section reserve mx-auto grid max-w-none grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] gap-[clamp(2rem,8vw,8rem)]
-    bg-wine px-4 py-20 text-cream [&>div]:mx-auto [&>div]:max-w-[550px] [&_form]:mx-auto [&_form]:grid
-    [&_form]:w-full [&_form]:max-w-[550px] [&_form]:gap-[.9rem] [&_.eyebrow]:text-sand [&_label]:grid
-    [&_label]:gap-[.3rem] [&_legend]:grid [&_legend]:gap-[.3rem] [&_input]:min-h-11 [&_input]:w-full
-    [&_input]:rounded-[.4rem] [&_input]:border [&_input]:border-sand [&_input]:bg-cream [&_input]:px-[.7rem]
-    [&_input]:py-2 [&_input]:text-tea [&_select]:min-h-11 [&_select]:w-full [&_select]:rounded-[.4rem]
-    [&_select]:border [&_select]:border-sand [&_select]:bg-cream [&_select]:px-[.7rem] [&_select]:py-2
-    [&_select]:text-tea max-[700px]:grid-cols-1 max-[700px]:gap-8 max-[700px]:py-14 [&_h2]:m-0 [&_h2]:font-display
-    [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2] [&_h2]:text-balance" id="reserve">
-    <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">گفتن سلام</p><h2>برای میزتان پیام بگذارید</h2><p>این فرم فقط یک پیش‌نمایش تعاملی است و رزرو واقعی ثبت نمی‌کند.</p></div>
-    <form onSubmit={submit}>
-      <label>انتخاب ایونت<select name="event" value={event} onChange={(e) => setEvent(e.target.value)}><option value="">فقط رزرو میز</option>{events.map((item) => <option key={item.id} value={item.id}>{item.title} — {item.dateLabel}، {item.time}</option>)}</select></label>
-      <label>نام و نام خانوادگی<input name="name" autoComplete="name" required placeholder="نام و نام خانوادگی…" /></label>
-      <label>شماره تلفن<input name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="۰۹۱۲۳۴۵۶۷۸۹…" /></label>
-      <div className="form-grid grid grid-cols-2 gap-3"><label>تاریخ<input key={`date-${event}`} name="date" type={selectedEvent ? "text" : "date"} min={selectedEvent ? undefined : today} value={selectedEvent ? selectedEvent.dateLabel : undefined} readOnly={Boolean(selectedEvent)} required /></label><label>ساعت<input key={`time-${event}`} name="time" type={selectedEvent ? "text" : "time"} value={selectedEvent ? selectedEvent.time : undefined} readOnly={Boolean(selectedEvent)} required /></label></div>
-      <fieldset><legend>تعداد نفرات</legend><div className="guest-options flex gap-[.4rem] [&_label]:block! [&_input]:absolute [&_input]:opacity-0 [&_span]:grid
-        [&_span]:size-11 [&_span]:cursor-pointer [&_span]:place-items-center [&_span]:rounded-[.4rem] [&_span]:border
-        [&_span]:border-sand [&_input:checked+span]:bg-cream [&_input:checked+span]:text-wine max-[400px]:grid
-        max-[400px]:grid-cols-[repeat(3,2.75rem)]">{[1, 2, 3, 4, 5, 6].map((count) => <label key={count}><input type="radio" name="guests" value={count} defaultChecked={count === 1} /><span>{count.toLocaleString('fa-IR')}</span></label>)}</div></fieldset>
-      <button className="button primary inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
-        py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-        motion-reduce:transition-none border-transparent bg-red text-cream hover:bg-[#7c2d22]
-        focus-visible:bg-[#7c2d22]" type="submit">درخواست رزرو</button>
-      <p className="form-status m-0 min-h-[1.7rem] text-ivory" role="status" aria-live="polite">{status}</p>
-    </form>
-  </section>;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { events } from '../content/events';
+import { cafeContact } from '../content/contact';
 import { menuCategories, menuItems } from '../content/menu';
 import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
@@ -8,10 +9,15 @@ import { routes } from '../app/routes';
 const normalize = (value: string) => value
   .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u064b-\u065f]/g, '').toLowerCase().trim();
 
-export function SiteHeader({ active = '' }: { active?: string }) {
+export function SiteHeader({ active = '', onGallerySearch }: { active?: string; onGallerySearch?: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [overHero, setOverHero] = useState(active === 'home');
+  const gallery = active === 'shop';
+  const navId = gallery ? 'shop-mobile-nav' : 'main-nav';
+  const homeDestination = active === 'menu' ? `${routes.home}#menu`
+    : active === 'events' ? `${routes.home}#events` : routes.home;
   const headerRef = useRef<HTMLElement>(null);
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
@@ -31,6 +37,7 @@ export function SiteHeader({ active = '' }: { active?: string }) {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         const active = document.activeElement;
+        if (gallery) menuToggleRef.current?.focus();
         if (headerRef.current?.querySelector('.search-panel')?.contains(active)) searchToggleRef.current?.focus();
         else if (headerRef.current?.querySelector('.main-nav')?.contains(active)) menuToggleRef.current?.focus();
         setMenuOpen(false); setSearchOpen(false);
@@ -43,20 +50,39 @@ export function SiteHeader({ active = '' }: { active?: string }) {
     };
     window.addEventListener('keydown', onKeyDown);
     document.addEventListener('click', onClick);
-    return () => { window.removeEventListener('keydown', onKeyDown); document.removeEventListener('click', onClick); };
+    document.addEventListener('pointerdown', onClick);
+    return () => { window.removeEventListener('keydown', onKeyDown); document.removeEventListener('click', onClick); document.removeEventListener('pointerdown', onClick); };
   }, []);
 
   useEffect(() => { setMenuOpen(false); setSearchOpen(false); }, [location.key]);
 
-  return <header data-home={active === 'home'} ref={headerRef} className="site-header group/header sticky top-4 z-30 mx-auto mt-4 grid max-w-[1160px] grid-cols-[auto_auto] items-center
-    gap-4 rounded-full border border-linen bg-paper/91 px-4 py-[.7rem] shadow-[0_8px_24px_#2a191226]
-    backdrop-blur-[12px] max-[700px]:top-2 max-[700px]:mx-3 max-[700px]:mt-2 max-[400px]:gap-1 max-[400px]:px-2
-    data-[home=true]:absolute data-[home=true]:inset-x-4 data-[home=true]:top-4 data-[home=true]:z-[35]
-    data-[home=true]:m-0 data-[home=true]:mx-auto data-[home=true]:w-[calc(100%_-_2rem)]
-    data-[home=true]:rounded-none data-[home=true]:border-0 data-[home=true]:bg-transparent
-    data-[home=true]:text-cream data-[home=true]:shadow-none data-[home=true]:backdrop-blur-none
-    max-[720px]:data-[home=true]:inset-x-2 max-[720px]:data-[home=true]:w-[calc(100%_-_1rem)]
-    max-[720px]:data-[home=true]:px-2" id="top">
+  useEffect(() => {
+    let previous = Math.max(0, window.scrollY);
+    let distance = 0;
+    let direction = 0;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const y = Math.max(0, window.scrollY);
+      const delta = y - previous;
+      previous = y;
+      setOverHero(active === 'home' && (document.querySelector('.hero')?.getBoundingClientRect().bottom ?? 0) > 100);
+      if (window.innerWidth <= 700 || Math.abs(delta) < 1) return;
+      const nextDirection = Math.sign(delta);
+      if (nextDirection !== direction) distance = 0;
+      direction = nextDirection;
+      distance += Math.abs(delta);
+      if (distance < 12) return;
+      distance = 0;
+      if (direction > 0 && headerRef.current?.querySelector('.main-nav')?.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) return;
+      if (!searchOpen) setMenuOpen(direction < 0);
+    };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); };
+  }, [active, searchOpen]);
+
+  return <header data-home={active === 'home'} data-over-hero={overHero} data-search={searchOpen} ref={headerRef} className={`site-header${gallery ? ' shop-header' : ''}`} id="top">
     <Link className="brand flex min-w-0 items-center gap-[.55rem] no-underline" to={routes.home} aria-label="خانه سینادیا، صفحه اصلی">
       <span className="brand-mark grid size-[2.2rem] place-items-center rounded-full bg-cream
         group-data-[home=true]/header:bg-transparent [&_img]:size-full [&_img]:object-contain" aria-hidden="true"><img src={assetUrl('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="28" height="28" /></span>
@@ -67,30 +93,17 @@ export function SiteHeader({ active = '' }: { active?: string }) {
     <div className="header-actions flex items-center justify-end gap-1">
       <button ref={searchToggleRef} className="icon-button grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-inherit
         no-underline hover:bg-sand focus-visible:bg-sand [&_svg]:size-[1.35rem] [&_svg]:fill-none
-        [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]" type="button" aria-label="جست‌وجو در سایت" aria-expanded={searchOpen} onClick={() => { setSearchOpen((open) => !open); setMenuOpen(false); }}><SearchIcon /></button>
+        [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]" type="button" aria-label={gallery ? 'رفتن به جست‌وجوی گالری' : 'جست‌وجو در سایت'} aria-controls={gallery ? 'shop-search' : 'site-search'} aria-expanded={onGallerySearch ? undefined : searchOpen} onClick={() => { if (onGallerySearch) onGallerySearch(); else setSearchOpen((open) => !open); setMenuOpen(false); }}><SearchIcon /></button>
       <Link className="icon-button grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-inherit
         no-underline hover:bg-sand focus-visible:bg-sand [&_svg]:size-[1.35rem] [&_svg]:fill-none
-        [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]" to={routes.home} aria-label="رفتن به خانه"><HomeIcon /></Link>
-      <button ref={menuToggleRef} className="icon-button menu-button grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent
+        [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]" to={homeDestination} aria-label="رفتن به خانه"><HomeIcon /></Link>
+      <button ref={menuToggleRef} className={`icon-button menu-button${gallery ? ' shop-menu-button' : ''} grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent
         text-inherit no-underline hover:bg-sand focus-visible:bg-sand [&_svg]:size-[1.35rem] [&_svg]:fill-none
-        [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]" type="button" aria-label={menuOpen ? 'بستن فهرست' : 'باز کردن فهرست'} aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => { setMenuOpen((open) => !open); setSearchOpen(false); }}><span className="hamburger grid gap-[.3rem] [&_i]:block [&_i]:h-[2px] [&_i]:w-5 [&_i]:bg-current" aria-hidden="true"><i /><i /></span></button>
+        [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]`} type="button" aria-label={menuOpen ? 'بستن فهرست' : 'باز کردن فهرست'} aria-expanded={menuOpen} aria-controls={navId} onClick={() => { setMenuOpen((open) => !open); setSearchOpen(false); }}><span className="hamburger grid gap-[.3rem] [&_i]:block [&_i]:h-[2px] [&_i]:w-5 [&_i]:bg-current" aria-hidden="true"><i /><i /></span></button>
     </div>
-    <nav id="main-nav" className={`main-nav col-span-full flex max-h-0 gap-[.4rem] overflow-hidden transition-[max-height] duration-250
-      ease-[ease] motion-reduce:transition-none [&.is-open]:max-h-40 [&_a]:rounded-full [&_a]:px-[.9rem]
-      [&_a]:py-[.6rem] [&_a]:text-[1.08rem] [&_a]:no-underline [&_a:hover]:bg-red [&_a:hover]:text-cream
-      [&_a:focus-visible]:bg-red [&_a:focus-visible]:text-cream [&_a.active]:bg-red [&_a.active]:text-cream
-      group-data-[home=true]/header:[&_a:hover]:bg-cream group-data-[home=true]/header:[&_a:hover]:text-tea
-      group-data-[home=true]/header:[&_a:focus-visible]:bg-cream
-      group-data-[home=true]/header:[&_a:focus-visible]:text-tea group-data-[home=true]/header:[&_a.active]:bg-cream
-      group-data-[home=true]/header:[&_a.active]:text-tea max-[700px]:grid max-[700px]:grid-cols-2
-      max-[700px]:[&.is-open]:absolute max-[700px]:[&.is-open]:top-[calc(100%_+_.5rem)]
-      max-[700px]:[&.is-open]:end-0 max-[700px]:[&.is-open]:z-40 max-[700px]:[&.is-open]:grid
-      max-[700px]:[&.is-open]:w-[min(190px,calc(100vw_-_2rem))] max-[700px]:[&.is-open]:max-h-88
-      max-[700px]:[&.is-open]:rounded-[.8rem] max-[700px]:[&.is-open]:border max-[700px]:[&.is-open]:border-linen
-      max-[700px]:[&.is-open]:bg-paper max-[700px]:[&.is-open]:p-[.45rem]
-      max-[700px]:[&.is-open]:shadow-[0_8px_24px_#2a191226] max-[700px]:[&_a]:flex max-[700px]:[&_a]:min-h-11
-      max-[700px]:[&_a]:items-center max-[700px]:[&_a]:rounded-[.45rem]
-      ${menuOpen ? 'is-open' : ''}`} aria-label="فهرست اصلی" aria-hidden={!menuOpen} inert={!menuOpen}>
+    <nav id={navId} className={`main-nav${gallery ? ' shop-mobile-nav' : ''}${menuOpen ? ' is-open' : ''}`} aria-label="فهرست اصلی" aria-hidden={!menuOpen} inert={!menuOpen}
+      onClick={(event) => { if ((event.target as HTMLElement).closest('a')) { setMenuOpen(false); if (gallery) menuToggleRef.current?.focus({ preventScroll: true }); } }}>
+      {gallery && <Link to={routes.home}>خانه</Link>}
       <Link className={active === 'menu' ? 'active' : ''} to={routes.menu}>منو</Link>
       <Link className={active === 'events' ? 'active' : ''} to={routes.events}>رویدادها</Link>
       <Link className={active === 'shop' ? 'active' : ''} to={routes.shop}>گالری زیورآلات</Link>
@@ -121,6 +134,6 @@ export function Footer() {
     [&_div]:flex [&_div]:gap-[.6rem] [&_a]:underline [&_a]:underline-offset-[3px] max-[900px]:block
     max-[900px]:[&_div]:mt-4"><p>خانه سینادیا؛ برای قهوه، گفت‌وگو و کمی ماندن.</p>
     <address className="max-w-[42ch] not-italic">مشهد، بلوار احمدآباد، پاستور، پاستور ۹، پلاک ۴، محلهٔ بهشت<br />ساعت کاری: ۹ تا ۲۳:۱۵</address>
-    <div className="flex-wrap"><a href="tel:+989158585443"><bdi>۰۹۱۵۸۵۸۵۴۴۳</bdi></a><span aria-hidden="true">·</span><a href="https://www.instagram.com/sinadia_artgallery/" target="_blank" rel="noreferrer">اینستاگرام گالری</a></div>
+    <div className="flex-wrap"><a href={cafeContact.phoneHref}><bdi>{cafeContact.phoneLabel}</bdi></a><span aria-hidden="true">·</span><a href="https://www.instagram.com/sinadia_artgallery/" target="_blank" rel="noreferrer">اینستاگرام گالری</a></div>
   </footer>;
 }
