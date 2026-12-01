@@ -1,3 +1,4 @@
+
 name: Verify and deploy frontend
 
 on:
@@ -19,17 +20,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+
+      # Install and verify the main website
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:pages
       - run: npm run check:build -- dist /cafe-menu-events/
+
+      # Build the standalone admin panel
+      - name: Build admin panel
+        run: |
+          npm ci --prefix admin-panel
+          npm run build --prefix admin-panel
+
+      # Copy admin panel into the main deployment folder
+      - name: Add admin panel to deployment
+        run: |
+          mkdir -p dist/admin
+          cp -a admin-panel/dist/. dist/admin/
+
+      # Record deployment information
       - name: Stamp deployment provenance
         run: node -e "require('node:fs').writeFileSync('dist/deployment.json', JSON.stringify({commit:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID}))"
+
+      # Upload the complete website and admin panel
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
