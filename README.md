@@ -19,6 +19,10 @@ npm run dev
 
 Open the Vite URL shown in the terminal. The app keeps the local `/index.html`, `/menu.html`, `/events.html`, `/events-curves.html`, and `/shop.html` URLs so the existing static links remain usable.
 
+## Tech Stack
+
+![Sinadia Tech Stack](public/assets/tech-stack.JPG)
+
 ## Verification
 
 ```powershell
