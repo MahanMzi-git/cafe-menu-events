@@ -1,0 +1,806 @@
+{
+  "categories": [
+    {
+      "id": "coffee",
+      "name": "نوشیدنی‌های گرم بر پایه اسپرسو"
+    },
+    {
+      "id": "hot",
+      "name": "نوشیدنی‌های گرم"
+    },
+    {
+      "id": "cold",
+      "name": "نوشیدنی‌های سرد"
+    },
+    {
+      "id": "shakes",
+      "name": "شیک‌ها"
+    },
+    {
+      "id": "syrups",
+      "name": "شربت‌ها"
+    },
+    {
+      "id": "tea",
+      "name": "چای"
+    },
+    {
+      "id": "herbal",
+      "name": "دمنوش"
+    },
+    {
+      "id": "desserts",
+      "name": "بستنی و کیک"
+    },
+    {
+      "id": "kids",
+      "name": "کودکانه"
+    }
+  ],
+  "menu": [
+    {
+      "id": "coffee-0",
+      "name": "اسپرسو",
+      "category": "coffee",
+      "price": "۱۹۰",
+      "image": "/assets/images/menu/hot-coffee/espresso-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 0
+    },
+    {
+      "id": "coffee-1",
+      "name": "آمریکانو",
+      "description": "اسپرسو، آب داغ",
+      "category": "coffee",
+      "price": "۱۹۵",
+      "image": "/assets/images/menu/hot-coffee/americano-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 1
+    },
+    {
+      "id": "coffee-2",
+      "name": "لاته",
+      "description": "اسپرسو، شیر، فوم شیر",
+      "category": "coffee",
+      "price": "۲۵۵",
+      "image": "/assets/images/menu/hot-coffee/latte-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 2
+    },
+    {
+      "id": "coffee-3",
+      "name": "کاپوچینو",
+      "category": "coffee",
+      "price": "۲۴۵",
+      "image": "/assets/images/menu/hot-coffee/cappuccino-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 3
+    },
+    {
+      "id": "coffee-4",
+      "name": "موکا",
+      "description": "اسپرسو، شیر، شکلات",
+      "category": "coffee",
+      "price": "۳۰۵",
+      "image": "/assets/images/menu/hot-coffee/mocha-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 4
+    },
+    {
+      "id": "coffee-5",
+      "name": "سینامون لاته",
+      "description": "اسپرسو، شیر، دارچین، عسل",
+      "category": "coffee",
+      "price": "۳۲۰",
+      "image": "/assets/images/menu/hot-coffee/cinnamon-latte-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 5
+    },
+    {
+      "id": "coffee-6",
+      "name": "کارامل ماکیاتو",
+      "category": "coffee",
+      "price": "۲۹۵",
+      "image": "/assets/images/menu/hot-coffee/caramel-macchiato-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 6
+    },
+    {
+      "id": "coffee-7",
+      "name": "کورتادو",
+      "category": "coffee",
+      "price": "۲۲۵",
+      "image": "/assets/images/menu/hot-coffee/cortado-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 7
+    },
+    {
+      "id": "coffee-8",
+      "name": "آفوگاتو",
+      "category": "coffee",
+      "price": "۳۲۰",
+      "image": "/assets/images/menu/hot-coffee/affogato-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 8
+    },
+    {
+      "id": "coffee-9",
+      "name": "نسکافه",
+      "category": "coffee",
+      "price": "۲۲۰",
+      "image": "/assets/images/menu/hot-coffee/nescafe-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 9
+    },
+    {
+      "id": "coffee-10",
+      "name": "قهوه ترک",
+      "category": "coffee",
+      "price": "۲۱۰",
+      "image": "/assets/images/menu/hot-coffee/turkish-coffee-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 10
+    },
+    {
+      "id": "coffee-11",
+      "name": "سیروپ",
+      "category": "coffee",
+      "price": "۴۰",
+      "image": "/assets/images/menu/hot-coffee/syrup-coffee-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 11
+    },
+    {
+      "id": "hot-0",
+      "name": "هات چاکلت",
+      "description": "شیر، شکلات",
+      "category": "hot",
+      "price": "۲۲۰",
+      "image": "/assets/images/menu/hot-drinks/hot-chocolate-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 12
+    },
+    {
+      "id": "hot-1",
+      "name": "چای کرک",
+      "category": "hot",
+      "price": "۲۶۰",
+      "image": "/assets/images/menu/hot-drinks/karak-tea-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 13
+    },
+    {
+      "id": "hot-2",
+      "name": "چای ماسالا",
+      "description": "چای، شیر، ادویه‌های ماسالا",
+      "category": "hot",
+      "price": "۲۱۰",
+      "image": "/assets/images/menu/hot-drinks/masala-chai-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 14
+    },
+    {
+      "id": "hot-3",
+      "name": "شیر عسل دارچین",
+      "category": "hot",
+      "price": "۲۱۰",
+      "image": "/assets/images/menu/hot-drinks/cinnamon-honey-milk-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 15
+    },
+    {
+      "id": "hot-4",
+      "name": "ماسالا زعفرانی",
+      "category": "hot",
+      "price": "۲۴۵",
+      "image": "/assets/images/menu/hot-drinks/saffron-masala-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 16
+    },
+    {
+      "id": "hot-5",
+      "name": "نات چاکلت",
+      "category": "hot",
+      "price": "۲۹۰",
+      "image": "/assets/images/menu/hot-drinks/nut-chocolate-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 17
+    },
+    {
+      "id": "hot-6",
+      "name": "هات لوتوس",
+      "category": "hot",
+      "price": "۲۴۵",
+      "image": "/assets/images/menu/hot-drinks/hot-lotus-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 18
+    },
+    {
+      "id": "hot-7",
+      "name": "چای لته سیب دارچین",
+      "category": "hot",
+      "price": "۲۷۰",
+      "image": "/assets/cafe/images/menu-tea.jpg",
+      "available": true,
+      "featured": false,
+      "sortOrder": 19
+    },
+    {
+      "id": "cold-0",
+      "name": "آیس اسپرسو",
+      "category": "cold",
+      "price": "۱۹۰",
+      "image": "/assets/images/menu/cold-drinks/iced-espresso-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 20
+    },
+    {
+      "id": "cold-1",
+      "name": "آیس آمریکانو",
+      "category": "cold",
+      "price": "۱۹۵",
+      "image": "/assets/images/menu/cold-drinks/iced-americano-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 21
+    },
+    {
+      "id": "cold-2",
+      "name": "آیس لته",
+      "category": "cold",
+      "price": "۲۵۵",
+      "image": "/assets/images/menu/cold-drinks/iced-latte-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 22
+    },
+    {
+      "id": "cold-3",
+      "name": "آیس موکا",
+      "description": "اسپرسو، شیر، شکلات، یخ",
+      "category": "cold",
+      "price": "۳۰۵",
+      "image": "/assets/images/menu/cold-drinks/iced-mocha-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 23
+    },
+    {
+      "id": "cold-4",
+      "name": "شیر نارگیل",
+      "category": "cold",
+      "price": "۲۱۰",
+      "image": "/assets/images/menu/cold-drinks/coconut-milk-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 24
+    },
+    {
+      "id": "cold-5",
+      "name": "آیس چاکلت",
+      "category": "cold",
+      "price": "۲۲۰",
+      "image": "/assets/images/menu/cold-drinks/iced-chocolate-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 25
+    },
+    {
+      "id": "cold-6",
+      "name": "آیس کارامل ماکیاتو",
+      "category": "cold",
+      "price": "۲۹۵",
+      "image": "/assets/cafe/images/menu-iced.jpg",
+      "available": true,
+      "featured": false,
+      "sortOrder": 26
+    },
+    {
+      "id": "cold-7",
+      "name": "آیس لته توت‌فرنگی",
+      "category": "cold",
+      "price": "۲۹۰",
+      "image": "/assets/cafe/images/menu-iced.jpg",
+      "available": true,
+      "featured": false,
+      "sortOrder": 27
+    },
+    {
+      "id": "cold-8",
+      "name": "آیس لته نارگیل",
+      "description": "اسپرسو، شیر، نارگیل، یخ",
+      "category": "cold",
+      "price": "۲۹۰",
+      "image": "/assets/cafe/images/menu-iced.jpg",
+      "available": true,
+      "featured": true,
+      "sortOrder": 28
+    },
+    {
+      "id": "shakes-0",
+      "name": "شیک موز شکلات",
+      "description": "موز، شکلات، شیر، بستنی",
+      "category": "shakes",
+      "price": "۳۵۰",
+      "image": "/assets/images/menu/milkshakes/chocolate-banana-milkshake-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 29
+    },
+    {
+      "id": "shakes-1",
+      "name": "شیک توت فرنگی",
+      "category": "shakes",
+      "price": "۳۳۰",
+      "image": "/assets/images/menu/milkshakes/strawberry-milkshake-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 30
+    },
+    {
+      "id": "shakes-2",
+      "name": "شیک لوتوس",
+      "description": "بیسکویت لوتوس، شیر، بستنی",
+      "category": "shakes",
+      "price": "۳۵۰",
+      "image": "/assets/images/menu/milkshakes/lotus-milkshake-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 31
+    },
+    {
+      "id": "shakes-3",
+      "name": "شیک شکلات",
+      "category": "shakes",
+      "price": "۳۲۰",
+      "image": "/assets/images/menu/milkshakes/chocolate-milkshake-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 32
+    },
+    {
+      "id": "shakes-4",
+      "name": "شیک بادام زمینی",
+      "category": "shakes",
+      "price": "۳۲۵",
+      "image": "/assets/images/menu/milkshakes/peanut-butter-milkshake-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 33
+    },
+    {
+      "id": "shakes-5",
+      "name": "شیک وانیل",
+      "category": "shakes",
+      "price": "۳۰۰",
+      "image": "/assets/images/menu/milkshakes/vanilla-milkshake-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 34
+    },
+    {
+      "id": "shakes-6",
+      "name": "شیک قهوه",
+      "category": "shakes",
+      "price": "۳۳۰",
+      "image": "/assets/images/menu/milkshakes/coffee-milkshake-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 35
+    },
+    {
+      "id": "syrups-0",
+      "name": "شربت راوی سبز",
+      "category": "syrups",
+      "price": "۲۵۰",
+      "image": "/assets/images/menu/special-drinks/green-ravi-sherbet-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 36
+    },
+    {
+      "id": "syrups-1",
+      "name": "شربت غزل نوش",
+      "category": "syrups",
+      "price": "۲۷۰",
+      "image": "/assets/images/menu/special-drinks/ghazal-nosh-sherbet-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 37
+    },
+    {
+      "id": "syrups-2",
+      "name": "شربت زرین نوش",
+      "category": "syrups",
+      "price": "۲۵۰",
+      "image": "/assets/cafe/images/menu-iced.jpg",
+      "available": true,
+      "featured": false,
+      "sortOrder": 38
+    },
+    {
+      "id": "syrups-3",
+      "name": "شربت راز ارغوانی",
+      "category": "syrups",
+      "price": "۲۴۰",
+      "image": "/assets/cafe/images/menu-iced.jpg",
+      "available": true,
+      "featured": true,
+      "sortOrder": 39
+    },
+    {
+      "id": "tea-0",
+      "name": "چای لیوانی",
+      "category": "tea",
+      "price": "۱۵۰",
+      "image": "/assets/images/menu/tea/black-tea-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 40
+    },
+    {
+      "id": "tea-1",
+      "name": "چای لیوانی هل یا دارچین",
+      "description": "یک استکان چای، هل یا دارچین، ترافل، نبات زعفرانی",
+      "category": "tea",
+      "price": "۱۶۰",
+      "image": "/assets/cafe/images/menu-tea.jpg",
+      "available": true,
+      "featured": true,
+      "sortOrder": 41
+    },
+    {
+      "id": "tea-2",
+      "name": "چای مخصوص",
+      "category": "tea",
+      "price": "۲۶۰",
+      "image": "/assets/cafe/images/menu-tea.jpg",
+      "available": true,
+      "featured": false,
+      "sortOrder": 42
+    },
+    {
+      "id": "tea-3",
+      "name": "چای زعفران",
+      "category": "tea",
+      "price": "۱۸۰",
+      "image": "/assets/cafe/images/menu-tea.jpg",
+      "available": true,
+      "featured": false,
+      "sortOrder": 43
+    },
+    {
+      "id": "tea-4",
+      "name": "چای سبز",
+      "description": "برگ چای سبز، آب داغ",
+      "category": "tea",
+      "price": "۲۰۰",
+      "image": "/assets/images/menu/tea/green-tea-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 44
+    },
+    {
+      "id": "tea-5",
+      "name": "چای مراکشی",
+      "category": "tea",
+      "price": "۲۲۰",
+      "image": "/assets/cafe/images/menu-tea.jpg",
+      "available": true,
+      "featured": false,
+      "sortOrder": 45
+    },
+    {
+      "id": "herbal-0",
+      "name": "دمنوش مخصوص سینادیا",
+      "description": "چای ترش، ریزمیوه‌های استوایی، نبات گل گاوزبان",
+      "category": "herbal",
+      "price": "۲۸۰",
+      "image": "/assets/images/menu/tea/sinadia-special-herbal-tea-opt-320.webp",
+      "available": true,
+      "featured": true,
+      "sortOrder": 46
+    },
+    {
+      "id": "herbal-1",
+      "name": "دمنوش آرامش",
+      "category": "herbal",
+      "price": "۲۴۰",
+      "image": "/assets/images/menu/tea/relaxing-herbal-tea-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 47
+    },
+    {
+      "id": "herbal-2",
+      "name": "دمنوش سلامت",
+      "category": "herbal",
+      "price": "۲۳۰",
+      "image": "/assets/images/menu/tea/healthy-herbal-tea-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 48
+    },
+    {
+      "id": "herbal-3",
+      "name": "دمنوش سیب دارچین",
+      "category": "herbal",
+      "price": "۲۶۰",
+      "image": "/assets/cafe/images/menu-tea.jpg",
+      "available": true,
+      "featured": false,
+      "sortOrder": 49
+    },
+    {
+      "id": "desserts-0",
+      "name": "دو اسکوپ بستنی وانیلی",
+      "category": "desserts",
+      "price": "۲۴۰",
+      "image": "/assets/images/menu/desserts/two-scoops-of-ice-cream-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 50
+    },
+    {
+      "id": "desserts-1",
+      "name": "کیک زعفرانی",
+      "category": "desserts",
+      "price": "۱۸۰",
+      "image": "/assets/images/menu/desserts/saffron-cake-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 51
+    },
+    {
+      "id": "kids-0",
+      "name": "یک ساعت بازی در کلبه برای یک کودک زیر نظر مربی",
+      "category": "kids",
+      "price": "۲۵۰",
+      "image": "/assets/images/menu/kids/supervised-individual-play-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 52
+    },
+    {
+      "id": "kids-1",
+      "name": "یک ساعت بازی در کلبه به‌صورت عمومی زیر نظر مربی",
+      "category": "kids",
+      "price": "۲۰۰",
+      "image": "/assets/images/menu/kids/supervised-group-play-opt-320.webp",
+      "available": true,
+      "featured": false,
+      "sortOrder": 53
+    }
+  ],
+  "events": [
+    {
+      "id": "program-reading",
+      "category": "arts",
+      "title": "نمایشنامه خوانی",
+      "description": "خواندن نمایشنامه و همراه شدن با جهان شخصیت‌ها، در جمع خانه.",
+      "dateLabel": "۲۷ آبان · عصر چهارشنبه",
+      "time": "۱۷:۰۰",
+      "image": "/assets/cafe/images/event-reading-opt-320.webp",
+      "alt": "نگارهٔ سنتی، تصویر نمادین نمایشنامه‌خوانی",
+      "status": "published",
+      "date": ""
+    },
+    {
+      "id": "program-painting",
+      "category": "arts",
+      "title": "نقاشی بزرگسالان",
+      "description": "فرصتی برای کنار هم نقاشی کردن و تجربهٔ رنگ و تصویر.",
+      "dateLabel": "۲۷ آبان · عصر چهارشنبه",
+      "time": "۱۸:۳۰",
+      "image": "/assets/cafe/images/event-painting-opt-320.webp",
+      "alt": "نگارگری سنتی دورهٔ قاجار، تصویر نمادین کارگاه نقاشی",
+      "status": "published",
+      "date": ""
+    },
+    {
+      "id": "program-music",
+      "category": "music",
+      "title": "موسیقی سنتی",
+      "description": "شبی با نوای موسیقی سنتی و لحظه‌هایی برای شنیدن.",
+      "dateLabel": "۲۹ آبان · جمعه شب",
+      "time": "۲۰:۰۰",
+      "image": "/assets/cafe/images/event-music-opt-320.webp",
+      "alt": "نگارهٔ سنتی، تصویر نمادین موسیقی سنتی",
+      "status": "published",
+      "date": ""
+    },
+    {
+      "id": "program-kids",
+      "category": "kids",
+      "title": "نقاشی با کودک",
+      "description": "تجربهٔ رنگ و نقاشی در کنار کودک.",
+      "dateLabel": "۳۰ آبان · شنبه عصر",
+      "time": "۱۷:۰۰",
+      "image": "/assets/cafe/images/event-kids-painting-opt-320.webp",
+      "alt": "تصویر هنری همراهی بزرگسال و کودک هنگام نقاشی",
+      "status": "published",
+      "date": ""
+    }
+  ],
+  "collections": [
+    {
+      "id": "women-necklaces",
+      "name": "گردنبند",
+      "title": "گردنبندهای سینادیا",
+      "image": "/assets/jewelry/women-necklaces-tassel.webp",
+      "width": 671,
+      "height": 1000,
+      "position": "50% 70%",
+      "alt": "گردنبندهای لایه‌ای زنانه با مروارید، نگین‌های آبی و آویز زنجیری طلایی‌رنگ روی گردن مدل",
+      "category": "necklaces",
+      "audience": "women",
+      "description": "برای مشاهدهٔ مدل‌ها و اطلاع از موجودی با گالری سینادیا در ارتباط باشید.",
+      "status": "published",
+      "sortOrder": 0
+    },
+    {
+      "id": "women-rings",
+      "name": "انگشتر",
+      "title": "انگشترهای سینادیا",
+      "image": "/assets/jewelry/rings-wood.webp",
+      "width": 800,
+      "height": 635,
+      "position": "50% 58%",
+      "alt": "انگشترهای طلایی با نگین و طرح برگ روی شاخهٔ چوبی",
+      "category": "rings",
+      "audience": "women",
+      "description": "برای مشاهدهٔ مدل‌ها و اطلاع از موجودی با گالری سینادیا در ارتباط باشید.",
+      "status": "published",
+      "sortOrder": 1
+    },
+    {
+      "id": "women-bracelets",
+      "name": "دستبند",
+      "title": "دستبندهای سینادیا",
+      "image": "/assets/jewelry/women-bracelets-layered.webp",
+      "width": 1000,
+      "height": 794,
+      "position": "50% 60%",
+      "alt": "دستبندهای زنانهٔ زنجیری، تخت و نگین‌دار به رنگ طلایی روی پارچهٔ روشن",
+      "category": "bracelets",
+      "audience": "women",
+      "description": "برای مشاهدهٔ مدل‌ها و اطلاع از موجودی با گالری سینادیا در ارتباط باشید.",
+      "status": "published",
+      "sortOrder": 2
+    },
+    {
+      "id": "women-earrings",
+      "name": "گوشواره",
+      "title": "گوشواره‌های سینادیا",
+      "image": "/assets/jewelry/women-earrings-blue.webp",
+      "width": 467,
+      "height": 634,
+      "position": "50% 70%",
+      "alt": "گوشواره‌های حلقه‌ای طلایی‌رنگ و آویز قطره‌ای با نگین آبی روی گوش مدل",
+      "category": "earrings",
+      "audience": "women",
+      "description": "برای مشاهدهٔ مدل‌ها و اطلاع از موجودی با گالری سینادیا در ارتباط باشید.",
+      "status": "published",
+      "sortOrder": 3
+    },
+    {
+      "id": "men-necklaces",
+      "name": "گردنبند",
+      "title": "گردنبندهای مردانهٔ سینادیا",
+      "image": "/assets/jewelry/men-necklaces.webp",
+      "width": 671,
+      "height": 1000,
+      "position": "50% 67%",
+      "alt": "گردنبندهای مردانه با زنجیر و آویز قطب‌نما، کنار مهره‌های تیره روی چوب",
+      "category": "necklaces",
+      "audience": "men",
+      "description": "برای مشاهدهٔ مدل‌ها و اطلاع از موجودی با گالری سینادیا در ارتباط باشید.",
+      "status": "published",
+      "sortOrder": 0
+    },
+    {
+      "id": "men-rings",
+      "name": "انگشتر",
+      "title": "انگشترهای مردانهٔ سینادیا",
+      "image": "/assets/jewelry/men-rings.webp",
+      "width": 1000,
+      "height": 794,
+      "position": "50% 60%",
+      "alt": "چهار انگشتر مردانه با نقش شیر، نگین آبی و بافت چکش‌خورده روی چوب",
+      "category": "rings",
+      "audience": "men",
+      "description": "برای مشاهدهٔ مدل‌ها و اطلاع از موجودی با گالری سینادیا در ارتباط باشید.",
+      "status": "published",
+      "sortOrder": 1
+    },
+    {
+      "id": "men-bracelets",
+      "name": "دستبند",
+      "title": "دستبندهای مردانهٔ سینادیا",
+      "image": "/assets/jewelry/men-bracelets.webp",
+      "width": 672,
+      "height": 1000,
+      "position": "50% 53%",
+      "alt": "دستبندهای مردانهٔ چرمی، مهره‌ای و زنجیری روی شاخهٔ چوبی",
+      "category": "bracelets",
+      "audience": "men",
+      "description": "برای مشاهدهٔ مدل‌ها و اطلاع از موجودی با گالری سینادیا در ارتباط باشید.",
+      "status": "published",
+      "sortOrder": 2
+    }
+  ],
+  "content": [
+    {
+      "id": "home-story",
+      "title": "داستان خانه",
+      "text": "سینادیا از دلِ گفت‌وگو و هنر شکل گرفت؛ جایی که هر فنجان شروع یک مکث تازه است."
+    },
+    {
+      "id": "home-message",
+      "title": "پیام خانه",
+      "text": "یک خانه برای با هم بودن"
+    },
+    {
+      "id": "menu-intro",
+      "title": "معرفی منو",
+      "text": "قهوه‌ای برای گپ زدن، چای برای کمی ماندن."
+    },
+    {
+      "id": "gallery-intro",
+      "title": "معرفی گالری",
+      "text": "طراحی‌های منحصربه‌فرد سینادیا. برای درخشیدن در مهم‌ترین لحظات زندگی شما."
+    },
+    {
+      "id": "gallery-story",
+      "title": "روایت گالری",
+      "text": "آبی، نقطهٔ آرامِ یک ترکیب است؛ کنار رنگ‌های روشن می‌درخشد و با یک زیور ظریف، به انتخابی شخصی تبدیل می‌شود."
+    },
+    {
+      "id": "reservation-help",
+      "title": "راهنمای هماهنگی رزرو",
+      "text": "جزئیات درخواستتان را آماده کنید و با کافه تماس بگیرید. ظرفیت و زمان برنامه‌ها در تماس بررسی می‌شود و رزرو پس از تأیید کافه قطعی است."
+    }
+  ],
+  "settings": {
+    "name": "خانه سینادیا",
+    "phone": "۰۹۱۵۸۵۸۵۴۴۳",
+    "address": "مشهد، بلوار احمدآباد، پاستور، پاستور ۹، پلاک ۴، محلهٔ بهشت",
+    "hours": "۹ تا ۲۳:۱۵",
+    "instagram": "sinadia_artgallery"
+  },
+  "galleryItems": [],
+  "eventCategories": [
+    {
+      "id": "arts",
+      "name": "هنری"
+    },
+    {
+      "id": "music",
+      "name": "موسیقی"
+    },
+    {
+      "id": "kids",
+      "name": "کودک"
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+import { useState } from 'react';
+import Icon from '../components/Icon.jsx';
+import { asset, fa } from '../services/content.js';
+const shortNames = {
+  coffee: 'قهوه',
+  hot: 'گرم',
+  cold: 'سرد',
+  shakes: 'شیک',
+  syrups: 'شربت',
+  tea: 'چای',
+  herbal: 'دمنوش',
+  desserts: 'دسر',
+  kids: 'کودک'
+};
+export default function Dashboard({
+  data,
+  go,
+  openRecord,
+  edit
+}) {
+  const [chartMode, setChartMode] = useState('all'),
+    [highlight, setHighlight] = useState(null);
+  const counts = data.categories.map(c => ({
+    ...c,
+    short: shortNames[c.id] || `${c.name.slice(0, 5)}${c.name.length > 5 ? '…' : ''}`,
+    count: data.menu.filter(m => m.category === c.id && (chartMode === 'all' || m.available)).length
+  }));
+  const max = Math.max(15, ...counts.map(x => x.count)),
+    event = data.events.find(e => e.status === 'published') || data.events[0];
+  const featured = data.menu.filter(m => m.featured).slice(0, 3);
+  const stats = [{
+    title: 'آیتم‌های منو',
+    value: data.menu.length,
+    note: `${fa(data.menu.filter(m => m.available).length)} آیتم در دسترس`,
+    icon: 'coffee',
+    page: 'menu',
+    accent: true
+  }, {
+    title: 'دسته‌بندی‌های منو',
+    value: data.categories.length,
+    note: 'طعم‌هایی برای هر سلیقه',
+    icon: 'grid',
+    page: 'menu'
+  }, {
+    title: 'رویدادهای خانه',
+    value: data.events.length,
+    note: `${fa(data.events.filter(e => e.status === 'published').length)} رویداد منتشرشده`,
+    icon: 'calendar',
+    page: 'events'
+  }, {
+    title: 'مجموعه‌های گالری',
+    value: data.collections.length,
+    note: `${fa(data.galleryItems.length)} آیتم در مجموعه‌ها`,
+    icon: 'gem',
+    page: 'collections'
+  }];
+  const sectionTitle = (title, page) => <div className="section-heading"><h2>{title}</h2><button className="text-button" onClick={() => go(page)}>مشاهده همه <Icon name="arrow" size={17} /></button></div>;
+  return <>
+    <div className="page-intro"><div><p>یک نگاه به خانه</p><span>همهٔ بخش‌های سینادیا، مرتب و در دسترس شما.</span></div><span className="demo-pill"><i /> پیش‌نمایش مدیریت محتوا</span></div>
+    <section className="stats-grid" aria-label="خلاصه محتوای سایت">{stats.map(s => <button className={`stat-card ${s.accent ? 'stat-accent' : ''}`} key={s.title} onClick={() => go(s.page)}><div className="stat-top"><span>{s.title}</span><span className="stat-icon"><Icon name={s.icon} size={25} /></span></div><strong>{fa(s.value)}</strong><div className="stat-note"><span>{s.note}</span><Icon name="arrow" size={18} /></div></button>)}</section>
+    <div className="dashboard-middle">
+      <section className="surface chart-card"><div className="section-heading"><div><h2>ترکیب منوی خانه</h2><p>تعداد آیتم‌ها در هر دسته‌بندی</p></div><label className="select-wrap"><span className="sr-only">نمایش نمودار</span><select value={chartMode} onChange={e => {
+              setChartMode(e.target.value);
+              setHighlight(null);
+            }}><option value="all">همهٔ آیتم‌ها</option><option value="available">فقط در دسترس</option></select><Icon name="chevron" size={14} /></label></div>
+        <div className="chart" dir="ltr"><svg viewBox="0 0 600 225" role="img" aria-labelledby="chart-title chart-desc"><title id="chart-title">تعداد آیتم‌های منو به تفکیک دسته</title><desc id="chart-desc">{counts.map(c => `${c.name}: ${fa(c.count)}`).join('، ')}</desc>{[0, 5, 10, max].filter((v, i, a) => a.indexOf(v) === i).map(v => <g key={v}><line x1="30" y1={185 - v / max * 155} x2="595" y2={185 - v / max * 155} stroke="#e9e4dc" /><text x="17" y={190 - v / max * 155} textAnchor="middle" className="axis-label">{fa(v)}</text></g>)}{counts.map((c, i) => {
+              const x = 48 + i * (537 / Math.max(counts.length, 1)),
+                width = Math.min(34, 400 / counts.length),
+                height = c.count / max * 155;
+              return <g key={c.id} tabIndex="0" role="graphics-symbol" aria-label={`${c.name}: ${fa(c.count)} آیتم`} onFocus={() => setHighlight(c)} onBlur={() => setHighlight(null)} onMouseEnter={() => setHighlight(c)} onMouseLeave={() => setHighlight(null)}><rect x={x} y={185 - height} width={width} height={height || 2} rx="5" fill={highlight?.id === c.id ? '#344239' : i % 2 ? '#a9b09e' : '#67765f'} /><text x={x + width / 2} y={175 - height} textAnchor="middle" className="chart-value">{fa(c.count)}</text><text x={x + width / 2} y="211" textAnchor="middle" className="axis-label">{c.short}</text></g>;
+            })}</svg></div>
+        <p className="chart-caption" aria-live="polite">{highlight ? `${highlight.name} · ${fa(highlight.count)} آیتم` : 'بر اساس محتوای همین پیش‌نمایش؛ شامل آمار بازدید یا فروش نیست.'}</p>
+      </section>
+      {event ? <article className="event-feature"><img src={asset('/assets/cafe/images/events-hero-1920-opt-960.webp')} alt="فضای هنری و دورهمی خانه سینادیا" /><div className="event-feature-content"><span className="image-label"><Icon name="calendar" size={16} /> رویداد منتخب خانه</span><h2>{event.title}</h2><p>{event.description}</p><span className="event-schedule">{event.dateLabel} <span aria-hidden="true">|</span> <bdi>{event.time}</bdi></span><button className="cream-button" onClick={() => openRecord('events', event)}>مشاهده جزئیات <Icon name="arrow" size={17} /></button></div></article> : <section className="surface empty-state"><h2>رویدادی ثبت نشده</h2><button className="primary-button" onClick={() => edit('events')}>افزودن رویداد</button></section>}
+    </div>
+    <div className="dashboard-bottom">
+      <section className="surface featured-card">{sectionTitle('منتخب‌های منوی خانه', 'menu')}<div className="featured-products">{featured.map(item => <button key={item.id} className="featured-product" onClick={() => openRecord('menu', item)}>{item.image ? <img src={asset(item.image)} alt={item.name} width="150" height="110" /> : <span className="product-image-placeholder"><Icon name="coffee" size={30} /></span>}<strong>{item.name}</strong><small>{data.categories.find(c => c.id === item.category)?.name}</small></button>)}{!featured.length && <p className="empty-inline">با علامت ستاره در منو، آیتم منتخب تعیین کنید.</p>}</div></section>
+      <section className="surface content-overview">{sectionTitle('محتوای خانه در دست شما', 'content')}<div className="overview-list">{data.content.slice(0, 3).map((item, i) => <button onClick={() => edit('content', item)} key={item.id}><span className={`overview-icon tone-${i}`}><Icon name={['leaf', 'home', 'coffee'][i]} size={21} /></span><span><strong>{item.title}</strong><small>{item.text}</small></span><Icon name="edit" size={17} /></button>)}</div></section>
+    </div>
+    <section className="quiet-note"><Icon name="leaf" size={21} /><p>این یک فضای تمرین برای مدیریت محتوای سینادیاست؛ تغییرات روی سایت اصلی اعمال نمی‌شوند.</p></section>
+  </>;
+}

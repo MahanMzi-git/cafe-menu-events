@@ -1,0 +1,26 @@
+{
+  "checks": [
+    "Three source event categories preserved",
+    "Referenced event category cannot be deleted",
+    "Empty category name rejected",
+    "Duplicate event category rejected",
+    "New category is immediately available in event filters",
+    "Event can be assigned to the new category and filtered",
+    "Renaming preserves category ID and event assignment",
+    "Event category reorder",
+    "New category deletion also protects its assigned event",
+    "Category manager layout 320",
+    "Category manager layout 390",
+    "Category manager layout 768",
+    "Category manager layout 1440",
+    "Moving an event updates its category filter",
+    "Empty event category can be deleted",
+    "Category deletion preserves all events",
+    "Existing menu category manager preserved",
+    "Menu category creation remains functional",
+    "New menu category is available in item forms",
+    "No browser console errors"
+  ],
+  "errors": [],
+  "consoleErrors": []
+}

@@ -1,0 +1,43 @@
+{
+  "checks": [
+    {
+      "width": 320,
+      "firstItemTop": 586,
+      "overflow": false
+    },
+    {
+      "width": 360,
+      "firstItemTop": 598,
+      "overflow": false
+    },
+    {
+      "width": 375,
+      "firstItemTop": 598,
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "firstItemTop": 598,
+      "overflow": false
+    },
+    {
+      "width": 414,
+      "firstItemTop": 598,
+      "overflow": false
+    },
+    {
+      "width": 430,
+      "firstItemTop": 598,
+      "overflow": false
+    },
+    {
+      "editorWidth": 320,
+      "overflow": false
+    },
+    {
+      "editorWidth": 390,
+      "overflow": false
+    }
+  ],
+  "errors": []
+}

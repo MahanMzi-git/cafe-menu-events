@@ -1,0 +1,33 @@
+{
+  "checks": [
+    "Menu primary action matches the public active-filter red #8b3023",
+    "Menu sidebar active state is red",
+    "Availability uses a warm-red tint",
+    "Existing cream canvas preserved",
+    "Existing warm-white surfaces preserved",
+    "Menu geometry preserved 320",
+    "Mobile active menu uses red 320",
+    "Menu geometry preserved 390",
+    "Mobile active menu uses red 390",
+    "Menu geometry preserved 768",
+    "Mobile active menu uses red 768",
+    "Menu geometry preserved 1440",
+    "Item editor save action is red",
+    "Image picker uses the menu tint",
+    "Item form focus uses red",
+    "Category form inherits the menu red",
+    "Gallery keeps its navy accent after leaving menu",
+    "Gallery tabs remain navy",
+    "events keeps its original olive accent",
+    "events primary action remains green",
+    "settings keeps its original olive accent",
+    "settings primary action remains green",
+    "content keeps its original olive accent",
+    "dashboard keeps its original olive accent",
+    "Dashboard summary card remains green",
+    "Returning to menu restores red without reload",
+    "No browser errors"
+  ],
+  "errors": [],
+  "consoleErrors": []
+}
