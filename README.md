@@ -4,7 +4,7 @@ Khane Cinadia is a Persian RTL cafe, events, and jewelry gallery site. The activ
 
 ## Routes
 
-- `index.html` — cinematic cafe home, featured menu, events, story, and reservation demo
+- `index.html` — cinematic cafe home, featured menu, events, story, and phone reservation coordination
 - `menu.html` — full 54-item menu with nine category filters
 - `events.html` — event catalog with hash-driven category navigation
 - `events-curves.html` — preserved events alias route
@@ -43,8 +43,16 @@ Each deployment publishes `deployment.json` with its commit SHA and Actions run 
 
 Shared chrome lives in `src/components/`, page experiences in `src/pages/`, domain types in `src/types/`, and typed local fixtures in `src/content/`. The local fixtures are intentionally shaped as future Django REST Framework data, but this repository does not implement a backend, admin panel, reservation persistence, inventory, cart, or checkout.
 
-Layout, responsive breakpoints, typography, and interaction states use Tailwind utilities in the React markup, including the cinematic home scene and curved event masthead. `src/styles.css` is limited to Tailwind theme tokens, local font declarations, and document-wide accessibility defaults. Semantic class names remain as navigation and test hooks; they do not own CSS rules. Tailwind scans only `src/` and the five active HTML entries, excluding legacy references and build artifacts. `tests/styling.test.ts` guards this boundary.
+Layout, responsive breakpoints, typography, and interaction states use Tailwind utilities in the React markup, including the cinematic home scene and curved event masthead. `src/styles.css` is limited to Tailwind theme tokens, local font declarations, and document-wide accessibility defaults. Screenshot-specific restoration rules live in `src/styles/restoration.css`, scoped to the affected components. This covers the shared header, printed menu cards, café decorations, homepage sections and jewelry curves; `src/styles.css` remains limited to global defaults and tokens. Tailwind scans only `src/` and the five active HTML entries, excluding legacy references and build artifacts. `tests/styling.test.ts` guards this boundary.
 
 See [docs/frontend-architecture.md](docs/frontend-architecture.md), [docs/frontend-migration-report.md](docs/frontend-migration-report.md), and [docs/frontend-migration-skills.md](docs/frontend-migration-skills.md) for the architecture record, verification report, and skill provenance.
 
 The retained `cafe-menu-events-main/` folder and original assets remain available as reference material and attribution records. `docs/backend-admin-audit.md`, when present in a downstream checkout, remains the original discovery record and should not be removed.
+
+## Reservations
+
+The reservation form prepares a Persian request summary and provides copy controls plus the café’s existing phone link. The visitor must call the café; preparing or copying a request does not send it, save it on a server, or confirm availability. Requested dates and times are editable, including for event requests; the café confirms the program schedule and capacity by phone.
+
+## Browser verification
+
+Serve the production `dist/` build, then run `node scripts/verify-ui.mjs` with Playwright available locally or through `NODE_PATH`. Set `BASE` to the preview origin if it differs from `http://localhost:3100`, and optionally `BROWSER_CHANNEL` (default `msedge`). The script covers all five routes at seven viewport sizes with normal and reduced motion, every menu filter, every event tab, gallery collections and empty search, café navigation/search, hero scroll checkpoints, and reservation preparation. Machine results and screenshots are written to `.tmp-ui-qa/interaction/`. This is an explicit finite coverage matrix, not a claim of exhaustive testing across every browser and device.
