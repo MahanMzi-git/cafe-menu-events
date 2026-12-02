@@ -29,10 +29,24 @@ $env:DJANGO_DB_PASSWORD = "<local-secret>"
 $env:DJANGO_DB_HOST = "127.0.0.1"
 $env:DJANGO_DB_PORT = "55432"
 python manage.py check
-python manage.py test apps.health
 ```
 
 The database variables intentionally point at a dedicated loopback database/port. This PR never runs `migrate` automatically and does not connect to an existing developer service. Use an isolated temporary PostgreSQL cluster for readiness verification.
+
+For tests, use a separate settings module and separate database variables. Test settings never read `DJANGO_DB_*`:
+
+```powershell
+$env:DJANGO_SETTINGS_MODULE = "config.settings.test"
+$env:DJANGO_TEST_DB_NAME = "sinadia_pr01_test"
+$env:DJANGO_TEST_DB_USER = "sinadia_pr01_test"
+$env:DJANGO_TEST_DB_PASSWORD = "<test-only-secret>"
+$env:DJANGO_TEST_DB_HOST = "127.0.0.1"
+$env:DJANGO_TEST_DB_PORT = "55433"
+python manage.py check
+python manage.py test apps.health
+```
+
+If any `DJANGO_TEST_DB_*` variable is missing or invalid, test settings fail closed instead of falling back to production database variables.
 
 ## Health API
 

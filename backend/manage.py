@@ -4,7 +4,10 @@ import sys
 
 
 def main() -> None:
-    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.local")
+    if not os.environ.get("DJANGO_SETTINGS_MODULE"):
+        raise RuntimeError(
+            "DJANGO_SETTINGS_MODULE must be explicitly set before invoking manage.py"
+        )
     from django.core.management import execute_from_command_line
 
     execute_from_command_line(sys.argv)

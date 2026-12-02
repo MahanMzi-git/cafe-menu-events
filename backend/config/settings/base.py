@@ -7,6 +7,7 @@ the corresponding owner decisions are approved.
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -28,6 +29,23 @@ def env_list(name: str, default: list[str] | None = None) -> list[str]:
     if raw is None:
         return list(default or [])
     return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+def env_port(name: str, default: int | None = None) -> int:
+    """Read a TCP port and reject values outside the valid 1..65535 range."""
+
+    raw = os.environ.get(name)
+    if raw is None:
+        if default is None:
+            raise ImproperlyConfigured(f"{name} must be configured")
+        raw = str(default)
+    raw = raw.strip()
+    if not raw or not raw.isascii() or not raw.isdecimal():
+        raise ImproperlyConfigured(f"{name} must be a TCP port from 1 to 65535")
+    port = int(raw)
+    if not 1 <= port <= 65535:
+        raise ImproperlyConfigured(f"{name} must be a TCP port from 1 to 65535")
+    return port
 
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
@@ -54,11 +72,11 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("DJANGO_DB_NAME", "sinadia_pr01_dev"),
-        "USER": os.environ.get("DJANGO_DB_USER", "sinadia_pr01"),
-        "PASSWORD": os.environ.get("DJANGO_DB_PASSWORD", ""),
-        "HOST": os.environ.get("DJANGO_DB_HOST", "127.0.0.1"),
-        "PORT": os.environ.get("DJANGO_DB_PORT", "55432"),
+        "NAME": "sinadia_pr01_dev",
+        "USER": "sinadia_pr01",
+        "PASSWORD": "",
+        "HOST": "127.0.0.1",
+        "PORT": 55432,
         "CONN_MAX_AGE": 0,
         "OPTIONS": {"connect_timeout": 5},
     }

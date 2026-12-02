@@ -1,4 +1,5 @@
-from django.db import DatabaseError, connection
+from django.db import connection
+from django.db.utils import InterfaceError, OperationalError
 from django.views.decorators.cache import never_cache
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes, renderer_classes
@@ -38,6 +39,6 @@ def ready(request):
 
     try:
         _check_database()
-    except DatabaseError:
+    except (OperationalError, InterfaceError):
         return _response({"status": "unavailable"}, status.HTTP_503_SERVICE_UNAVAILABLE)
     return _response({"status": "ok"})

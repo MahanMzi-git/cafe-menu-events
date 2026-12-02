@@ -22,8 +22,13 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")  # noqa: F405
 if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS or any("://" in host for host in ALLOWED_HOSTS):
     raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must contain explicit hostnames")
 
-for _name in ("DJANGO_DB_NAME", "DJANGO_DB_USER", "DJANGO_DB_PASSWORD", "DJANGO_DB_HOST", "DJANGO_DB_PORT"):
-    required(_name)
+DATABASES["default"].update(  # noqa: F405
+    NAME=required("DJANGO_DB_NAME"),  # noqa: F405
+    USER=required("DJANGO_DB_USER"),  # noqa: F405
+    PASSWORD=required("DJANGO_DB_PASSWORD"),  # noqa: F405
+    HOST=required("DJANGO_DB_HOST"),  # noqa: F405
+    PORT=env_port("DJANGO_DB_PORT"),  # noqa: F405
+)
 
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True
