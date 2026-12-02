@@ -28,7 +28,7 @@ Open the Vite URL shown in the terminal. The app keeps the local `/index.html`, 
 
 ## Tech Stack
 
-![Sinadia Tech Stack](public/assets/tech-stack.JPG)
+![Sinadia Tech Stack](readme-pics/tech-stack.JPG)
 
 ## Verification
 
