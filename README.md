@@ -7,8 +7,8 @@ Khane Cinadia is a Persian RTL cafe, events, and jewelry gallery site. The activ
 - **Main Website:** [Sinadia Café](https://mahanmzi-git.github.io/cafe-menu-events/)
 - **Admin Panel:** [Sinadia Admin Panel](https://mahanmzi-git.github.io/cafe-menu-events/admin/)
 
-> Note: The admin panel is currently a frontend demo using mock data. Backend integration and secure authentication are planned for a future release.
-> 
+> Note: The admin panel is currently a frontend demo using mock data. The repository has only a minimal Django/DRF health-check foundation; admin integration and secure authentication are planned for a future release.
+>
 ## Website
 
 ![website](readme-pics/website-thumb.jpg)
@@ -60,7 +60,7 @@ Each deployment publishes `deployment.json` with its commit SHA and Actions run 
 
 ## Architecture
 
-Shared chrome lives in `src/components/`, page experiences in `src/pages/`, domain types in `src/types/`, and typed local fixtures in `src/content/`. The local fixtures are intentionally shaped as future Django REST Framework data, but this repository does not implement a backend, admin panel, reservation persistence, inventory, cart, or checkout.
+Shared chrome lives in `src/components/`, page experiences in `src/pages/`, domain types in `src/types/`, and typed local fixtures in `src/content/`. The local fixtures are intentionally shaped as future Django REST Framework data. The foundation in `backend/` currently provides health checks only; this repository does not yet implement an admin API, reservation persistence, inventory, cart, or checkout.
 
 Layout, responsive breakpoints, typography, and interaction states use Tailwind utilities in the React markup, including the cinematic home scene and curved event masthead. `src/styles.css` is limited to Tailwind theme tokens, local font declarations, and document-wide accessibility defaults. Screenshot-specific restoration rules live in `src/styles/restoration.css`, scoped to the affected components. This covers the shared header, printed menu cards, café decorations, homepage sections and jewelry curves; `src/styles.css` remains limited to global defaults and tokens. Tailwind scans only `src/` and the five active HTML entries, excluding legacy references and build artifacts. `tests/styling.test.ts` guards this boundary.
 
