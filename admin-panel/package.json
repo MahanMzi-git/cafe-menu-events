@@ -8,7 +8,8 @@
     "build": "vite build --configLoader runner",
     "preview": "vite preview --configLoader runner --host 127.0.0.1 --port 5178 --strictPort",
     "verify": "node tools/verify.mjs && node tools/verify-gallery.mjs && node tools/verify-categories.mjs",
-    "verify:boundaries": "node tools/check-boundaries.cjs"
+    "verify:boundaries": "node tools/check-boundaries.cjs",
+    "verify:language": "node tools/verify-language.mjs"
   },
   "dependencies": {
     "react": "19.1.1",
