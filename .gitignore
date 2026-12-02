@@ -1,5 +1,6 @@
 node_modules/
 dist/
+backend/.venv/
 .tmp-*/
 .codex/
 .impeccable/config.local.json
