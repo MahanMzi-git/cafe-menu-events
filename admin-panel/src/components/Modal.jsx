@@ -1,3 +1,4 @@
+import { useLanguage } from "../i18n/index.js";
 import { useEffect, useRef } from 'react';
 import Icon from './Icon.jsx';
 export default function Modal({
@@ -6,6 +7,9 @@ export default function Modal({
   onClose,
   small = false
 }) {
+  const {
+    t
+  } = useLanguage();
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -22,7 +26,7 @@ export default function Modal({
       const last = controls.at(-1);
       const active = document.activeElement;
       if (!first) return;
-      if (!dialog.contains(active) || (!event.shiftKey && active === last)) {
+      if (!dialog.contains(active) || !event.shiftKey && active === last) {
         event.preventDefault();
         first.focus();
       } else if (event.shiftKey && active === first) {
@@ -47,7 +51,7 @@ export default function Modal({
       if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) onClose();
     }
   }}>
-    <div className="modal-heading"><h2 id="dialog-title">{title}</h2><button type="button" className="icon-button" onClick={onClose} aria-label="بستن پنجره"><Icon name="close" /></button></div>
+    <div className="modal-heading"><h2 id="dialog-title">{title}</h2><button type="button" className="icon-button" onClick={onClose} aria-label={t("بستن پنجره")}><Icon name="close" /></button></div>
     {children}
   </dialog>;
 }

@@ -83,3 +83,13 @@ admin-panel/
 ## Known integration decisions
 
 Confirm price scale, event year/timezone/calendar semantics and canonical display-status rules with the backend team. Local data changes are intentionally temporary. No login screen implies authentication. See `FRONTEND_BACKEND_HANDOFF.md` for the future contract; nothing in that document is implemented as a backend.
+
+## Interface language
+
+The header has one flag toggle, with EN on the left and فا on the right. The recessed neutral track carries one round flag thumb: slide left for English and the UK flag, or right for Persian and the supplied Iran tricolor. Clicking, tapping, Space and Enter toggle languages; Left/Home select English and Right/End select Persian, independently of the page direction. The control exposes its state to assistive technology and respects reduced motion. Header controls and branding retain the same physical positions in both languages; translating the content does not mirror the header.
+
+It switches the entire administration interface between Persian (RTL, the default) and English (LTR), including navigation, forms, validation, notifications, chart labels and numeric counts. The language preference alone is saved locally as `sinadia-admin-language`; switching still works if browser storage is unavailable. Changing language preserves current in-memory edits and the active route. Reloading continues to reset content, as before.
+
+Catalog names, editorial text, contact information, source dates and source prices remain in their original language and are never rewritten by the language control. Translations live in `src/i18n/en.json`; Persian interface strings serve as message keys.
+
+With the local preview running and Playwright available (as for the other browser checks), run `npm run verify:language`. Set `BASE` to a different preview URL if needed. The suite checks all six routes in both languages at five viewport widths, keyboard switching, preference persistence, content preservation, validation and disabled-storage behavior. Results and screenshots go to the ignored `.tmp-language-qa/` folder.
