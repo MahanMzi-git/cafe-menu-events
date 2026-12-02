@@ -1,3 +1,4 @@
+import { useLanguage } from "./i18n/index.js";
 import { useEffect, useState } from 'react';
 import seed from './data/seed.json';
 import Shell from './layouts/Shell.jsx';
@@ -14,6 +15,10 @@ import useRoute from './hooks/useRoute.js';
 import './styles/menu.css';
 import { asset, fa, nav, normalize, statusLabel } from './services/content.js';
 export default function App() {
+  const {
+    t,
+    language
+  } = useLanguage();
   const [data, setData] = useState(() => structuredClone(seed)),
     [page, go] = useRoute(),
     [modal, setModal] = useState(null),
@@ -25,8 +30,8 @@ export default function App() {
     return () => clearTimeout(id);
   }, [toast]);
   useEffect(() => {
-    document.title = `${nav.find(n => n.id === page)?.label} | مدیریت سینادیا`;
-  }, [page]);
+    document.title = t("{0} | مدیریت سینادیا", [t(nav.find(n => n.id === page)?.label)]);
+  }, [page, language]);
   const edit = (type, item, defaults = {}) => setModal({
     mode: 'edit',
     type,
@@ -93,7 +98,7 @@ export default function App() {
     if (['categories', 'eventCategories'].includes(type) && data[type === 'categories' ? 'menu' : 'events'].some(m => m.category === item.id)) {
       setModal(m => ({
         ...m,
-        error: type === 'eventCategories' ? 'ابتدا رویدادهای این دسته را به دستهٔ دیگری منتقل کنید.' : 'ابتدا آیتم‌های این دسته را به دستهٔ دیگری منتقل کنید.'
+        error: type === 'eventCategories' ? t("ابتدا رویدادهای این دسته را به دستهٔ دیگری منتقل کنید.") : t("ابتدا آیتم‌های این دسته را به دستهٔ دیگری منتقل کنید.")
       }));
       return;
     }
@@ -122,16 +127,16 @@ export default function App() {
       }} />}
   </Shell>
   {modal?.mode === 'edit' && <RecordEditor key={`${modal.type}-${modal.item?.id || modal.defaults?.collectionId || 'new'}`} type={modal.type} item={modal.item} defaults={modal.defaults} categories={modal.type === 'eventCategories' ? data.eventCategories : data.categories} eventCategories={data.eventCategories} collections={data.collections} onSave={save} onClose={() => setModal(null)} />}
-  {modal?.mode === 'delete' && <Modal title="حذف از پیش‌نمایش" small onClose={() => setModal(null)}><div className="delete-content"><span className="delete-icon"><Icon name="trash" size={28} /></span><p>«{displayItem.name || displayItem.title}» حذف شود؟</p><small>این تغییر فقط در همین نشست است و روی سایت اصلی اثری ندارد.</small><div className="form-actions"><button className="danger-button" onClick={() => {
+  {modal?.mode === 'delete' && <Modal title={t("حذف از پیش‌نمایش")} small onClose={() => setModal(null)}><div className="delete-content"><span className="delete-icon"><Icon name="trash" size={28} /></span><p>{t("حذف «{0}»؟", [displayItem.name || displayItem.title])}</p><small>{t("این تغییر فقط در همین نشست است و روی سایت اصلی اثری ندارد.")}</small><div className="form-actions"><button className="danger-button" onClick={() => {
             setData(d => ({
               ...d,
               [modal.type]: d[modal.type].filter(x => x.id !== displayItem.id)
             }));
             setModal(null);
             notify('از پیش‌نمایش حذف شد.');
-          }}>حذف مورد</button><button className="secondary-button" onClick={() => setModal(null)}>انصراف</button></div></div></Modal>}
-  {modal?.mode === 'details' && <Modal title={displayItem.name || displayItem.title} onClose={() => setModal(null)}><div className="detail-content">{displayItem.image && <img className="detail-image" src={asset(displayItem.image)} alt={displayItem.alt || displayItem.name || displayItem.title} />}<p>{displayItem.description || displayItem.text || 'توضیحی برای این آیتم در منبع ثبت نشده است.'}</p>{modal.type === 'galleryItems' && displayCollection && <dl><div><dt>بخش</dt><dd>{displayCollection.audience === 'women' ? 'زنانه' : 'مردانه'}</dd></div><div><dt>مجموعه</dt><dd>{displayCollection.name}</dd></div></dl>}{modal.type === 'menu' && <dl><div><dt>دسته‌بندی</dt><dd>{data.categories.find(c => c.id === displayItem.category)?.name}</dd></div><div><dt>قیمت منبع</dt><dd><bdi>{displayItem.price}</bdi></dd></div><div><dt>دسترسی نمایشی</dt><dd>{displayItem.available ? 'در دسترس' : 'ناموجود'}</dd></div></dl>}{modal.type === 'events' && <dl><div><dt>تاریخ منبع</dt><dd>{displayItem.dateLabel}</dd></div><div><dt>ساعت</dt><dd><bdi>{displayItem.time}</bdi></dd></div><div><dt>تاریخ دقیق</dt><dd>{displayItem.date || 'سال در منبع مشخص نشده'}</dd></div></dl>}{displayItem.status && <p className="badge">{statusLabel(displayItem.status)}</p>}<p className="form-note">اطلاعات این پنجره از پیش‌نمایش محلی است.</p><button className="primary-button" onClick={() => edit(modal.type, displayItem)}>ویرایش <Icon name="edit" size={17} /></button></div></Modal>}
+          }}>{t("حذف مورد")}</button><button className="secondary-button" onClick={() => setModal(null)}>{t("انصراف")}</button></div></div></Modal>}
+  {modal?.mode === 'details' && <Modal title={displayItem.name || displayItem.title} onClose={() => setModal(null)}><div className="detail-content">{displayItem.image && <img className="detail-image" src={asset(displayItem.image)} alt={displayItem.alt || displayItem.name || displayItem.title} />}<p>{displayItem.description || displayItem.text || t("توضیحی برای این آیتم در منبع ثبت نشده است.")}</p>{modal.type === 'galleryItems' && displayCollection && <dl><div><dt>{t("بخش")}</dt><dd>{displayCollection.audience === 'women' ? t("زنانه") : t("مردانه")}</dd></div><div><dt>{t("مجموعه")}</dt><dd>{displayCollection.name}</dd></div></dl>}{modal.type === 'menu' && <dl><div><dt>{t("دسته‌بندی")}</dt><dd>{data.categories.find(c => c.id === displayItem.category)?.name}</dd></div><div><dt>{t("قیمت منبع")}</dt><dd><bdi>{displayItem.price}</bdi></dd></div><div><dt>{t("دسترسی نمایشی")}</dt><dd>{displayItem.available ? t("در دسترس") : t("ناموجود")}</dd></div></dl>}{modal.type === 'events' && <dl><div><dt>{t("تاریخ منبع")}</dt><dd>{displayItem.dateLabel}</dd></div><div><dt>{t("ساعت")}</dt><dd><bdi>{displayItem.time}</bdi></dd></div><div><dt>{t("تاریخ دقیق")}</dt><dd>{displayItem.date || t("سال در منبع مشخص نشده")}</dd></div></dl>}{displayItem.status && <p className="badge">{statusLabel(displayItem.status)}</p>}<p className="form-note">{t("اطلاعات این پنجره از پیش‌نمایش محلی است.")}</p><button className="primary-button" onClick={() => edit(modal.type, displayItem)}>{t("ویرایش")} <Icon name="edit" size={17} /></button></div></Modal>}
   {modal?.mode === 'categories' && <CategoryManager categoryType={modal.categoryType || 'categories'} categories={data[modal.categoryType || 'categories']} records={data[modal.categoryType === 'eventCategories' ? 'events' : 'menu']} error={modal.error} edit={edit} remove={remove} move={move} onClose={() => setModal(null)} />}
-  <div className={`toast ${toast ? 'visible' : ''}`} role="status" aria-live="polite">{toast && <><Icon name="check" size={19} />{toast}<button aria-label="بستن پیام" onClick={() => setToast('')}><Icon name="close" size={16} /></button></>}</div>
+  <div className={`toast ${toast ? 'visible' : ''}`} role="status" aria-live="polite">{toast && <><Icon name="check" size={19} />{t(toast)}<button aria-label={t("بستن پیام")} onClick={() => setToast('')}><Icon name="close" size={16} /></button></>}</div>
   </div>;
 }

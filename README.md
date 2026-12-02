@@ -7,7 +7,15 @@ Khane Cinadia is a Persian RTL cafe, events, and jewelry gallery site. The activ
 - **Main Website:** [Sinadia Café](https://mahanmzi-git.github.io/cafe-menu-events/)
 - **Admin Panel:** [Sinadia Admin Panel](https://mahanmzi-git.github.io/cafe-menu-events/admin/)
 
-> Note: The admin panel is currently a frontend demo using mock data. The repository now has a minimal Django/DRF health-check foundation; admin integration and secure authentication are planned for a future release.
+> Note: The admin panel is currently a frontend demo using mock data. The repository has only a minimal Django/DRF health-check foundation; admin integration and secure authentication are planned for a future release.
+>
+## Website
+
+![website](readme-pics/website-thumb.jpg)
+
+## Admin panel
+
+![admin panel](readme-pics/admin-panel-thumb.jpg)
 
 ## Routes
 
@@ -28,7 +36,7 @@ Open the Vite URL shown in the terminal. The app keeps the local `/index.html`, 
 
 ## Tech Stack
 
-![Sinadia Tech Stack](public/assets/tech-stack.JPG)
+![Sinadia Tech Stack](readme-pics/tech-stack.JPG)
 
 ## Verification
 

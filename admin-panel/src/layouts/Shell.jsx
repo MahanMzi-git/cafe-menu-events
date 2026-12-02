@@ -1,5 +1,7 @@
+import { useLanguage } from "../i18n/index.js";
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import LanguageToggle from '../components/LanguageToggle.jsx';
 import { asset, fa, nav, normalize } from '../services/content.js';
 export default function Shell({
   children,
@@ -8,12 +10,16 @@ export default function Shell({
   data,
   openRecord
 }) {
+  const {
+    t
+  } = useLanguage();
   const [more, setMore] = useState(false),
     [panel, setPanel] = useState(''),
     [query, setQuery] = useState(''),
     [read, setRead] = useState(false);
   const header = useRef(null),
-    searchRef = useRef(null);
+    searchRef = useRef(null),
+    searchButton = useRef(null);
   useEffect(() => {
     setMore(false);
     setPanel('');
@@ -24,7 +30,12 @@ export default function Shell({
       if (e.key === 'Escape') {
         setPanel('');
         setMore(false);
-      } else if (e.type === 'pointerdown' && header.current && !header.current.contains(e.target)) setPanel('');
+        setQuery('');
+        if (panel === 'search') searchButton.current?.focus();
+      } else if (e.type === 'pointerdown' && header.current && !header.current.contains(e.target)) {
+        setPanel('');
+        setQuery('');
+      }
     };
     window.addEventListener('keydown', close);
     document.addEventListener('pointerdown', close);
@@ -32,52 +43,56 @@ export default function Shell({
       window.removeEventListener('keydown', close);
       document.removeEventListener('pointerdown', close);
     };
-  }, []);
+  }, [panel]);
   const results = query.trim() ? ['menu', 'events', 'collections', 'galleryItems', 'content'].flatMap(type => data[type].filter(x => normalize(x.name || x.title).includes(normalize(query))).map(item => ({
     type,
     item
   }))) : [];
-  const link = n => <a key={n.id} className={`nav-link ${page === n.id ? 'active' : ''}`} href={`#/${n.id}`} aria-current={page === n.id ? 'page' : undefined} onClick={() => setMore(false)}><Icon name={n.icon} /><span>{n.label}</span></a>;
+  const link = n => <a key={n.id} className={`nav-link ${page === n.id ? 'active' : ''}`} href={`#/${n.id}`} aria-current={page === n.id ? 'page' : undefined} onClick={() => setMore(false)}><Icon name={n.icon} /><span>{t(n.label)}</span></a>;
   return <div className="app-shell">
-    <a className="skip-link" href="#main-content">رفتن به محتوا</a>
-    <aside className="sidebar" aria-label="مدیریت سینادیا">
-      <a className="brand" href="#/dashboard" aria-label="سینادیا، داشبورد"><img src={asset('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="55" height="55" /><span lang="en" dir="ltr">Sinadia</span><small lang="en" dir="ltr">Café & Events</small></a>
-      <nav aria-label="فهرست اصلی">{nav.map(link)}</nav>
-      <div className="sidebar-bottom"><Icon name="leaf" size={30} /><p>خانه‌ای برای قهوه،<br />هنر و کمی ماندن.</p><button className="profile-button" onClick={() => go('settings')}><span className="avatar">س</span><span>مدیر سینادیا<small>تنظیمات مجموعه</small></span><Icon name="chevron" size={16} /></button></div>
+    <a className="skip-link" href="#main-content">{t("رفتن به محتوا")}</a>
+    <aside className="sidebar" aria-label={t("مدیریت سینادیا")}>
+      <a className="brand" href="#/dashboard" aria-label={t("سینادیا، داشبورد")}><img src={asset('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="55" height="55" /><span lang="en" dir="ltr">Sinadia</span><small lang="en" dir="ltr">Café & Events</small></a>
+      <nav aria-label={t("فهرست اصلی")}>{nav.map(link)}</nav>
+      <div className="sidebar-bottom"><Icon name="leaf" size={30} /><p>{t("خانه‌ای برای قهوه،")}<br />{t("هنر و کمی ماندن.")}</p><button className="profile-button" onClick={() => go('settings')}><span className="avatar">{t("س")}</span><span>{t("مدیر سینادیا")}<small>{t("تنظیمات مجموعه")}</small></span><Icon name="chevron" size={16} /></button></div>
     </aside>
     <div className="workspace">
       <header className="topbar" ref={header}>
         <a href="#/dashboard" className="mobile-brand" lang="en">Sinadia<small>Café & Events</small></a>
-        <div className="greeting"><span className="avatar">س</span><div><h1>{page === 'dashboard' ? 'سلام، به خانه خوش آمدید' : nav.find(n => n.id === page)?.label}</h1><p>{page === 'dashboard' ? 'امروز هم با سلیقهٔ شما، سینادیا زیباتر است.' : 'مدیریت محتوای خانه سینادیا'}</p></div></div>
-        <div className="header-tools"><div className={`global-search ${panel === 'search' ? 'search-open' : ''}`}><button type="button" className="search-toggle" aria-label="باز کردن جست‌وجو" onClick={() => {
-              setPanel('search');
-              requestAnimationFrame(() => searchRef.current?.focus());
-            }}><Icon name="search" size={20} /></button><input ref={searchRef} aria-label="جست‌وجو در محتوا" placeholder="جست‌وجو در بخش‌ها…" value={query} onFocus={() => setPanel('search')} onChange={e => {
-              setQuery(e.target.value);
-              setPanel('search');
-            }} />{query && <button className="clear-search" aria-label="پاک کردن جست‌وجو" onClick={() => {
-              setQuery('');
-              searchRef.current?.focus();
-            }}><Icon name="close" size={16} /></button>}</div><button className="icon-button notification-button" aria-label="اعلان‌ها" aria-expanded={panel === 'notifications'} onClick={() => setPanel(panel === 'notifications' ? '' : 'notifications')}><Icon name="bell" />{!read && <i />}</button></div>
-        {panel === 'search' && <section className="header-popover search-results" aria-label="نتایج جست‌وجو"><h2>جست‌وجو در محتوای خانه</h2>{!query.trim() ? <p>نام یک آیتم، رویداد یا مجموعه را بنویسید.</p> : <><p role="status">{fa(results.length)} نتیجه</p>{results.slice(0, 12).map(({
-              type,
-              item
-            }) => <button key={`${type}-${item.id}`} onClick={() => {
-              setPanel('');
-              setQuery('');
-              const parent = type === 'galleryItems' ? data.collections.find(c => c.id === item.collectionId) : null;
-              go(parent ? `collections?audience=${parent.audience}&collection=${encodeURIComponent(parent.id)}` : type);
-              openRecord(type, item);
-            }}><span>{item.name || item.title}</span><small>{type === 'galleryItems' ? 'آیتم گالری' : nav.find(n => n.id === type)?.label}</small><Icon name="arrow" size={16} /></button>)}{!results.length && <p>نتیجه‌ای پیدا نشد؛ نام دیگری را امتحان کنید.</p>}</>}</section>}
-        {panel === 'notifications' && <section className="header-popover notifications" aria-label="مرکز اعلان‌ها"><h2>یادآوری‌های محتوا</h2><p>تاریخ رویدادهای منبع سال ندارد؛ پیش از انتشار نهایی آن را بررسی کنید.</p><p>واحد نهایی قیمت‌های منو باید پیش از اتصال تأیید شود.</p><button className="text-button" onClick={() => {
+        <div className="greeting"><span className="avatar">{t("س")}</span><div><h1>{page === 'dashboard' ? t("سلام، به خانه خوش آمدید") : t(nav.find(n => n.id === page)?.label)}</h1><p>{page === 'dashboard' ? t("امروز هم با سلیقهٔ شما، سینادیا زیباتر است.") : t("مدیریت محتوای خانه سینادیا")}</p></div></div>
+        <div className="header-tools"><LanguageToggle />
+          <div className={'global-search ' + (panel === 'search' ? 'search-open' : '')}>
+            <button type="button" ref={searchButton} className="search-toggle" aria-label={t(panel === 'search' ? 'بستن جست‌وجو' : 'باز کردن جست‌وجو')} aria-expanded={panel === 'search'} aria-controls="header-search-panel" onClick={() => {
+              if (panel === 'search') { setPanel(''); setQuery(''); }
+              else { setPanel('search'); requestAnimationFrame(() => searchRef.current?.focus()); }
+            }}><Icon name="search" size={17} /></button>
+          </div>
+          <button className="icon-button notification-button" aria-label={t("اعلان‌ها")} aria-expanded={panel === 'notifications'} onClick={() => setPanel(panel === 'notifications' ? '' : 'notifications')}><Icon name="bell" size={18} />{!read && <i />}</button>
+          {panel === 'search' && <div className="header-search-panel" id="header-search-panel" role="search" aria-label={t("جست‌وجو در محتوا")}>
+            <div className="header-search-field"><Icon name="search" size={16} /><input ref={searchRef} aria-label={t("جست‌وجو در محتوا")} placeholder={t("جست‌وجو در بخش‌ها…")} autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} />
+              {query && <button type="button" className="clear-search" aria-label={t("پاک کردن جست‌وجو")} onClick={() => { setQuery(''); searchRef.current?.focus(); }}><Icon name="close" size={15} /></button>}
+            </div>
+            {query.trim() && <section className="search-results" aria-label={t("نتایج جست‌وجو")}>
+              <p className="search-count" role="status">{fa(results.length)} {t("نتیجه")}</p>
+              {results.slice(0, 12).map(({type, item}) => <button type="button" key={type + '-' + item.id} onClick={() => {
+                setPanel(''); setQuery('');
+                const parent = type === 'galleryItems' ? data.collections.find(c => c.id === item.collectionId) : null;
+                go(parent ? 'collections?audience=' + parent.audience + '&collection=' + encodeURIComponent(parent.id) : type);
+                openRecord(type, item);
+              }}><span>{item.name || item.title}</span><small>{type === 'galleryItems' ? t("آیتم گالری") : t(nav.find(n => n.id === type)?.label)}</small><Icon name="arrow" size={16} /></button>)}
+              {!results.length && <p className="search-empty">{t("نتیجه‌ای پیدا نشد؛ نام دیگری را امتحان کنید.")}</p>}
+            </section>}
+          </div>}
+        </div>
+        {panel === 'notifications' && <section className="header-popover notifications" aria-label={t("مرکز اعلان‌ها")}><h2>{t("یادآوری‌های محتوا")}</h2><p>{t("تاریخ رویدادهای منبع سال ندارد؛ پیش از انتشار نهایی آن را بررسی کنید.")}</p><p>{t("واحد نهایی قیمت‌های منو باید پیش از اتصال تأیید شود.")}</p><button className="text-button" onClick={() => {
             setRead(true);
             setPanel('');
-          }}>خواندم <Icon name="check" size={17} /></button></section>}
+          }}>{t("خواندم")} <Icon name="check" size={17} /></button></section>}
       </header>
       <main id="main-content" tabIndex="-1">{children}</main>
-      <footer className="workspace-footer"><span>با سلیقهٔ سینادیا</span><span>نسخهٔ نمایشی · تغییرات فقط در همین نشست می‌مانند</span></footer>
+      <footer className="workspace-footer"><span>{t("با سلیقهٔ سینادیا")}</span></footer>
     </div>
-    <nav className="bottom-nav" aria-label="فهرست موبایل">{[nav[0], nav[1], nav[2]].map(link)}<button className={`nav-link ${more || ['collections', 'content', 'settings'].includes(page) ? 'active' : ''}`} aria-expanded={more} aria-controls="more-nav" onClick={() => setMore(!more)}><Icon name="more" /><span>بیشتر</span></button></nav>
-    {more && <><button className="drawer-scrim" aria-label="بستن فهرست بیشتر" onClick={() => setMore(false)} /><nav className="more-nav" id="more-nav" aria-label="بخش‌های بیشتر"><div><h2>بیشتر در سینادیا</h2><button className="icon-button" aria-label="بستن فهرست" onClick={() => setMore(false)}><Icon name="close" /></button></div>{nav.slice(3).map(link)}</nav></>}
+    <nav className="bottom-nav" aria-label={t("فهرست موبایل")}>{[nav[0], nav[1], nav[2]].map(link)}<button className={`nav-link ${more || ['collections', 'content', 'settings'].includes(page) ? 'active' : ''}`} aria-expanded={more} aria-controls="more-nav" onClick={() => setMore(!more)}><Icon name="more" /><span>{t("بیشتر")}</span></button></nav>
+    {more && <><button className="drawer-scrim" aria-label={t("بستن فهرست بیشتر")} onClick={() => setMore(false)} /><nav className="more-nav" id="more-nav" aria-label={t("بخش‌های بیشتر")}><div><h2>{t("بیشتر در سینادیا")}</h2><button className="icon-button" aria-label={t("بستن فهرست")} onClick={() => setMore(false)}><Icon name="close" /></button></div>{nav.slice(3).map(link)}</nav></>}
   </div>;
 }

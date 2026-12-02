@@ -1,3 +1,4 @@
+import { useLanguage } from "../i18n/index.js";
 import { useRef, useState } from 'react';
 import Modal from './Modal.jsx';
 import Icon from './Icon.jsx';
@@ -21,6 +22,9 @@ export default function RecordEditor({
   onSave,
   onClose
 }) {
+  const {
+    t
+  } = useLanguage();
   const [form, setForm] = useState(() => ({
     name: '',
     title: '',
@@ -57,7 +61,7 @@ export default function RecordEditor({
   };
   const namedTitle = ['events', 'content'].includes(type),
     hasImage = ['menu', 'events', 'collections', 'galleryItems'].includes(type);
-  const field = (key, label, options = {}) => <label className={options.wide ? 'field full-field' : 'field'} key={key}>{label}{options.textarea ? <textarea name={key} aria-label={label} value={form[key] || ''} onChange={e => set(key, e.target.value)} rows={options.rows || 3} maxLength={2000} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} /> : <input name={key} aria-label={label} type={options.type || 'text'} inputMode={options.inputMode} value={form[key] || ''} onChange={e => set(key, e.target.value)} maxLength={options.maxLength || 200} dir={options.dir} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} />}{errors[key] && <small id={`error-${key}`} className="field-error">{errors[key]}</small>}</label>;
+  const field = (key, label, options = {}) => <label className={options.wide ? 'field full-field' : 'field'} key={key}>{t(label)}{options.textarea ? <textarea name={key} aria-label={t(label)} value={form[key] || ''} onChange={e => set(key, e.target.value)} rows={options.rows || 3} maxLength={2000} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} /> : <input name={key} aria-label={t(label)} type={options.type || 'text'} inputMode={options.inputMode} value={form[key] || ''} onChange={e => set(key, e.target.value)} maxLength={options.maxLength || 200} dir={options.dir} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} />}{errors[key] && <small id={`error-${key}`} className="field-error">{t(errors[key])}</small>}</label>;
   async function upload(e) {
     const file = e.target.files[0];
     if (!file) return;
@@ -110,42 +114,42 @@ export default function RecordEditor({
     }).format(new Date(`${form.date}T12:00:00`));
     onSave(record);
   }
-  return <Modal title={`${item ? 'ویرایش' : 'افزودن'} ${labels[type]}`} onClose={onClose} small={['categories', 'eventCategories'].includes(type)}><form className="record-form" onSubmit={submit} ref={formRef} noValidate><p className="form-note">تغییرات این فرم فقط در نسخهٔ نمایشی اعمال می‌شوند.</p><div className="form-fields">
-    {field(namedTitle ? 'title' : 'name', type === 'content' ? 'عنوان بخش' : 'نام', {
+  return <Modal title={`${item ? t("ویرایش") : t("افزودن")} ${t(labels[type])}`} onClose={onClose} small={['categories', 'eventCategories'].includes(type)}><form className="record-form" onSubmit={submit} ref={formRef} noValidate><p className="form-note">{t("تغییرات این فرم فقط در نسخهٔ نمایشی اعمال می‌شوند.")}</p><div className="form-fields">
+    {field(namedTitle ? 'title' : 'name', type === 'content' ? t("عنوان بخش") : t("نام"), {
           wide: true
         })}
-    {type === 'menu' && <><label className="field">دسته‌بندی<select value={form.category} name="category" onChange={e => set('category', e.target.value)} aria-invalid={!!errors.category}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>{errors.category && <small className="field-error">{errors.category}</small>}</label>{field('price', 'قیمت، مطابق مقدار منبع', {
+    {type === 'menu' && <><label className="field">{t("دسته‌بندی")}<select value={form.category} name="category" onChange={e => set('category', e.target.value)} aria-invalid={!!errors.category}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>{errors.category && <small className="field-error">{t(errors.category)}</small>}</label>{field('price', t("قیمت، مطابق مقدار منبع"), {
             inputMode: 'decimal'
-          })}<p className="full-field field-help">مقدار فعلی منبع حفظ می‌شود. مقیاس قیمت‌ها پیش از اتصال باید تأیید شود.</p></>}
-    {type === 'events' && <><label className="field">دسته‌بندی<select aria-label="دسته‌بندی رویداد" name="category" value={form.category} onChange={e => set('category', e.target.value)} aria-invalid={!!errors.category} aria-describedby={errors.category ? 'error-category' : undefined}><option value="">انتخاب دسته‌بندی</option>{eventCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>{errors.category && <small className="field-error" id="error-category">{errors.category}</small>}</label>{field('time', 'ساعت رویداد', {
+          })}<p className="full-field field-help">{t("مقدار فعلی منبع حفظ می‌شود. مقیاس قیمت‌ها پیش از اتصال باید تأیید شود.")}</p></>}
+    {type === 'events' && <><label className="field">{t("دسته‌بندی")}<select aria-label={t("دسته‌بندی رویداد")} name="category" value={form.category} onChange={e => set('category', e.target.value)} aria-invalid={!!errors.category} aria-describedby={errors.category ? 'error-category' : undefined}><option value="">{t("انتخاب دسته‌بندی")}</option>{eventCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>{errors.category && <small className="field-error" id="error-category">{t(errors.category)}</small>}</label>{field('time', t("ساعت رویداد"), {
             type: 'time',
             dir: 'ltr'
-          })}{field('dateLabel', 'برچسب تاریخ', {
+          })}{field('dateLabel', t("برچسب تاریخ"), {
             wide: true
-          })}{field('date', 'تاریخ دقیق، در صورت تأیید', {
+          })}{field('date', t("تاریخ دقیق، در صورت تأیید"), {
             type: 'date',
             dir: 'ltr',
             wide: true
-          })}<p className="full-field field-help">برچسب‌های فعلی سال ندارند. تاریخ دقیق در این پیش‌نمایش اختیاری است.</p></>}
-    {type === 'collections' && <>{field('title', 'عنوان مجموعه', {
+          })}<p className="full-field field-help">{t("برچسب‌های فعلی سال ندارند. تاریخ دقیق در این پیش‌نمایش اختیاری است.")}</p></>}
+    {type === 'collections' && <>{field('title', t("عنوان مجموعه"), {
             wide: true
-          })}<label className="field full-field">مخاطب مجموعه<select value={form.audience} onChange={e => set('audience', e.target.value)}><option value="women">زنانه</option><option value="men">مردانه</option></select></label></>}
-    {type === 'galleryItems' && <label className="field full-field">مجموعهٔ آیتم<select aria-label="مجموعهٔ آیتم" value={form.collectionId} onChange={e => set('collectionId', e.target.value)} aria-invalid={!!errors.collectionId} aria-describedby={errors.collectionId ? 'error-collectionId' : undefined}><option value="">انتخاب مجموعه</option>{['women', 'men'].map(audience => <optgroup key={audience} label={audience === 'women' ? 'زنانه' : 'مردانه'}>{collections.filter(c => c.audience === audience).map(c => <option key={c.id} value={c.id}>{c.name} {audience === 'women' ? 'زنانه' : 'مردانه'}</option>)}</optgroup>)}</select>{errors.collectionId && <small className="field-error" id="error-collectionId">{errors.collectionId}</small>}</label>}
-    {['menu', 'events', 'collections', 'galleryItems'].includes(type) && field('description', 'توضیحات', {
+          })}<label className="field full-field">{t("مخاطب مجموعه")}<select value={form.audience} onChange={e => set('audience', e.target.value)}><option value="women">{t("زنانه")}</option><option value="men">{t("مردانه")}</option></select></label></>}
+    {type === 'galleryItems' && <label className="field full-field">{t("مجموعهٔ آیتم")}<select aria-label={t("مجموعهٔ آیتم")} value={form.collectionId} onChange={e => set('collectionId', e.target.value)} aria-invalid={!!errors.collectionId} aria-describedby={errors.collectionId ? 'error-collectionId' : undefined}><option value="">{t("انتخاب مجموعه")}</option>{['women', 'men'].map(audience => <optgroup key={audience} label={audience === 'women' ? t("زنانه") : t("مردانه")}>{collections.filter(c => c.audience === audience).map(c => <option key={c.id} value={c.id}>{c.name} {audience === 'women' ? t("زنانه") : t("مردانه")}</option>)}</optgroup>)}</select>{errors.collectionId && <small className="field-error" id="error-collectionId">{t(errors.collectionId)}</small>}</label>}
+    {['menu', 'events', 'collections', 'galleryItems'].includes(type) && field('description', t("توضیحات"), {
           textarea: true,
           wide: true
         })}
-    {type === 'content' && field('text', 'متن بخش', {
+    {type === 'content' && field('text', t("متن بخش"), {
           textarea: true,
           wide: true,
           rows: 6
         })}
-    {['events', 'collections', 'galleryItems'].includes(type) && <label className="field full-field">وضعیت نمایش<select value={form.status} onChange={e => set('status', e.target.value)}><option value="draft">پیش‌نویس</option><option value="published">منتشرشده</option></select></label>}
-    {type === 'menu' && <div className="checkbox-fields full-field"><label><input type="checkbox" checked={form.available} onChange={e => set('available', e.target.checked)} />در دسترس</label><label><input type="checkbox" checked={form.featured} onChange={e => set('featured', e.target.checked)} />نمایش در منتخب‌ها</label></div>}
-    {hasImage && <div className="image-field full-field"><div className="image-preview">{form.image ? <img src={asset(form.image)} alt="پیش‌نمایش تصویر انتخابی" /> : <Icon name="image" size={32} />}</div><div><label className="upload-label">انتخاب تصویر<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} /></label><small>JPG، PNG یا WebP · تا ۲ مگابایت</small>{form.image && <button type="button" className="text-button" onClick={() => {
+    {['events', 'collections', 'galleryItems'].includes(type) && <label className="field full-field">{t("وضعیت نمایش")}<select value={form.status} onChange={e => set('status', e.target.value)}><option value="draft">{t("پیش‌نویس")}</option><option value="published">{t("منتشرشده")}</option></select></label>}
+    {type === 'menu' && <div className="checkbox-fields full-field"><label><input type="checkbox" checked={form.available} onChange={e => set('available', e.target.checked)} />{t("در دسترس")}</label><label><input type="checkbox" checked={form.featured} onChange={e => set('featured', e.target.checked)} />{t("نمایش در منتخب‌ها")}</label></div>}
+    {hasImage && <div className="image-field full-field"><div className="image-preview">{form.image ? <img src={asset(form.image)} alt={t("پیش‌نمایش تصویر انتخابی")} /> : <Icon name="image" size={32} />}</div><div><label className="upload-label">{t("انتخاب تصویر")}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} /></label><small>{t("JPG، PNG یا WebP · تا ۲ مگابایت")}</small>{form.image && <button type="button" className="text-button" onClick={() => {
               ++fileVersion.current;
               setReading(false);
               set('image', '');
-            }}>حذف تصویر</button>}{reading && <p role="status">در حال خواندن تصویر…</p>}{imageError && <p className="field-error" role="alert">{imageError}</p>}</div></div>}
-  </div><div className="form-actions"><button className="primary-button" type="submit" disabled={reading}>ذخیره تغییرات <Icon name="check" size={18} /></button><button className="secondary-button" type="button" onClick={onClose}>انصراف</button></div></form></Modal>;
+            }}>{t("حذف تصویر")}</button>}{reading && <p role="status">{t("در حال خواندن تصویر…")}</p>}{imageError && <p className="field-error" role="alert">{t(imageError)}</p>}</div></div>}
+  </div><div className="form-actions"><button className="primary-button" type="submit" disabled={reading}>{t("ذخیره تغییرات")} <Icon name="check" size={18} /></button><button className="secondary-button" type="button" onClick={onClose}>{t("انصراف")}</button></div></form></Modal>;
 }
