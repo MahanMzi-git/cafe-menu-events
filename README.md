@@ -8,6 +8,14 @@ Khane Cinadia is a Persian RTL cafe, events, and jewelry gallery site. The activ
 - **Admin Panel:** [Sinadia Admin Panel](https://mahanmzi-git.github.io/cafe-menu-events/admin/)
 
 > Note: The admin panel is currently a frontend demo using mock data. Backend integration and secure authentication are planned for a future release.
+> 
+## Website
+
+![website](readme-pics/website-thumb.jpg)
+
+## Admin panel
+
+![admin panel](readme-pics/admin-panel-thumb.jpg)
 
 ## Routes
 
