@@ -2,6 +2,13 @@
 
 Khane Cinadia is a Persian RTL cafe, events, and jewelry gallery site. The active frontend is a React + Vite + TypeScript application with Tailwind CSS v4 and stable static HTML entry points for local hosting and GitHub Pages.
 
+## 🌐 Live Demo
+
+- **Main Website:** [Sinadia Café](https://mahanmzi-git.github.io/cafe-menu-events/)
+- **Admin Panel:** [Sinadia Admin Panel](https://mahanmzi-git.github.io/cafe-menu-events/admin/)
+
+> Note: The admin panel is currently a frontend demo using mock data. Backend integration and secure authentication are planned for a future release.
+
 ## Routes
 
 - `index.html` — cinematic cafe home, featured menu, events, story, and phone reservation coordination
