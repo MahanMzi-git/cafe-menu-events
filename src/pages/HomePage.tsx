@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { SiteHeader, Footer } from '../components/SiteChrome';
-import { events } from '../content/events';
+import { publicEvents } from '../content/events';
+import type { CafeEvent } from '../types/domain';
 import { MenuCard } from '../components/MenuCard';
 import { Reservation } from '../components/Reservation';
 import { getFeaturedMenu } from '../content/menu';
@@ -10,7 +11,7 @@ import { routes } from '../app/routes';
 
 type FeaturedTab = 'coffee' | 'cold' | 'tea';
 
-export function HomePage() {
+export function HomePage({ eventList = publicEvents }: { eventList?: CafeEvent[] }) {
   const location = useLocation();
   const [intro, setIntro] = useState(true);
   const [tab, setTab] = useState<FeaturedTab>('coffee');
@@ -255,7 +256,7 @@ export function HomePage() {
         </div>
       </div>}
       <div aria-hidden={intro} inert={intro}>
-      <SiteHeader active="home" />
+      <SiteHeader active="home" eventList={eventList} />
       <main id="main">
         <section ref={heroRef} className="hero cinematic-hero relative isolate block min-h-[168svh] overflow-clip bg-tea text-cream
           max-[720px]:min-h-[130svh] motion-reduce:min-h-0! motion-reduce:p-0" id="hero">
@@ -336,7 +337,7 @@ export function HomePage() {
             [&_a]:underline-offset-4 max-[700px]:[&_a]:mt-[.65rem] max-[700px]:[&_a]:inline-block [&_h2]:m-0
             [&_h2]:font-display [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2]
             [&_h2]:text-balance"><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">قرارهای خانه</p><h2>رویدادهای این هفته</h2><Link to={routes.events}>همهٔ رویدادها ←</Link></div>
-          <div className="event-grid grid grid-cols-4 gap-4 max-[900px]:grid-cols-2 max-[700px]:grid-cols-1">{events.map((event) => <article className="event-card flex min-w-0 flex-col overflow-hidden rounded-[.4rem] bg-cream text-tea [&_img]:aspect-[1.1]
+          {eventList.length ? <div className="event-grid grid grid-cols-4 gap-4 max-[900px]:grid-cols-2 max-[700px]:grid-cols-1">{eventList.map((event) => <article className="event-card flex min-w-0 flex-col overflow-hidden rounded-[.4rem] bg-cream text-tea [&_img]:aspect-[1.1]
             [&_img]:w-full [&_img]:object-cover [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div]:gap-2 [&>div]:p-4
             [&_h3]:m-0 [&_h3]:text-[1.65rem] [&_h2]:m-0 [&_h2]:text-[1.65rem] [&_p]:m-0" key={event.id}>
             <div className="event-day" aria-hidden="true"><strong>{event.dateLabel.split(' ')[0]}</strong><span>{event.dateLabel.split(' ')[1]}</span></div>
@@ -344,7 +345,7 @@ export function HomePage() {
             <div><p className="event-date text-[.95rem] text-events-blue">{event.dateLabel} · {event.time}</p><h3>{event.title}</h3><p>{event.description}</p>
               <Link className="text-link mt-auto underline underline-offset-[3px]" to={`${routes.home}?event=${encodeURIComponent(event.id)}#reserve`}>رزرو این برنامه ←</Link>
             </div>
-          </article>)}</div>
+          </article>)}</div> : <p className="events-empty mx-auto max-w-[1160px] text-[1.15rem] text-cream/90" role="status">در حال حاضر رویداد زمان‌بندی‌شده‌ای برای نمایش عمومی ثبت نشده است.</p>}
         </section>
         <section className="section story mx-auto max-w-[1160px] px-4 py-20 max-[700px]:py-14 grid
           grid-cols-[minmax(0,1fr)_minmax(0,.85fr)] items-center gap-[clamp(2rem,7vw,6rem)] [&_blockquote]:mt-6
@@ -357,7 +358,7 @@ export function HomePage() {
           </video><img className="story-frame" src={assetUrl('/assets/cafe/images/story-gold-frame.webp')} alt="" width="420" height="620" /></div>
           <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>یک خانه برای با هم بودن</h2><p>سینادیا از دلِ گفت‌وگو و هنر شکل گرفت؛ جایی که هر فنجان شروع یک مکث تازه است.</p><blockquote>«برای کمی ماندن، همیشه جا هست.»</blockquote></div>
         </section>
-        <Reservation />
+        <Reservation eventList={eventList} />
       </main>
       <Footer />
       </div>

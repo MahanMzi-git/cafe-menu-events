@@ -1,0 +1,3 @@
+# Keep exact byte-for-byte SHA-256 of the restored 2026-11-28 audit document,
+# whose metadata lines 3-6 use Markdown trailing double-space line breaks.
+docs/backend-admin-audit.md text eol=lf -whitespace

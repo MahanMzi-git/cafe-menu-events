@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { events, resolveEvent } from '../content/events';
+import { publicEvents } from '../content/events';
+import type { CafeEvent } from '../types/domain';
 import { cafeContact } from '../content/contact';
 
-export function Reservation() {
+export function Reservation({ eventList = publicEvents }: { eventList?: CafeEvent[] }) {
   const location = useLocation();
-  const requestedEvent = resolveEvent(new URLSearchParams(location.search).get('event') || '')?.id || '';
+  const findEvent = (value: string) => eventList.find((item) => item.id === value || item.title === value);
+  const requestedEvent = findEvent(new URLSearchParams(location.search).get('event') || '')?.id || '';
   const [event, setEvent] = useState(requestedEvent);
   const [request, setRequest] = useState('');
   const summaryRef = useRef<HTMLTextAreaElement>(null);
@@ -30,7 +32,7 @@ export function Reservation() {
     formEvent.preventDefault();
     const data = new FormData(formEvent.currentTarget);
     const name = String(data.get('name') || '').trim();
-    const selectedEvent = resolveEvent(String(data.get('event') || ''));
+    const selectedEvent = findEvent(String(data.get('event') || ''));
     const guests = Number(data.get('guests') || 1).toLocaleString('fa-IR');
     const date = String(data.get('date'));
     const dateLabel = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long' }).format(new Date(`${date}T12:00:00`));
@@ -68,7 +70,7 @@ export function Reservation() {
     [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2] [&_h2]:text-balance" id="reserve">
     <div><h2>برای میزتان هماهنگ کنید</h2><p id="reservation-help">جزئیات درخواستتان را آماده کنید و با کافه تماس بگیرید. ظرفیت و زمان برنامه‌ها در تماس بررسی می‌شود و رزرو پس از تأیید کافه قطعی است.</p><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={cafeContact.phoneHref}>تماس با کافه: <bdi className="ms-2">{cafeContact.phoneLabel}</bdi></a></div>
     <form onSubmit={submit} aria-describedby="reservation-help" onChange={() => { setRequest(''); setStatus(''); }}>
-      <label>انتخاب ایونت<select name="event" value={event} onChange={(e) => setEvent(e.target.value)}><option value="">فقط رزرو میز</option>{events.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+      <label>انتخاب ایونت<select name="event" value={event} onChange={(e) => setEvent(e.target.value)}><option value="">فقط رزرو میز</option>{eventList.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <label>نام و نام خانوادگی<input name="name" autoComplete="name" required pattern=".*\S.*" maxLength={100} placeholder="نام و نام خانوادگی…" /></label>
       <label>شماره تلفن<input name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="۰۹۱۲۳۴۵۶۷۸۹…" /></label>
       <div className="form-grid grid min-w-0 grid-cols-2 gap-3 max-[360px]:grid-cols-1"><label className="min-w-0">تاریخ درخواستی<input className="min-w-0" name="date" type="date" min={today} required /></label><label className="min-w-0">ساعت درخواستی<input className="min-w-0" name="time" type="time" required /></label></div>

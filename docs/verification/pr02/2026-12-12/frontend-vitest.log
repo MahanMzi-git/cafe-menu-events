@@ -1,0 +1,25 @@
+npm notice run sinadia-static-site@2.0.0 test
+npm notice run vitest run --configLoader runner --run
+
+[1m[46m RUN [49m[22m [36mv3.2.4 [39m[90mC:/Users/FrsCo/Documents/ChatGPT/sinadia/cafe-menu-events-pr02[39m
+
+ [32m✓[39m tests/styling.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 3[2mms[22m[39m
+ [32m✓[39m tests/routes.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/content.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 34[2mms[22m[39m
+ [32m✓[39m tests/legacy-parity.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 531[2mms[22m[39m
+ [32m✓[39m tests/shop-navigation.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 565[2mms[22m[39m
+   [33m[2m✓[22m[39m jewelry gallery navigation[2m > [22mprovides the complete site navigation and closes with Escape, returning focus [33m 308[2mms[22m[39m
+ [32m✓[39m tests/reservation.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 642[2mms[22m[39m
+   [33m[2m✓[22m[39m reservation contact handoff[2m > [22mexcludes unconfirmed hidden legacy events from booking selection and falls back to table reservation [33m 374[2mms[22m[39m
+ [32m✓[39m tests/events.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 1059[2mms[22m[39m
+   [33m[2m✓[22m[39m events visual parity, D04 hiding, and category navigation[2m > [22mpreserves the curved hero and category tabs while hiding the four unconfirmed legacy programs publicly [33m 794[2mms[22m[39m
+ [32m✓[39m tests/navigation.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 1195[2mms[22m[39m
+   [33m[2m✓[22m[39m static page navigation scroll compatibility[2m > [22mkeeps the scroll position when filtering categories on /events.html [33m 326[2mms[22m[39m
+   [33m[2m✓[22m[39m static page navigation scroll compatibility[2m > [22mreveals a menu search destination excluded by the current category filter [33m 513[2mms[22m[39m
+ [32m✓[39m tests/playback.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 1401[2mms[22m[39m
+   [33m[2m✓[22m[39m hero playback preferences and lifecycle[2m > [22mstarts reduced motion paused and preserves deliberate manual playback [33m 679[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m9 passed[39m[22m[90m (9)[39m
+[2m      Tests [22m [1m[32m32 passed[39m[22m[90m (32)[39m
+[2m   Start at [22m 21:47:38
+[2m   Duration [22m 5.14s[2m (transform 2.82s, setup 0ms, collect 6.88s, tests 5.44s, environment 16.72s, prepare 3.03s)[22m

@@ -1,0 +1,13 @@
+{
+  "fixture": "C:\\Users\\FrsCo\\Documents\\ChatGPT\\sinadia\\cafe-menu-events-pr02\\backend\\apps\\catalog\\fixtures\\legacy_content_v1.json",
+  "mode": "verified_without_writing",
+  "menu_categories": 9,
+  "menu_items": 54,
+  "homepage_favorites": 14,
+  "event_categories": 3,
+  "events": 4,
+  "gallery_collections": 7,
+  "gallery_items": 0,
+  "editorial_blocks": 6,
+  "site_settings_fields": 5
+}

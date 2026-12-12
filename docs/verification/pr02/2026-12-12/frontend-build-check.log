@@ -1,0 +1,3 @@
+npm notice run sinadia-static-site@2.0.0 check:build
+npm notice run node scripts/check-build.mjs dist /cafe-menu-events/
+Verified 5 routes plus 3 nested aliases, 75 unique source media assets, and 109 file references for /cafe-menu-events/

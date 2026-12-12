@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Reservation } from '../src/components/Reservation';
+import type { CafeEvent } from '../src/types/domain';
 
 describe('reservation contact handoff', () => {
   let container: HTMLDivElement;
@@ -31,20 +32,47 @@ describe('reservation contact handoff', () => {
     act(() => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   }
 
-  it('prepares the selected event and requested date for the existing phone channel without claiming submission', () => {
-    expect(container.querySelector<HTMLSelectElement>('[name="event"]')!.value).toBe('program-music');
+  it('excludes unconfirmed hidden legacy events from booking selection and falls back to table reservation', () => {
+    const select = container.querySelector<HTMLSelectElement>('[name="event"]')!;
+    expect(select.value).toBe('');
+    expect([...select.options].map((opt) => opt.value)).toEqual(['']);
     expect(container.querySelector<HTMLInputElement>('[name="date"]')!.readOnly).toBe(false);
     prepare();
     const summary = container.querySelector('textarea')!;
     expect(summary.value).toContain('سارا رضایی');
     expect(summary.value).toContain('۰۹۱۲۳۴۵۶۷۸۹');
-    expect(summary.value).toContain('موسیقی سنتی');
+    expect(summary.value).toContain('برنامه: رزرو میز');
     expect(summary.value).toContain('18:30');
     expect(summary.value).toContain('تعداد نفرات: ۳');
     expect(document.activeElement).toBe(summary);
     expect(container.querySelector('[role="status"]')!.textContent).toContain('پس از تأیید کافه');
     expect(container.querySelectorAll('a[href="tel:+989158585443"]')).toHaveLength(2);
     expect(container.querySelector<HTMLInputElement>('[name="name"]')!.value).toBe('سارا رضایی');
+  });
+
+  it('preselects eligible published events when present while legacy events remain hidden', () => {
+    const eligible: CafeEvent[] = [{
+      id: 'confirmed-music-night',
+      category: 'music',
+      title: 'شب موسیقی تاییدشده',
+      description: 'برنامهٔ دارای تاریخ قطعی.',
+      dateLabel: '۲۵ آذر ۱۴۰۵ · جمعه',
+      time: '۲۰:۰۰',
+      image: '/assets/cafe/images/event-music-opt-320.webp',
+      alt: 'تصویر شب موسیقی',
+    }];
+    act(() => root.unmount());
+    root = createRoot(container);
+    act(() => root.render(createElement(
+      MemoryRouter,
+      { initialEntries: ['/index.html?event=confirmed-music-night#reserve'] },
+      createElement(Reservation, { eventList: eligible }),
+    )));
+    const select = container.querySelector<HTMLSelectElement>('[name="event"]')!;
+    expect(select.value).toBe('confirmed-music-night');
+    expect([...select.options].map((opt) => opt.value)).toEqual(['', 'confirmed-music-night']);
+    prepare();
+    expect(container.querySelector('textarea')!.value).toContain('شب موسیقی تاییدشده');
   });
 
   it('copies the prepared request and provides manual selection when clipboard access fails', async () => {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { events } from '../content/events';
+import { publicEvents } from '../content/events';
+import type { CafeEvent } from '../types/domain';
 import { cafeContact } from '../content/contact';
 import { menuCategories, menuItems } from '../content/menu';
 import { assetUrl } from '../lib/assets';
@@ -9,7 +10,7 @@ import { routes } from '../app/routes';
 const normalize = (value: string) => value
   .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u064b-\u065f]/g, '').toLowerCase().trim();
 
-export function SiteHeader({ active = '', onGallerySearch }: { active?: string; onGallerySearch?: () => void }) {
+export function SiteHeader({ active = '', onGallerySearch, eventList = publicEvents }: { active?: string; onGallerySearch?: () => void; eventList?: CafeEvent[] }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -28,10 +29,10 @@ export function SiteHeader({ active = '', onGallerySearch }: { active?: string; 
     return [
       ...menuItems.filter((item) => normalize(`${item.name} ${menuCategories[item.category]}`).includes(needle))
         .map((item) => ({ label: `${item.name} — منوی کافه`, to: `${routes.menu}#${item.id}` })),
-      ...events.filter((event) => normalize(`${event.title} ${event.description}`).includes(needle))
+      ...eventList.filter((event) => normalize(`${event.title} ${event.description}`).includes(needle))
         .map((event) => ({ label: `${event.title} — رویدادها`, to: `${routes.events}#${event.id}` }))
     ];
-  }, [query]);
+  }, [eventList, query]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Footer, SiteHeader } from '../components/SiteChrome';
-import { events } from '../content/events';
+import { publicEvents } from '../content/events';
 import type { CafeEvent, EventCategoryId } from '../types/domain';
 import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
@@ -52,11 +52,12 @@ function EventPanel({ id, label, items, active }: { id: EventCategoryId; label: 
   return <section className="event-panel scroll-mt-[110px] [&[hidden]]:hidden [&>h2]:mt-0 [&>h2]:mb-4 [&>h2]:text-[2rem] [&>h2]:font-bold
     [&>h2]:text-ivory max-[700px]:[&>h2]:text-[1.75rem]" id={id} role="tabpanel" aria-labelledby={`category-tab-${id}`} tabIndex={-1} hidden={!active}>
     {id !== 'all' && <h2>{label}</h2>}
-    <div className="event-grid grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">{items.map((event) => <EventCard event={event} key={event.id} />)}</div>
+    {items.length ? <div className="event-grid grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">{items.map((event) => <EventCard event={event} key={event.id} />)}</div>
+      : <p className="events-empty py-8 text-center text-[1.15rem] text-ivory/90" role="status">در حال حاضر رویداد زمان‌بندی‌شده‌ای در این بخش ثبت نشده است.</p>}
   </section>;
 }
 
-export function EventsPage() {
+export function EventsPage({ eventList = publicEvents }: { eventList?: CafeEvent[] }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [category, setCategory] = useState<EventCategoryId>(() => categoryFromHash(location.hash));
@@ -70,7 +71,7 @@ export function EventsPage() {
 
   return <div className="cafe-page events-page events-curves-preview bg-navy
     text-ivory [&_main]:min-h-[70vh] [&_.site-header]:text-tea">
-    <SiteHeader active="events" />
+    <SiteHeader active="events" eventList={eventList} />
     <main id="main">
       <section className="events-hero events-curves-hero relative -mt-[76px] h-[clamp(430px,72svh,680px)] min-h-0 w-full max-w-none
         overflow-hidden rounded-tl-[clamp(88px,15vw,220px)] bg-[#06304b] text-cream [clip-path:url(#events-hero-wave)]
@@ -115,8 +116,8 @@ export function EventsPage() {
           }}>{label}</button>)}
         </div>
         <div className={`events-panels${category === 'all' ? ' events-show-all' : ''}`}>
-          <EventPanel id="all" label="همهٔ رویدادها" items={events} active={category === 'all'} />
-          {categories.filter(({ id }) => id !== 'all').map(({ id, label }) => <EventPanel key={id} id={id} label={label} items={events.filter((event) => event.category === id)} active={category === id} />)}
+          <EventPanel id="all" label="همهٔ رویدادها" items={eventList} active={category === 'all'} />
+          {categories.filter(({ id }) => id !== 'all').map(({ id, label }) => <EventPanel key={id} id={id} label={label} items={eventList.filter((event) => event.category === id)} active={category === id} />)}
         </div>
         <Link className="programs-credit my-8 block text-center text-ivory underline" to={`${routes.home}#events`}>بازگشت به رویدادهای خانه</Link>
       </section>
