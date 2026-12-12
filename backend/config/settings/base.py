@@ -1,7 +1,7 @@
 """Shared settings for the foundation phase.
 
-Identity, sessions, domain apps and migrations are deliberately absent until
-the corresponding owner decisions are approved.
+Identity and sessions remain absent pending their owner decisions. PR02 adds
+the approved catalog data app; its models are not exposed through public APIs.
 """
 
 import os
@@ -56,6 +56,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "rest_framework",
     "apps.health",
+    "apps.catalog",
 ]
 
 MIDDLEWARE = [

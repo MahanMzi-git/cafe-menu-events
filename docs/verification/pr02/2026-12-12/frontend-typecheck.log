@@ -1,0 +1,2 @@
+npm notice run sinadia-static-site@2.0.0 typecheck
+npm notice run tsc --noEmit

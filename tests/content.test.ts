@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { events, resolveEvent } from '../src/content/events';
+import { events, legacyUnconfirmedEventIds, publicEvents, resolveEvent, resolvePublicEvent } from '../src/content/events';
 import { featuredMenu, getFeaturedMenu, menuCategories, menuItems } from '../src/content/menu';
 import { jewelryAudiences } from '../src/content/jewelry';
 import { filterMenuItems } from '../src/content/menu';
@@ -33,17 +33,30 @@ describe('migrated content parity', () => {
     expect(filterMenuItems('unknown')).toEqual([]);
   });
 
-  it('preserves four programs across three event categories', () => {
+  it('preserves four legacy programs while hiding unconfirmed entries publicly per D03/D04', () => {
     expect(events).toHaveLength(4);
     expect(new Set(events.map((event) => event.category))).toEqual(new Set(['arts', 'music', 'kids']));
+    expect(events.map((event) => event.id)).toEqual([
+      'program-reading',
+      'program-painting',
+      'program-music',
+      'program-kids',
+    ]);
+    expect(publicEvents).toEqual([]);
+    for (const id of legacyUnconfirmedEventIds) {
+      expect(publicEvents.some((event) => event.id === id)).toBe(false);
+    }
   });
 
-  it('uses stable reservation IDs and retains title-based shared links', () => {
+  it('retains administrative lookup via resolveEvent while excluding hidden legacy records from resolvePublicEvent', () => {
     for (const event of events) {
       expect(resolveEvent(event.id)).toBe(event);
       expect(resolveEvent(event.title)).toBe(event);
+      expect(resolvePublicEvent(event.id)).toBeUndefined();
+      expect(resolvePublicEvent(event.title)).toBeUndefined();
     }
     expect(resolveEvent('unknown-program')).toBeUndefined();
+    expect(resolvePublicEvent('unknown-program')).toBeUndefined();
   });
 
   it('preserves the four women’s and three men’s jewelry categories', () => {

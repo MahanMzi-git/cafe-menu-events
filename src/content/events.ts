@@ -6,7 +6,25 @@ export const events: CafeEvent[] = [
  { id:'program-kids', category:'kids', title:'نقاشی با کودک', description:'تجربهٔ رنگ و نقاشی در کنار کودک.', dateLabel:'۳۰ آبان · شنبه عصر', time:'۱۷:۰۰', image:'/assets/cafe/images/event-kids-painting-opt-320.webp', alt:'تصویر هنری همراهی بزرگسال و کودک هنگام نقاشی' }
 ];
 
-/** Accept old title-based links while using stable IDs for new UI state and URLs. */
+/** Preserved legacy records whose historical date labels lack year/recurrence confirmation (D03/D04). */
+export const legacyUnconfirmedEventIds = new Set<string>([
+  'program-reading',
+  'program-painting',
+  'program-music',
+  'program-kids',
+]);
+
+/** Only confirmed scheduled events are exposed publicly; unconfirmed legacy entries stay hidden per D04. */
+export const publicEvents: CafeEvent[] = events.filter(
+  (event) => !legacyUnconfirmedEventIds.has(event.id),
+);
+
+/** Accept old title-based links while using stable IDs for administrative/legacy lookups. */
 export function resolveEvent(value: string): CafeEvent | undefined {
   return events.find((event) => event.id === value || event.title === value);
+}
+
+/** Resolve only publicly eligible events for reservation and search destinations. */
+export function resolvePublicEvent(value: string): CafeEvent | undefined {
+  return publicEvents.find((event) => event.id === value || event.title === value);
 }
