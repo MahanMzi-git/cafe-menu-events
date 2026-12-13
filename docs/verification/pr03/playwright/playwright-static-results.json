@@ -1,0 +1,128 @@
+{
+  "mode": "static",
+  "started": "2026-12-13T13:08:00.469Z",
+  "browser": "159.0.4402.55",
+  "results": [
+    {
+      "device": "desktop",
+      "route": "index",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "desktop",
+      "route": "menu",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "desktop",
+      "route": "events",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "desktop",
+      "route": "shop",
+      "status": "PASS",
+      "notes": [
+        "shopEscapeClosed=false",
+        "Known baseline ShopPage Escape issue reproduced unchanged"
+      ],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "tablet",
+      "route": "index",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "tablet",
+      "route": "menu",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "tablet",
+      "route": "events",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "tablet",
+      "route": "shop",
+      "status": "PASS",
+      "notes": [
+        "shopEscapeClosed=false",
+        "Known baseline ShopPage Escape issue reproduced unchanged"
+      ],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "mobile",
+      "route": "index",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "mobile",
+      "route": "menu",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "mobile",
+      "route": "events",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "mobile",
+      "route": "shop",
+      "status": "PASS",
+      "notes": [
+        "shopEscapeClosed=true"
+      ],
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0
+    }
+  ],
+  "screenshots": [],
+  "completed": "2026-12-13T13:09:05.259Z",
+  "total": 12,
+  "passed": 12,
+  "failed": 0
+}

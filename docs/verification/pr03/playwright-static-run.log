@@ -1,0 +1,124 @@
+{
+  "mode": "static",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "results": [
+    {
+      "device": "desktop",
+      "route": "index",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "desktop",
+      "route": "menu",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "desktop",
+      "route": "events",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "desktop",
+      "route": "shop",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": [
+        "shopEscapeClosed=false",
+        "Known baseline ShopPage Escape issue reproduced unchanged"
+      ]
+    },
+    {
+      "device": "tablet",
+      "route": "index",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "tablet",
+      "route": "menu",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "tablet",
+      "route": "events",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "tablet",
+      "route": "shop",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": [
+        "shopEscapeClosed=false",
+        "Known baseline ShopPage Escape issue reproduced unchanged"
+      ]
+    },
+    {
+      "device": "mobile",
+      "route": "index",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "mobile",
+      "route": "menu",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "mobile",
+      "route": "events",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": []
+    },
+    {
+      "device": "mobile",
+      "route": "shop",
+      "status": "PASS",
+      "apiCalls": 0,
+      "overflow": false,
+      "brokenImages": 0,
+      "notes": [
+        "shopEscapeClosed=true"
+      ]
+    }
+  ]
+}

@@ -124,6 +124,8 @@ def enumerate_occurrences(
     ends_on: date,
     *,
     max_occurrences: int = MAX_OCCURRENCES,
+    preloaded_schedules: list[EventSchedule] | None = None,
+    preloaded_exceptions: dict[date, EventOccurrenceException] | None = None,
 ) -> list[EventOccurrence]:
     """Evaluate occurrences in a bounded window; never materialize future rows."""
 
@@ -134,11 +136,19 @@ def enumerate_occurrences(
     if not 1 <= max_occurrences <= MAX_OCCURRENCES:
         raise ValidationError(f"max_occurrences must be between 1 and {MAX_OCCURRENCES}.")
 
-    schedules = list(series.schedules.filter(is_retired=False).select_related("category").order_by("revision"))
-    exceptions = {
-        exception.occurrence_on: exception
-        for exception in series.occurrence_exceptions.filter(occurrence_on__gte=starts_on, occurrence_on__lte=ends_on)
-    }
+    schedules = (
+        list(preloaded_schedules)
+        if preloaded_schedules is not None
+        else list(series.schedules.filter(is_retired=False).select_related("category").order_by("revision"))
+    )
+    exceptions = (
+        preloaded_exceptions
+        if preloaded_exceptions is not None
+        else {
+            exception.occurrence_on: exception
+            for exception in series.occurrence_exceptions.filter(occurrence_on__gte=starts_on, occurrence_on__lte=ends_on)
+        }
+    )
     occurrences: list[EventOccurrence] = []
     seen_dates: set[date] = set()
     for schedule in schedules:

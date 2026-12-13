@@ -1,0 +1,141 @@
+{
+  "mode": "api",
+  "started": "2026-12-13T13:06:49.145Z",
+  "browser": "159.0.4402.55",
+  "results": [
+    {
+      "device": "desktop",
+      "route": "index",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "desktop",
+      "route": "menu",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "desktop",
+      "route": "events",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "desktop",
+      "route": "shop",
+      "status": "PASS",
+      "notes": [
+        "shopEscapeClosed=false",
+        "Known baseline ShopPage Escape issue reproduced unchanged"
+      ],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "tablet",
+      "route": "index",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "tablet",
+      "route": "menu",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "tablet",
+      "route": "events",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "tablet",
+      "route": "shop",
+      "status": "PASS",
+      "notes": [
+        "shopEscapeClosed=false",
+        "Known baseline ShopPage Escape issue reproduced unchanged"
+      ],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "mobile",
+      "route": "index",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "mobile",
+      "route": "menu",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "mobile",
+      "route": "events",
+      "status": "PASS",
+      "notes": [],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    },
+    {
+      "device": "mobile",
+      "route": "shop",
+      "status": "PASS",
+      "notes": [
+        "shopEscapeClosed=true"
+      ],
+      "apiCalls": 4,
+      "overflow": false,
+      "brokenImages": 0
+    }
+  ],
+  "screenshots": [
+    "index-desktop.png",
+    "menu-desktop.png",
+    "events-desktop.png",
+    "shop-desktop.png",
+    "index-tablet.png",
+    "menu-tablet.png",
+    "events-tablet.png",
+    "shop-tablet.png",
+    "index-mobile.png",
+    "menu-mobile.png",
+    "events-mobile.png",
+    "shop-mobile.png"
+  ],
+  "completed": "2026-12-13T13:07:56.704Z",
+  "total": 12,
+  "passed": 12,
+  "failed": 0
+}

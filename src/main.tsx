@@ -7,6 +7,7 @@ import { EventsPage } from './pages/EventsPage';
 import { ShopPage } from './pages/ShopPage';
 import { RouteScroll } from './components/RouteScroll';
 import { basenameFromBaseUrl, routes } from './app/routes';
+import { CatalogProvider } from './lib/catalog';
 import './styles.css';
 import './styles/restoration.css';
 function App() {
@@ -25,8 +26,10 @@ function App() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter basename={basenameFromBaseUrl(import.meta.env.BASE_URL)}>
-      <RouteScroll />
-      <App />
+      <CatalogProvider>
+        <RouteScroll />
+        <App />
+      </CatalogProvider>
     </BrowserRouter>
   </StrictMode>
 );

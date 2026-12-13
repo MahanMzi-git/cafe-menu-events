@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "legacy_menu_rows": 54,
+  "legacy_homepage_favorite_rows": 14,
+  "legacy_ingredient_descriptions": 13,
+  "legacy_event_rows": 4,
+  "legacy_gallery_collections": 7,
+  "mismatches": [],
+  "method": "Static source parity; this is not Playwright/browser evidence"
+}
