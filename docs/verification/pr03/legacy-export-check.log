@@ -1,0 +1,6 @@
+node : Legacy snapshot differs from the current public/admin sources; inspect before regenerating
+At line:1 char:1026
++ ... STEXITCODE; node backend/scripts/export_legacy_content.mjs --check *> ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Legacy snapshot...re regenerating:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError

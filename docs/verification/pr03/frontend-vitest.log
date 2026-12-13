@@ -1,0 +1,29 @@
+npm.cmd : npm notice run sinadia-static-site@2.0.0 test
+At line:3 char:1
++ npm.cmd test *>&1 | Tee-Object -FilePath docs\verification\pr03\front ...
++ ~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run ...site@2.0.0 test:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+npm notice run vitest run --configLoader runner
+
+[1m[46m RUN [49m[22m [36mv3.2.4 [39m[90mC:/Users/FrsCo/Documents/ChatGPT/sinadia/cafe-menu-events-pr03[39m
+
+ [32m✓[39m tests/styling.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 11[2mms[22m[39m
+ [32m✓[39m tests/routes.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/content.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 18[2mms[22m[39m
+ [32m✓[39m tests/legacy-parity.test.ts [2m([22m[2m3 tests[22m[2m)[22m[33m 330[2mms[22m[39m
+ [32m✓[39m tests/shop-navigation.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 380[2mms[22m[39m
+ [32m✓[39m tests/reservation.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 441[2mms[22m[39m
+ [32m✓[39m tests/events.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 652[2mms[22m[39m
+   [33m[2m✓[22m[39m events visual parity, D04 hiding, and category navigation[2m > [22mpreserves the curved hero and category tabs while hiding the four unconfirmed legacy programs publicly [33m 510[2mms[22m[39m
+ [32m✓[39m tests/navigation.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 685[2mms[22m[39m
+ [32m✓[39m tests/playback.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 806[2mms[22m[39m
+   [33m[2m✓[22m[39m hero playback preferences and lifecycle[2m > [22mstarts reduced motion paused and preserves deliberate manual playback [33m 427[2mms[22m[39m
+ [32m✓[39m tests/api-integration.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 911[2mms[22m[39m
+   [33m[2m✓[22m[39m PR03 Mode A static fallback vs Mode B API integration and retry[2m > [22mMode A uses static content with zero API requests when API base URL is unset [33m 352[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m10 passed[39m[22m[90m (10)[39m
+[2m      Tests [22m [1m[32m43 passed[39m[22m[90m (43)[39m
+[2m   Start at [22m 16:35:45
+[2m   Duration [22m 5.56s[2m (transform 1.99s, setup 0ms, collect 5.82s, tests 4.24s, environment 26.64s, prepare 4.78s)[22m

@@ -1,0 +1,63 @@
+{
+  "audit_date": "2026-12-13",
+  "remediation_date": "2026-12-13",
+  "timezone": "Asia/Tehran",
+  "repository": "MahanMzi-git/cafe-menu-events",
+  "worktree": "C:/Users/FrsCo/Documents/ChatGPT/sinadia/cafe-menu-events-pr03",
+  "branch": "ali_03_public_api_and_frontend_integration",
+  "head_commit": "fc228ca41322b1b4f39a4cea92fbe7d1c76c9f8d",
+  "base_commit": "fc228ca41322b1b4f39a4cea92fbe7d1c76c9f8d",
+  "initial_audit_decision": "NOT READY — FIXES REQUIRED",
+  "readiness_decision": "READY FOR OWNER REVIEW",
+  "summary_counts": {
+    "critical_findings_open": 0,
+    "high_findings_open": 0,
+    "medium_findings_open": 0,
+    "low_findings_open": 0,
+    "findings_fixed": 8,
+    "findings_accepted_deferred": 1,
+    "environment_issues": 1,
+    "baseline_issues_unchanged": 1,
+    "blocking_owner_decisions": 0
+  },
+  "git_integrity": {
+    "diff_check_exit_code": 0,
+    "styles_unchanged": true,
+    "admin_panel_unchanged": true,
+    "migrations_unchanged": true
+  },
+  "findings": [
+    { "id": "BE-01", "area": "backend", "severity": "MEDIUM", "status": "FIXED", "file": "backend/apps/catalog/views.py", "lines": "92" },
+    { "id": "BE-02", "area": "backend", "severity": "MEDIUM", "status": "FIXED", "file": "backend/apps/catalog/views.py, backend/apps/catalog/recurrence.py", "before_queries": { "1": 5, "5": 13, "10": 23 }, "after_queries": { "1": 4, "5": 4, "10": 4 } },
+    { "id": "FE-01", "area": "frontend", "severity": "MEDIUM", "status": "FIXED", "file": "src/pages/ShopPage.tsx", "lines": "87-102, 133-163" },
+    { "id": "BE-03", "area": "backend", "severity": "LOW", "status": "FIXED", "file": "backend/apps/catalog/serializers.py", "lines": "20-43" },
+    { "id": "BE-04", "area": "backend", "severity": "LOW", "status": "FIXED", "file": "backend/apps/catalog/views.py", "lines": "130-145" },
+    { "id": "FE-02", "area": "frontend", "severity": "LOW", "status": "FIXED", "file": "src/components/Reservation.tsx", "lines": "77-81" },
+    { "id": "FE-03", "area": "frontend", "severity": "LOW", "status": "ACCEPTED_DEFERRED", "file": "src/lib/catalog.tsx", "lines": "235-238" },
+    { "id": "FE-04", "area": "frontend", "severity": "LOW", "status": "FIXED", "file": "src/pages/EventsPage.tsx", "lines": "61-82" },
+    { "id": "FE-05", "area": "frontend", "severity": "LOW", "status": "FIXED", "file": "tests/api-integration.test.tsx" }
+  ],
+  "test_results": {
+    "django_check": { "status": "PASS", "exit_code": 0 },
+    "django_makemigrations_check": { "status": "PASS", "exit_code": 0 },
+    "django_postgresql_tests": { "status": "PASS", "exit_code": 0, "passed": 97, "total": 97, "db": "PostgreSQL 18.6" },
+    "typecheck": { "status": "PASS", "exit_code": 0 },
+    "vitest": { "status": "PASS", "exit_code": 0, "files_passed": 10, "tests_passed": 43 },
+    "build_root": { "status": "PASS", "exit_code": 0 },
+    "check_build_root": { "status": "PASS", "exit_code": 0 },
+    "build_pages": { "status": "PASS", "exit_code": 0 },
+    "check_build_pages": { "status": "PASS", "exit_code": 0 },
+    "admin_panel_build": { "status": "PASS", "exit_code": 0 },
+    "playwright_mode_b_api": { "status": "PASS", "exit_code": 0, "passed": 12, "total": 12 },
+    "playwright_mode_a_static": { "status": "PASS", "exit_code": 0, "passed": 12, "total": 12 }
+  },
+  "baseline_issues": [
+    {
+      "id": "BASELINE-SHOP-ESCAPE",
+      "status": "REPRODUCED_UNCHANGED",
+      "viewports": ["desktop", "tablet"],
+      "mobile_status": "PASS",
+      "classification": "PRE_EXISTING_BASELINE"
+    }
+  ]
+}

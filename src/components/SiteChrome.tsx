@@ -1,16 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { publicEvents } from '../content/events';
 import type { CafeEvent } from '../types/domain';
-import { cafeContact } from '../content/contact';
-import { menuCategories, menuItems } from '../content/menu';
 import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
+import { useCatalog } from '../lib/catalog';
 
 const normalize = (value: string) => value
   .replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u064b-\u065f]/g, '').toLowerCase().trim();
 
-export function SiteHeader({ active = '', onGallerySearch, eventList = publicEvents }: { active?: string; onGallerySearch?: () => void; eventList?: CafeEvent[] }) {
+export function SiteHeader({ active = '', onGallerySearch, eventList }: { active?: string; onGallerySearch?: () => void; eventList?: CafeEvent[] }) {
+  const { menu, events } = useCatalog();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -23,16 +22,27 @@ export function SiteHeader({ active = '', onGallerySearch, eventList = publicEve
   const searchToggleRef = useRef<HTMLButtonElement>(null);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
+  const activeMenuItems = menu.data?.items ?? [];
+  const activeMenuCategories = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const category of menu.data?.categories ?? []) {
+      map[category.id] = category.name;
+    }
+    return map;
+  }, [menu.data]);
+  const activeEvents = eventList ?? events.data?.events ?? [];
+  const searchLoading = menu.status === 'loading' || (!eventList && events.status === 'loading');
+  const searchError = menu.status === 'error' || (!eventList && events.status === 'error');
   const results = useMemo(() => {
     if (!query.trim()) return [];
     const needle = normalize(query);
     return [
-      ...menuItems.filter((item) => normalize(`${item.name} ${menuCategories[item.category]}`).includes(needle))
+      ...activeMenuItems.filter((item) => normalize(`${item.name} ${activeMenuCategories[item.category] ?? ''}`).includes(needle))
         .map((item) => ({ label: `${item.name} — منوی کافه`, to: `${routes.menu}#${item.id}` })),
-      ...eventList.filter((event) => normalize(`${event.title} ${event.description}`).includes(needle))
+      ...activeEvents.filter((event) => normalize(`${event.title} ${event.description}`).includes(needle))
         .map((event) => ({ label: `${event.title} — رویدادها`, to: `${routes.events}#${event.id}` }))
     ];
-  }, [eventList, query]);
+  }, [activeEvents, activeMenuCategories, activeMenuItems, query]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -120,9 +130,10 @@ export function SiteHeader({ active = '', onGallerySearch, eventList = publicEve
         [&_button]:cursor-pointer [&_button]:border-0 [&_button]:bg-transparent [&_button]:text-[1.5rem]"><input id="site-search" value={query} onChange={(event) => setQuery(event.target.value)} autoFocus placeholder="مثلاً لاته…" />
         <button type="button" aria-label="بستن جست‌وجو" onClick={() => { setSearchOpen(false); searchToggleRef.current?.focus(); }}>×</button>
       </div>
-      <p role="status" aria-live="polite">{query ? `${results.length.toLocaleString('fa-IR')} نتیجه` : 'در منوی کافه و رویدادها جست‌وجو کنید.'}</p>
+      <p role="status" aria-live="polite">{searchLoading ? 'در حال بارگذاری اطلاعات جست‌وجو…' : query ? `${results.length.toLocaleString('fa-IR')} نتیجه` : 'در منوی کافه و رویدادها جست‌وجو کنید.'}</p>
+      {searchError && <p role="alert">دریافت بخشی از اطلاعات از سرور ناموفق بود. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={() => { if (menu.status === 'error') menu.retry(); if (!eventList && events.status === 'error') events.retry(); }}>تلاش مجدد</button></p>}
       {results.length > 0 && <ul>{results.map((result) => <li key={result.to}><Link to={result.to} onClick={() => setSearchOpen(false)}>{result.label}</Link></li>)}</ul>}
-      {query && results.length === 0 && <p>نتیجه‌ای پیدا نشد. نام دیگری را جست‌وجو کنید.</p>}
+      {query && !searchLoading && !searchError && results.length === 0 && <p>نتیجه‌ای پیدا نشد. نام دیگری را جست‌وجو کنید.</p>}
     </section>}
   </header>;
 }
@@ -131,10 +142,18 @@ export function SearchIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true
 export function HomeIcon() { return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-7h4v7h5V9" /></svg>; }
 
 export function Footer() {
+  const { site } = useCatalog();
+  const settings = site.data?.settings;
   return <footer className="site-footer flex-wrap mx-auto flex max-w-[1160px] justify-between gap-4 border-t border-tan px-4 pt-12 pb-16
     [&_div]:flex [&_div]:gap-[.6rem] [&_a]:underline [&_a]:underline-offset-[3px] max-[900px]:block
-    max-[900px]:[&_div]:mt-4"><p>خانه سینادیا؛ برای قهوه، گفت‌وگو و کمی ماندن.</p>
-    <address className="max-w-[42ch] not-italic">مشهد، بلوار احمدآباد، پاستور، پاستور ۹، پلاک ۴، محلهٔ بهشت<br />ساعت کاری: ۹ تا ۲۳:۱۵</address>
-    <div className="flex-wrap"><a href={cafeContact.phoneHref}><bdi>{cafeContact.phoneLabel}</bdi></a><span aria-hidden="true">·</span><a href="https://www.instagram.com/sinadia_artgallery/" target="_blank" rel="noreferrer">اینستاگرام گالری</a></div>
+    max-[900px]:[&_div]:mt-4"><p>{settings?.name || 'خانه سینادیا'}؛ برای قهوه، گفت‌وگو و کمی ماندن.</p>
+    {site.status === 'error' ? (
+      <p role="alert">اطلاعات تماس از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
+    ) : settings ? (
+      <>
+        <address className="max-w-[42ch] not-italic">{settings.address}<br />ساعت کاری: {settings.hours}</address>
+        <div className="flex-wrap">{settings.phone && <a href={settings.phoneHref}><bdi>{settings.phone}</bdi></a>}{settings.phone && settings.instagramUrl && <span aria-hidden="true">·</span>}{settings.instagramUrl && <a href={settings.instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری</a>}</div>
+      </>
+    ) : null}
   </footer>;
 }

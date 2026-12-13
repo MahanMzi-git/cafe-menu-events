@@ -1,21 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Footer, SiteHeader } from '../components/SiteChrome';
-import { publicEvents } from '../content/events';
+import { ApiStateNotice } from '../components/ApiStateNotice';
 import type { CafeEvent, EventCategoryId } from '../types/domain';
 import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
+import { useCatalog } from '../lib/catalog';
 
-const categories: { id: EventCategoryId; label: string }[] = [
+const defaultCategories: { id: EventCategoryId; label: string }[] = [
   { id: 'all', label: 'همهٔ رویدادها' },
   { id: 'kids', label: 'خانه کودک' },
   { id: 'arts', label: 'رویدادهای هنری' },
   { id: 'music', label: 'رویدادهای موسیقی' }
 ];
 
-const categoryFromHash = (hash: string): EventCategoryId => {
+const categoryFromHash = (hash: string, tabs: { id: string }[]): string => {
   const value = hash.slice(1);
-  return categories.some((item) => item.id === value) ? value as EventCategoryId : 'all';
+  return tabs.some((item) => item.id === value) ? value : 'all';
 };
 
 function revealCategoryTab(button: HTMLButtonElement) {
@@ -38,7 +39,7 @@ function EventCard({ event }: { event: CafeEvent }) {
     [&_img]:w-full [&_img]:object-cover [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div]:gap-1.5 [&>div]:p-3 [&>div]:leading-[1.4]
     [&_h3]:m-0 [&_h3]:text-[1.3rem] min-[1100px]:[&_h3]:text-[1.65rem] [&_h2]:m-0 [&_h2]:text-[1.65rem] [&_p]:m-0" id={event.id}>
     <img src={assetUrl(event.image)} alt={event.alt} loading="lazy" width="320" height="360" />
-    <time className="event-time absolute top-2 left-2 rounded-full bg-navy px-[.825rem] py-[.275rem] text-[1.1rem] leading-tight font-bold text-ivory tabular-nums ring-1 ring-ivory/80" dir="ltr" aria-label={`ساعت ${event.time}`}>{event.time}</time>
+    {event.time && <time className="event-time absolute top-2 left-2 rounded-full bg-navy px-[.825rem] py-[.275rem] text-[1.1rem] leading-tight font-bold text-ivory tabular-nums ring-1 ring-ivory/80" dir="ltr" aria-label={`ساعت ${event.time}`}>{event.time}</time>}
     <div><p className="event-date text-[.95rem] text-events-blue">{event.dateLabel}</p><h3>{event.title}</h3><p>{event.description}</p>
       <Link className="button primary mt-auto inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full border px-3
         py-1 text-[.95rem] leading-tight pointer-coarse:min-h-11 no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
@@ -48,7 +49,7 @@ function EventCard({ event }: { event: CafeEvent }) {
   </article>;
 }
 
-function EventPanel({ id, label, items, active }: { id: EventCategoryId; label: string; items: CafeEvent[]; active: boolean }) {
+function EventPanel({ id, label, items, active }: { id: string; label: string; items: CafeEvent[]; active: boolean }) {
   return <section className="event-panel scroll-mt-[110px] [&[hidden]]:hidden [&>h2]:mt-0 [&>h2]:mb-4 [&>h2]:text-[2rem] [&>h2]:font-bold
     [&>h2]:text-ivory max-[700px]:[&>h2]:text-[1.75rem]" id={id} role="tabpanel" aria-labelledby={`category-tab-${id}`} tabIndex={-1} hidden={!active}>
     {id !== 'all' && <h2>{label}</h2>}
@@ -57,14 +58,36 @@ function EventPanel({ id, label, items, active }: { id: EventCategoryId; label: 
   </section>;
 }
 
-export function EventsPage({ eventList = publicEvents }: { eventList?: CafeEvent[] }) {
+const canonicalCategoryOrder = ['kids', 'arts', 'music'];
+
+export function EventsPage({ eventList }: { eventList?: CafeEvent[] }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [category, setCategory] = useState<EventCategoryId>(() => categoryFromHash(location.hash));
+  const { events } = useCatalog();
+  const activeEvents = eventList ?? events.data?.events ?? [];
+  const loadingOrError = !eventList && events.status !== 'ready';
+  const categories = useMemo(() => {
+    if (!eventList && events.data?.categories?.length) {
+      const ordered = [...events.data.categories].sort((a, b) => {
+        const indexA = canonicalCategoryOrder.indexOf(a.id);
+        const indexB = canonicalCategoryOrder.indexOf(b.id);
+        if (indexA !== -1 && indexB !== -1) return indexA - indexB;
+        if (indexA !== -1) return -1;
+        if (indexB !== -1) return 1;
+        return a.position - b.position || a.id.localeCompare(b.id);
+      });
+      return [
+        { id: 'all', label: 'همهٔ رویدادها' },
+        ...ordered.map((cat) => ({ id: cat.id, label: cat.name })),
+      ];
+    }
+    return defaultCategories;
+  }, [eventList, events.data]);
+  const [category, setCategory] = useState<string>(() => categoryFromHash(location.hash, categories));
 
-  useEffect(() => setCategory(categoryFromHash(location.hash)), [location.hash]);
+  useEffect(() => setCategory(categoryFromHash(location.hash, categories)), [categories, location.hash]);
 
-  function select(nextCategory: EventCategoryId) {
+  function select(nextCategory: string) {
     setCategory(nextCategory);
     navigate({ pathname: location.pathname, search: location.search, hash: `#${nextCategory}` }, { replace: true });
   }
@@ -115,10 +138,14 @@ export function EventsPage({ eventList = publicEvents }: { eventList?: CafeEvent
             }
           }}>{label}</button>)}
         </div>
-        <div className={`events-panels${category === 'all' ? ' events-show-all' : ''}`}>
-          <EventPanel id="all" label="همهٔ رویدادها" items={eventList} active={category === 'all'} />
-          {categories.filter(({ id }) => id !== 'all').map(({ id, label }) => <EventPanel key={id} id={id} label={label} items={eventList.filter((event) => event.category === id)} active={category === id} />)}
-        </div>
+        {loadingOrError ? (
+          <ApiStateNotice status={events.status} error={events.error} onRetry={events.retry} loadingLabel="در حال بارگذاری رویدادها…" tone="dark" />
+        ) : (
+          <div className={`events-panels${category === 'all' ? ' events-show-all' : ''}`}>
+            <EventPanel id="all" label="همهٔ رویدادها" items={activeEvents} active={category === 'all'} />
+            {categories.filter(({ id }) => id !== 'all').map(({ id, label }) => <EventPanel key={id} id={id} label={label} items={activeEvents.filter((event) => event.category === id)} active={category === id} />)}
+          </div>
+        )}
         <Link className="programs-credit my-8 block text-center text-ivory underline" to={`${routes.home}#events`}>بازگشت به رویدادهای خانه</Link>
       </section>
     </main>

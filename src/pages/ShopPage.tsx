@@ -1,13 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { jewelryAudiences } from '../content/jewelry';
 import type { Audience } from '../types/domain';
 import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
 import { SiteHeader } from '../components/SiteChrome';
-
-const galleryAddress = 'مشهد، بلوار احمدآباد، پاستور، پاستور ۹، پلاک ۴، محلهٔ بهشت';
-const instagramUrl = 'https://www.instagram.com/sinadia_artgallery/';
+import { ApiStateNotice } from '../components/ApiStateNotice';
+import { useCatalog } from '../lib/catalog';
 
 function audienceFromSearch(search: string): Audience {
   return new URLSearchParams(search).get('audience') === 'men' ? 'men' : 'women';
@@ -20,13 +18,19 @@ function categoryFromSearch(search: string): string {
 export function ShopPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { gallery, site } = useCatalog();
   const [audience, setAudience] = useState<Audience>(() => audienceFromSearch(location.search));
   const [selected, setSelected] = useState(() => categoryFromSearch(location.search));
   const [query, setQuery] = useState('');
   const [searchVisible, setSearchVisible] = useState(false);
-  const categories = jewelryAudiences[audience];
+  const categories = gallery.data?.audiences[audience] ?? [];
   const shown = useMemo(() => categories.filter((category) => !query || category.name.includes(query)), [categories, query]);
   const current = categories.find((category) => category.id === selected);
+  const galleryAddress = site.data?.settings?.address ?? '';
+  const instagramUrl = site.data?.settings?.instagramUrl ?? '';
+  const phoneHref = site.data?.settings?.phoneHref ?? '';
+  const phoneLabel = site.data?.settings?.phone ?? '';
+  const galleryStory = site.data?.editorialBlocks['gallery-story']?.text ?? '';
 
   useEffect(() => {
     const nextAudience = audienceFromSearch(location.search);
@@ -74,11 +78,13 @@ export function ShopPage() {
         <div className="gallery-search" hidden={!searchVisible}><label className="shop-search-label mx-auto mt-4 mb-[.35rem] block max-w-[500px] text-[1.15rem]" htmlFor="shop-search">جست‌وجو در زیورآلات</label>
         <input id="shop-search" className="shop-search mx-auto mt-0 mb-8 block min-h-11 w-[min(500px,100%)] rounded-[.4rem] border border-gold bg-cream px-3 py-2" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="گردنبند، انگشتر…" /></div>
         <p className="sr-only" role="status" aria-live="polite">{query ? `${shown.length.toLocaleString('fa-IR')} دسته پیدا شد` : ''}</p>
-        {shown.length ? <div className="jewelry-grid" data-audience={audience} id="jewelry-panel" role="tabpanel">{shown.map((category) => <button className="jewelry-card" key={category.id} onClick={() => selectCategory(category.id)} aria-label={`مشاهدهٔ مجموعهٔ ${category.name}`}>
+        {gallery.status !== 'ready' ? (
+          <ApiStateNotice status={gallery.status} error={gallery.error} onRetry={gallery.retry} loadingLabel="در حال بارگذاری مجموعه‌های گالری…" />
+        ) : shown.length ? <div className="jewelry-grid" data-audience={audience} id="jewelry-panel" role="tabpanel">{shown.map((category) => <button className="jewelry-card" key={category.id} onClick={() => selectCategory(category.id)} aria-label={`مشاهدهٔ مجموعهٔ ${category.name}`}>
           <img src={assetUrl(category.image)} alt={category.alt} width={category.width} height={category.height} style={{ objectPosition: category.position }} loading="lazy" />
           <span>{category.name}</span>
         </button>)}</div> : <p className="empty-state px-4 py-16 text-center">دسته‌ای با این نام پیدا نشد.</p>}
-        <p className="gallery-category-help">برای جزئیات و موجودی مجموعه‌ها، با <a href={instagramUrl} target="_blank" rel="noreferrer">گالری سینادیا</a> در ارتباط باشید.</p>
+        {instagramUrl && <p className="gallery-category-help">برای جزئیات و موجودی مجموعه‌ها، با <a href={instagramUrl} target="_blank" rel="noreferrer">گالری سینادیا</a> در ارتباط باشید.</p>}
         {current && <section className="collection py-12 [&>a]:mb-4 [&>a]:inline-block [&>a]:underline [&>div]:grid [&>div]:grid-cols-2
           [&>div]:items-center [&>div]:gap-8 [&>div]:border-t [&>div]:border-linen [&>div]:pt-8 [&_img]:max-h-[420px]
           [&_img]:w-full [&_img]:object-cover [&_h2]:font-body [&_h2]:text-[3rem] max-[700px]:[&>div]:grid-cols-1
@@ -87,9 +93,9 @@ export function ShopPage() {
           <div><img src={assetUrl(current.image)} alt={current.alt} width={current.width} height={current.height} style={{ objectPosition: current.position }} />
             <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">مجموعهٔ {audience === 'men' ? 'مردانه' : 'زنانه'}</p><h2 id="collection-title">{current.title}</h2>
               <p>برای مشاهدهٔ مدل‌ها، اطلاع از موجودی و جزئیات این مجموعه، با گالری سینادیا در ارتباط باشید.</p>
-              <a className="button shop-button inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border
+              {instagramUrl && <a className="button shop-button inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border
                 px-[1.1rem] py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-                motion-reduce:transition-none border-transparent bg-navy text-shop-paper" href={instagramUrl} target="_blank" rel="noreferrer">دیدن مدل‌ها در اینستاگرام ←</a>
+                motion-reduce:transition-none border-transparent bg-navy text-shop-paper" href={instagramUrl} target="_blank" rel="noreferrer">دیدن مدل‌ها در اینستاگرام ←</a>}
             </div>
           </div>
         </section>}
@@ -111,7 +117,7 @@ export function ShopPage() {
         [&_summary]:items-center [&_details_p]:mt-0 [&_details_p]:max-w-[40ch] [&_details_p]:leading-[1.8]
         max-[900px]:px-4 max-[700px]:grid-cols-1 [&_h2]:m-0 [&_h2]:font-display [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)]
         [&_h2]:font-normal [&_h2]:leading-[1.2] [&_h2]:text-balance" id="blue-story">
-        <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">روایتی از رنگ، نور و جزئیات</p><h2>آبیِ<br />ماندگار</h2><p>آبی، نقطهٔ آرامِ یک ترکیب است؛ کنار رنگ‌های روشن می‌درخشد و با یک زیور ظریف، به انتخابی شخصی تبدیل می‌شود.</p>
+        <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">روایتی از رنگ، نور و جزئیات</p><h2>آبیِ<br />ماندگار</h2><p>{galleryStory}</p>
           <div className="shop-story-links my-4 flex flex-wrap gap-[1.2rem]"><Link to={`${routes.shop}?audience=women&category=necklaces#collection`}>کشف گردنبندها</Link><Link to={`${routes.shop}?audience=women&category=earrings#collection`}>کشف گوشواره‌ها</Link></div>
           <details><summary>چطور کنار هم بپوشیم؟</summary><p>بگذارید یک قطعه مرکز توجه باشد. کنار یک گردنبند چشمگیر، گوشواره‌ای ساده انتخاب کنید؛ با لباس‌های ساده هم رنگ نگین بیشتر به چشم می‌آید.</p></details>
         </div>
@@ -125,11 +131,17 @@ export function ShopPage() {
         max-[700px]:grid-cols-1 max-[700px]:py-10" id="gallery-visit">
         <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">بازدید از گالری</p><h2>از صفحه،<br />به خانهٔ سینادیا.</h2><p>بعضی انتخاب‌ها را باید از نزدیک دید.<br />برای دیدن زیورها، مهمان خانه باشید.</p></div>
         <div><h3>یک قرار در گالری</h3><p>برای اطلاع از موجودی و هماهنگی بازدید، با گالری در ارتباط باشید.</p>
-          <div className="gallery-contact-actions flex flex-wrap items-center gap-4 [&>a:not(.button)]:text-inherit
-            [&>a:not(.button)]:underline [&>a:not(.button)]:underline-offset-4"><a className="button shop-button inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border
-            px-[1.1rem] py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-            motion-reduce:transition-none border-transparent bg-navy text-shop-paper" href="tel:+989158585443">تماس با خانه</a><a href={instagramUrl} target="_blank" rel="noreferrer">گفت‌وگو با گالری</a></div>
-          <address>{galleryAddress}</address>
+          {site.status === 'error' ? (
+            <p role="alert">اطلاعات تماس گالری از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
+          ) : (
+            <>
+              {(phoneHref || instagramUrl) && <div className="gallery-contact-actions flex flex-wrap items-center gap-4 [&>a:not(.button)]:text-inherit
+                [&>a:not(.button)]:underline [&>a:not(.button)]:underline-offset-4">{phoneHref && <a className="button shop-button inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border
+                px-[1.1rem] py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
+                motion-reduce:transition-none border-transparent bg-navy text-shop-paper" href={phoneHref}>تماس با خانه</a>}{instagramUrl && <a href={instagramUrl} target="_blank" rel="noreferrer">گفت‌وگو با گالری</a>}</div>}
+              {galleryAddress && <address>{galleryAddress}</address>}
+            </>
+          )}
         </div>
       </section>
     </main>
@@ -140,7 +152,13 @@ export function ShopPage() {
       [&_a]:min-h-11 [&_a]:items-center [&_a]:text-shop-paper [&_a]:underline max-[700px]:block max-[700px]:gap-8
       max-[700px]:py-8 max-[700px]:[&_a]:mt-4 max-[700px]:[&>div+div]:border-t
       max-[700px]:[&>div+div]:border-shop-paper/50 max-[700px]:[&>div+div]:pt-4"><div><p lang="en" dir="ltr">SINADIA</p><p>خانه‌ای برای قهوه، هنر و زیورآلات</p><Link to={routes.home}>خانهٔ سینادیا</Link></div>
-      <div><h2>نشانی خانهٔ سینادیا</h2><address>{galleryAddress}</address><a href="tel:+989158585443">۰۹۱۵۸۵۸۵۴۴۳</a></div>
+      <div><h2>نشانی خانهٔ سینادیا</h2>
+        {site.status === 'error' ? (
+          <p role="alert">اطلاعات تماس از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
+        ) : (
+          <>{galleryAddress && <address>{galleryAddress}</address>}{phoneHref && phoneLabel && <a href={phoneHref}>{phoneLabel}</a>}</>
+        )}
+      </div>
     </footer>
   </div>;
 }

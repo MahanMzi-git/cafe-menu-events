@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { routes } from '../app/routes';
+import { useCatalog } from '../lib/catalog';
 
 const pageTitles: Record<string, string> = {
   [routes.home]: 'خانه سینادیا',
@@ -14,6 +15,7 @@ const pageTitles: Record<string, string> = {
 export function RouteScroll() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { menu, events, gallery } = useCatalog();
   const previousPath = useRef<string | null>(null);
 
   useEffect(() => {
@@ -44,7 +46,7 @@ export function RouteScroll() {
       });
     });
     return () => cancelAnimationFrame(pendingFrame);
-  }, [location.key, location.pathname, location.hash, location.search, navigate]);
+  }, [location.key, location.pathname, location.hash, location.search, navigate, menu.status, events.status, gallery.status]);
 
   return null;
 }

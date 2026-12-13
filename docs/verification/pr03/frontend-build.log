@@ -1,0 +1,27 @@
+npm.cmd : npm notice run sinadia-static-site@2.0.0 build
+At line:4 char:1
++ npm.cmd run build *>&1 | Tee-Object -FilePath docs\verification\pr03\ ...
++ ~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run ...ite@2.0.0 build:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+npm notice run vite build --configLoader runner
+[36mvite v7.1.12 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 63 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mcafe-menu-events-main/menu.html         [39m[1m[2m  0.46 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+[2mdist/[22m[32mcafe-menu-events-main/index.html        [39m[1m[2m  0.46 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+[2mdist/[22m[32mcafe-menu-events-main/events.html       [39m[1m[2m  0.46 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+[2mdist/[22m[32mmenu.html                               [39m[1m[2m  0.66 kB[22m[1m[22m[2m │ gzip:  0.48 kB[22m
+[2mdist/[22m[32mevents-curves.html                      [39m[1m[2m  0.67 kB[22m[1m[22m[2m │ gzip:  0.49 kB[22m
+[2mdist/[22m[32mevents.html                             [39m[1m[2m  0.67 kB[22m[1m[22m[2m │ gzip:  0.49 kB[22m
+[2mdist/[22m[32mshop.html                               [39m[1m[2m  0.67 kB[22m[1m[22m[2m │ gzip:  0.49 kB[22m
+[2mdist/[22m[32mindex.html                              [39m[1m[2m  1.80 kB[22m[1m[22m[2m │ gzip:  0.98 kB[22m
+[2mdist/[22m[32massets/Rakkas-BCclNr5w.woff2            [39m[1m[2m 47.64 kB[22m[1m[22m
+[2mdist/[22m[32massets/MarkaziText-DgchyVWj.woff2       [39m[1m[2m 73.36 kB[22m[1m[22m
+[2mdist/[22m[32massets/NotoNastaliqUrdu-Dwq0hh_J.woff2  [39m[1m[2m241.08 kB[22m[1m[22m
+[2mdist/[22m[35massets/main-D3T43S5V.css                [39m[1m[2m 72.63 kB[22m[1m[22m[2m │ gzip: 15.41 kB[22m
+[2mdist/[22m[36massets/main-d62enNPz.js                 [39m[1m[2m309.83 kB[22m[1m[22m[2m │ gzip: 94.24 kB[22m
+[32m✓ built in 1.77s[39m

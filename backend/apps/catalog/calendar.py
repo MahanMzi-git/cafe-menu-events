@@ -8,6 +8,51 @@ from django.core.exceptions import ValidationError
 
 BUSINESS_TIME_ZONE = ZoneInfo("Asia/Tehran")
 _DIGIT_TRANSLATION = str.maketrans("۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩", "01234567890123456789")
+_PERSIAN_DIGIT_TRANSLATION = str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹")
+_JALALI_MONTH_NAMES = (
+    "",
+    "فروردین",
+    "اردیبهشت",
+    "خرداد",
+    "تیر",
+    "مرداد",
+    "شهریور",
+    "مهر",
+    "آبان",
+    "آذر",
+    "دی",
+    "بهمن",
+    "اسفند",
+)
+_PERSIAN_WEEKDAY_NAMES = (
+    "دوشنبه",
+    "سه‌شنبه",
+    "چهارشنبه",
+    "پنج‌شنبه",
+    "جمعه",
+    "شنبه",
+    "یکشنبه",
+)
+
+
+def to_persian_digits(value: str) -> str:
+    return value.translate(_PERSIAN_DIGIT_TRANSLATION)
+
+
+def format_jalali_display_label(value: date) -> str:
+    """Format a confirmed canonical date into the site's Persian day/month/weekday label."""
+
+    jalali = jdatetime.date.fromgregorian(date=value)
+    day_text = to_persian_digits(str(jalali.day))
+    month_name = _JALALI_MONTH_NAMES[jalali.month]
+    weekday_name = _PERSIAN_WEEKDAY_NAMES[value.weekday()]
+    return f"{day_text} {month_name} · {weekday_name}"
+
+
+def format_persian_time(value: time | None) -> str:
+    if value is None:
+        return ""
+    return to_persian_digits(f"{value.hour:02d}:{value.minute:02d}")
 
 
 def normalize_digits(value: str) -> str:

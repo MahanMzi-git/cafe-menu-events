@@ -1,0 +1,9 @@
+npm.cmd : npm notice run sinadia-static-site@2.0.0 check:build
+At line:5 char:1
++ npm.cmd run check:build -- dist / *>&1 | Tee-Object -FilePath docs\ve ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (npm notice run ...0.0 check:build:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+
+npm notice run node scripts/check-build.mjs dist /
+Verified 5 routes plus 3 nested aliases, 75 unique source media assets, and 109 file references for /

@@ -1,18 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { SiteHeader, Footer } from '../components/SiteChrome';
-import { publicEvents } from '../content/events';
-import type { CafeEvent } from '../types/domain';
+import { ApiStateNotice } from '../components/ApiStateNotice';
+import type { CafeEvent, FeaturedTabGroup } from '../types/domain';
 import { MenuCard } from '../components/MenuCard';
 import { Reservation } from '../components/Reservation';
-import { getFeaturedMenu } from '../content/menu';
 import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
+import { useCatalog } from '../lib/catalog';
 
-type FeaturedTab = 'coffee' | 'cold' | 'tea';
+type FeaturedTab = FeaturedTabGroup;
 
-export function HomePage({ eventList = publicEvents }: { eventList?: CafeEvent[] }) {
+export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
   const location = useLocation();
+  const { menu, events, site } = useCatalog();
+  const activeEvents = eventList ?? events.data?.events ?? [];
+  const eventsLoadingOrError = !eventList && events.status !== 'ready';
   const [intro, setIntro] = useState(true);
   const [tab, setTab] = useState<FeaturedTab>('coffee');
   const [videoBlocked, setVideoBlocked] = useState(false);
@@ -26,7 +29,15 @@ export function HomePage({ eventList = publicEvents }: { eventList?: CafeEvent[]
   const heroDetailsRef = useRef<HTMLDivElement>(null);
   const introCloseRef = useRef<HTMLButtonElement>(null);
   const introRef = useRef<HTMLDivElement>(null);
-  const featured = getFeaturedMenu(tab);
+  const featured = useMemo(() => {
+    if (!menu.data) return [];
+    const byId = new Map(menu.data.items.map((item) => [item.id, item]));
+    return (menu.data.favorites[tab] ?? [])
+      .map((id) => byId.get(id))
+      .filter((item): item is NonNullable<typeof item> => item !== undefined);
+  }, [menu.data, tab]);
+  const homeMessage = site.data?.editorialBlocks['home-message']?.text ?? '';
+  const homeStory = site.data?.editorialBlocks['home-story']?.text ?? '';
   const featuredTabs: FeaturedTab[] = ['coffee', 'cold', 'tea'];
 
   function moveFeaturedTab(current: FeaturedTab, direction: 1 | -1) {
@@ -325,9 +336,13 @@ export function HomePage({ eventList = publicEvents }: { eventList?: CafeEvent[]
               <button key={id} id={`featured-tab-${id}`} role="tab" tabIndex={tab === id ? 0 : -1} aria-selected={tab === id} aria-controls="featured-panel" onClick={() => setTab(id)} onKeyDown={(event) => { if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); if (event.key === 'Home' || event.key === 'End') { const next = event.key === 'Home' ? 'coffee' : 'tea'; setTab(next); document.getElementById(`featured-tab-${next}`)?.focus(); } else moveFeaturedTab(id, event.key === 'ArrowLeft' ? 1 : -1); }}>{label}</button>
             )}
           </div>
-          <div className="menu-list printed-featured-grid" id="featured-panel" role="tabpanel" aria-labelledby={`featured-tab-${tab}`}>
-            {featured.map((item) => <MenuCard item={item} showDescription={false} key={item.id} />)}
-          </div>
+          {menu.status !== 'ready' ? (
+            <ApiStateNotice status={menu.status} error={menu.error} onRetry={menu.retry} loadingLabel="در حال بارگذاری منوی محبوب…" />
+          ) : (
+            <div className="menu-list printed-featured-grid" id="featured-panel" role="tabpanel" aria-labelledby={`featured-tab-${tab}`}>
+              {featured.map((item) => <MenuCard item={item} showDescription={false} key={item.id} />)}
+            </div>
+          )}
           <div className="popular-footer"><Link to={routes.menu}>دیدن منوی کامل ←</Link></div>
         </section>
         <section className="section events-preview mx-auto max-w-none bg-events-blue px-4 py-20 text-cream max-[700px]:py-14
@@ -337,12 +352,14 @@ export function HomePage({ eventList = publicEvents }: { eventList?: CafeEvent[]
             [&_a]:underline-offset-4 max-[700px]:[&_a]:mt-[.65rem] max-[700px]:[&_a]:inline-block [&_h2]:m-0
             [&_h2]:font-display [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2]
             [&_h2]:text-balance"><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">قرارهای خانه</p><h2>رویدادهای این هفته</h2><Link to={routes.events}>همهٔ رویدادها ←</Link></div>
-          {eventList.length ? <div className="event-grid grid grid-cols-4 gap-4 max-[900px]:grid-cols-2 max-[700px]:grid-cols-1">{eventList.map((event) => <article className="event-card flex min-w-0 flex-col overflow-hidden rounded-[.4rem] bg-cream text-tea [&_img]:aspect-[1.1]
+          {eventsLoadingOrError ? (
+            <ApiStateNotice status={events.status} error={events.error} onRetry={events.retry} loadingLabel="در حال بارگذاری رویدادها…" tone="dark" />
+          ) : activeEvents.length ? <div className="event-grid grid grid-cols-4 gap-4 max-[900px]:grid-cols-2 max-[700px]:grid-cols-1">{activeEvents.map((event) => <article className="event-card flex min-w-0 flex-col overflow-hidden rounded-[.4rem] bg-cream text-tea [&_img]:aspect-[1.1]
             [&_img]:w-full [&_img]:object-cover [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div]:gap-2 [&>div]:p-4
             [&_h3]:m-0 [&_h3]:text-[1.65rem] [&_h2]:m-0 [&_h2]:text-[1.65rem] [&_p]:m-0" key={event.id}>
             <div className="event-day" aria-hidden="true"><strong>{event.dateLabel.split(' ')[0]}</strong><span>{event.dateLabel.split(' ')[1]}</span></div>
             <img src={assetUrl(event.image)} alt={event.alt} loading="lazy" width="320" height="240" />
-            <div><p className="event-date text-[.95rem] text-events-blue">{event.dateLabel} · {event.time}</p><h3>{event.title}</h3><p>{event.description}</p>
+            <div><p className="event-date text-[.95rem] text-events-blue">{event.time ? `${event.dateLabel} · ${event.time}` : event.dateLabel}</p><h3>{event.title}</h3><p>{event.description}</p>
               <Link className="text-link mt-auto underline underline-offset-[3px]" to={`${routes.home}?event=${encodeURIComponent(event.id)}#reserve`}>رزرو این برنامه ←</Link>
             </div>
           </article>)}</div> : <p className="events-empty mx-auto max-w-[1160px] text-[1.15rem] text-cream/90" role="status">در حال حاضر رویداد زمان‌بندی‌شده‌ای برای نمایش عمومی ثبت نشده است.</p>}
@@ -356,7 +373,7 @@ export function HomePage({ eventList = publicEvents }: { eventList?: CafeEvent[]
           <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video muted loop playsInline controls poster={assetUrl('/assets/cafe/media/cinadia-story-poster.webp')}>
             <source src={assetUrl('/assets/cafe/media/landingpage-video.mp4')} type="video/mp4" />
           </video><img className="story-frame" src={assetUrl('/assets/cafe/images/story-gold-frame.webp')} alt="" width="420" height="620" /></div>
-          <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>یک خانه برای با هم بودن</h2><p>سینادیا از دلِ گفت‌وگو و هنر شکل گرفت؛ جایی که هر فنجان شروع یک مکث تازه است.</p><blockquote>«برای کمی ماندن، همیشه جا هست.»</blockquote></div>
+          <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>{homeMessage}</h2><p>{homeStory}</p><blockquote>«برای کمی ماندن، همیشه جا هست.»</blockquote></div>
         </section>
         <Reservation eventList={eventList} />
       </main>

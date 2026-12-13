@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { publicEvents } from '../content/events';
 import type { CafeEvent } from '../types/domain';
-import { cafeContact } from '../content/contact';
+import { useCatalog } from '../lib/catalog';
 
-export function Reservation({ eventList = publicEvents }: { eventList?: CafeEvent[] }) {
+export function Reservation({ eventList }: { eventList?: CafeEvent[] }) {
+  const { events, site } = useCatalog();
+  const activeEvents = eventList ?? events.data?.events ?? [];
+  const siteSettings = site.data?.settings;
+  const reservationHelpText = site.data?.editorialBlocks['reservation-help']?.text
+    || (site.status === 'ready' ? 'جزئیات درخواستتان را آماده کنید و با کافه تماس بگیرید. ظرفیت و زمان برنامه‌ها در تماس بررسی می‌شود و رزرو پس از تأیید کافه قطعی است.' : '');
+  const phoneHref = siteSettings?.phoneHref || '';
+  const phoneLabel = siteSettings?.phone || '';
   const location = useLocation();
-  const findEvent = (value: string) => eventList.find((item) => item.id === value || item.title === value);
+  const findEvent = (value: string) => activeEvents.find((item) => item.id === value || item.title === value);
   const requestedEvent = findEvent(new URLSearchParams(location.search).get('event') || '')?.id || '';
   const [event, setEvent] = useState(requestedEvent);
   const [request, setRequest] = useState('');
@@ -68,9 +74,13 @@ export function Reservation({ eventList = publicEvents }: { eventList?: CafeEven
     [&_select]:border [&_select]:border-sand [&_select]:bg-cream [&_select]:px-[.7rem] [&_select]:py-2
     [&_select]:text-tea max-[700px]:grid-cols-1 max-[700px]:gap-8 max-[700px]:py-14 [&_h2]:m-0 [&_h2]:font-display
     [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2] [&_h2]:text-balance" id="reserve">
-    <div><h2>برای میزتان هماهنگ کنید</h2><p id="reservation-help">جزئیات درخواستتان را آماده کنید و با کافه تماس بگیرید. ظرفیت و زمان برنامه‌ها در تماس بررسی می‌شود و رزرو پس از تأیید کافه قطعی است.</p><a className="inline-flex min-h-11 items-center underline underline-offset-4" href={cafeContact.phoneHref}>تماس با کافه: <bdi className="ms-2">{cafeContact.phoneLabel}</bdi></a></div>
+    <div><h2>برای میزتان هماهنگ کنید</h2>{site.status === 'error' ? (
+      <p role="alert">اطلاعات تماس کافه از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
+    ) : (
+      <>{reservationHelpText && <p id="reservation-help">{reservationHelpText}</p>}{phoneHref && phoneLabel && <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={phoneHref}>تماس با کافه: <bdi className="ms-2">{phoneLabel}</bdi></a>}</>
+    )}</div>
     <form onSubmit={submit} aria-describedby="reservation-help" onChange={() => { setRequest(''); setStatus(''); }}>
-      <label>انتخاب ایونت<select name="event" value={event} onChange={(e) => setEvent(e.target.value)}><option value="">فقط رزرو میز</option>{eventList.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+      <label>انتخاب ایونت<select name="event" value={event} onChange={(e) => setEvent(e.target.value)}><option value="">فقط رزرو میز</option>{activeEvents.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
       <label>نام و نام خانوادگی<input name="name" autoComplete="name" required pattern=".*\S.*" maxLength={100} placeholder="نام و نام خانوادگی…" /></label>
       <label>شماره تلفن<input name="phone" type="tel" inputMode="tel" autoComplete="tel" required placeholder="۰۹۱۲۳۴۵۶۷۸۹…" /></label>
       <div className="form-grid grid min-w-0 grid-cols-2 gap-3 max-[360px]:grid-cols-1"><label className="min-w-0">تاریخ درخواستی<input className="min-w-0" name="date" type="date" min={today} required /></label><label className="min-w-0">ساعت درخواستی<input className="min-w-0" name="time" type="time" required /></label></div>
@@ -85,7 +95,7 @@ export function Reservation({ eventList = publicEvents }: { eventList?: CafeEven
       {request && <div className="grid min-w-0 gap-3">
         <label>خلاصهٔ درخواست<textarea ref={summaryRef} className="min-h-56 w-full rounded-[.4rem] border border-sand bg-cream p-3 text-tea" readOnly value={request} /></label>
         <button className="min-h-11 cursor-pointer rounded-full border border-sand px-4 py-2 hover:bg-cream hover:text-wine" type="button" onClick={copyRequest}>کپی جزئیات درخواست</button>
-        <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-cream px-4 py-2 text-wine underline underline-offset-4" href={cafeContact.phoneHref}>تماس برای هماهنگی رزرو <bdi className="ms-2">{cafeContact.phoneLabel}</bdi></a>
+        {phoneLabel && <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-cream px-4 py-2 text-wine underline underline-offset-4" href={phoneHref}>تماس برای هماهنگی رزرو <bdi className="ms-2">{phoneLabel}</bdi></a>}
       </div>}
       <p className="form-status m-0 min-h-[1.7rem] text-ivory" role="status" aria-live="polite">{status}</p>
     </form>
