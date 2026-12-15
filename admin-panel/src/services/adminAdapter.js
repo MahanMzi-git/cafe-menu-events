@@ -83,6 +83,8 @@ export function mapBackendToAdminData({
     description: col.description || '',
     image: col.image || '',
     alt: col.alt || '',
+    imageWidth: col.image_width ?? null,
+    imageHeight: col.image_height ?? null,
     status: col.status,
     position: col.position,
   }));
@@ -264,6 +266,16 @@ export async function saveAdminRecord(client, { type, item, record, currentFavor
       alt: record.alt || record.title || record.name,
       status: record.status || 'draft',
     };
+    if (record.image && Number.isInteger(record.imageWidth) && record.imageWidth > 0) {
+      body.image_width = record.imageWidth;
+    } else if (!record.image) {
+      body.image_width = null;
+    }
+    if (record.image && Number.isInteger(record.imageHeight) && record.imageHeight > 0) {
+      body.image_height = record.imageHeight;
+    } else if (!record.image) {
+      body.image_height = null;
+    }
     if (item) {
       return client.request(`/manage/gallery-collections/${item.id}/`, { method: 'PATCH', body });
     }

@@ -19,6 +19,8 @@ import {
   saveAdminSiteSettings,
 } from '../admin-panel/src/services/adminAdapter.js';
 import LoginView from '../admin-panel/src/components/LoginView.jsx';
+import RecordEditor from '../admin-panel/src/components/RecordEditor.jsx';
+import { asset } from '../admin-panel/src/services/content.js';
 import App from '../admin-panel/src/App.jsx';
 
 function jsonResponse(body, status = 200) {
@@ -38,6 +40,18 @@ describe('Admin Panel Mode A / Mode B & Same-Origin Auth Client', () => {
 
   beforeEach(() => {
     vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    if (typeof HTMLDialogElement !== 'undefined') {
+      if (!HTMLDialogElement.prototype.showModal) {
+        HTMLDialogElement.prototype.showModal = function () {
+          this.setAttribute('open', '');
+        };
+      }
+      if (!HTMLDialogElement.prototype.close) {
+        HTMLDialogElement.prototype.close = function () {
+          this.removeAttribute('open');
+        };
+      }
+    }
     clearInMemoryCsrfToken();
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -397,5 +411,477 @@ describe('Admin Panel Mode A / Mode B & Same-Origin Auth Client', () => {
     expect(window.localStorage.length).toBe(0);
     expect(window.sessionStorage.length).toBe(0);
     vi.unstubAllEnvs();
+  });
+
+  // -------------------------------------------------------------------------
+  // PR05 — Secure Media Upload Pipeline & Admin Mode B / Mode A Integration
+  // -------------------------------------------------------------------------
+
+  it('PR05: asset() preserves /assets/, /media/, data:, and https:// image paths cleanly', () => {
+    expect(asset('/assets/cafe/images/espresso.webp')).toContain('assets/cafe/images/espresso.webp');
+    expect(asset('/media/uploads/2026/12/abcdef0123456789abcdef0123456789.webp')).toBe(
+      '/media/uploads/2026/12/abcdef0123456789abcdef0123456789.webp'
+    );
+    expect(asset('data:image/png;base64,iVBORw0KGgo=')).toBe('data:image/png;base64,iVBORw0KGgo=');
+    expect(asset('https://cdn.example/img.jpg')).toBe('https://cdn.example/img.jpg');
+    expect(asset('')).toBe('');
+  });
+
+  it('PR05: uploadMedia sends multipart FormData with credentials, CSRF token, and no manual Content-Type', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ csrfToken: 'csrf-media-tok' }, 200))
+      .mockResolvedValueOnce(
+        jsonResponse(
+          {
+            url: '/media/uploads/2026/12/0123456789abcdef0123456789abcdef.webp',
+            filename: '0123456789abcdef0123456789abcdef.webp',
+            format: 'webp',
+            content_type: 'image/webp',
+            width: 800,
+            height: 600,
+            size_bytes: 12345,
+          },
+          201
+        )
+      );
+
+    const client = createAdminApiClient({
+      rawBaseUrl: '/api/v1',
+      fetchImpl: fetchMock,
+    });
+
+    const sampleFile = new File([new Uint8Array([1, 2, 3, 4])], 'latte.webp', { type: 'image/webp' });
+    const res = await client.uploadMedia(sampleFile);
+
+    expect(res.url).toBe('/media/uploads/2026/12/0123456789abcdef0123456789abcdef.webp');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/auth/csrf/',
+      expect.objectContaining({ method: 'GET', credentials: 'include' })
+    );
+
+    const [uploadUrl, uploadInit] = fetchMock.mock.calls[1];
+    expect(uploadUrl).toBe('/api/v1/manage/media/upload/');
+    expect(uploadInit.method).toBe('POST');
+    expect(uploadInit.credentials).toBe('include');
+    expect(uploadInit.body).toBeInstanceOf(FormData);
+    expect(uploadInit.body.get('file')).toBe(sampleFile);
+    expect(uploadInit.headers['X-CSRFToken']).toBe('csrf-media-tok');
+    expect(uploadInit.headers['Content-Type']).toBeUndefined();
+    expect(uploadInit.headers['content-type']).toBeUndefined();
+  });
+
+  it('PR05: uploadMedia reports XHR upload progress and handles 413 / 403 session expiry', async () => {
+    const progressEvents = [];
+    const sentHeaders = {};
+    let createdXhr = null;
+
+    class FakeXHR {
+      constructor() {
+        this.upload = {};
+        this.withCredentials = false;
+        this.status = 0;
+        this.responseText = '';
+        createdXhr = this;
+      }
+      open(method, url, asyncFlag) {
+        this.method = method;
+        this.url = url;
+        this.asyncFlag = asyncFlag;
+      }
+      setRequestHeader(key, val) {
+        sentHeaders[key] = val;
+      }
+      getResponseHeader(key) {
+        return key.toLowerCase() === 'content-type' ? 'application/json' : null;
+      }
+      send(body) {
+        this.sentBody = body;
+      }
+      abort() {
+        this.aborted = true;
+        this.onabort?.();
+      }
+    }
+
+    const onExpired = vi.fn();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ csrfToken: 'csrf-xhr-tok' }, 200));
+
+    const client = createAdminApiClient({
+      rawBaseUrl: '/api/v1',
+      fetchImpl: fetchMock,
+      xhrFactory: () => new FakeXHR(),
+      onSessionExpired: onExpired,
+    });
+
+    const sampleFile = new File([new Uint8Array([1, 2, 3])], 'coffee.jpg', { type: 'image/jpeg' });
+    const uploadPromise = client.uploadMedia(sampleFile, {
+      onProgress: (p) => progressEvents.push(p),
+    });
+
+    // Wait for CSRF bootstrap promise chain
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(createdXhr).toBeTruthy();
+    expect(createdXhr.method).toBe('POST');
+    expect(createdXhr.url).toBe('/api/v1/manage/media/upload/');
+    expect(createdXhr.withCredentials).toBe(true);
+    expect(sentHeaders['X-CSRFToken']).toBe('csrf-xhr-tok');
+    expect(sentHeaders['Content-Type']).toBeUndefined();
+    expect(createdXhr.sentBody).toBeInstanceOf(FormData);
+
+    createdXhr.upload.onprogress({ lengthComputable: true, loaded: 50, total: 100 });
+    createdXhr.status = 201;
+    createdXhr.responseText = JSON.stringify({
+      url: '/media/uploads/2026/12/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg',
+      format: 'jpeg',
+      width: 320,
+      height: 240,
+    });
+    createdXhr.onload();
+
+    const result = await uploadPromise;
+    expect(result.url).toBe('/media/uploads/2026/12/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.jpg');
+    expect(progressEvents).toEqual([50, 100]);
+
+    // Verify 413 maps to PAYLOAD_TOO_LARGE
+    const bigPromise = client.uploadMedia(sampleFile, { onProgress: () => {} });
+    await new Promise((r) => setTimeout(r, 0));
+    createdXhr.status = 413;
+    createdXhr.responseText = JSON.stringify({ detail: 'Image size must not exceed 2 MB.' });
+    createdXhr.onload();
+    await expect(bigPromise).rejects.toMatchObject({ status: 413, code: 'PAYLOAD_TOO_LARGE' });
+
+    // Verify 403 triggers onSessionExpired
+    const unauthPromise = client.uploadMedia(sampleFile, { onProgress: () => {} });
+    await new Promise((r) => setTimeout(r, 0));
+    createdXhr.status = 403;
+    createdXhr.responseText = JSON.stringify({ detail: 'Staff authentication is required.' });
+    createdXhr.onload();
+    await expect(unauthPromise).rejects.toMatchObject({ status: 403 });
+    expect(onExpired).toHaveBeenCalledWith(403, { detail: 'Staff authentication is required.' });
+  });
+
+  it('PR05: RecordEditor Mode B uploads image, prevents duplicate submission during upload, previews, and saves URL', async () => {
+    let resolveUpload;
+    let capturedOnProgress;
+    const onUploadImage = vi.fn(
+      (_file, { onProgress }) =>
+        new Promise((resolve) => {
+          capturedOnProgress = onProgress;
+          resolveUpload = resolve;
+        })
+    );
+    const onSave = vi.fn();
+
+    act(() => {
+      root.render(
+        createElement(RecordEditor, {
+          type: 'menu',
+          item: {
+            id: 10,
+            name: 'اسپرسو',
+            category: 1,
+            price: '190000',
+            description: 'تازه برشت',
+            image: '/assets/images/old.webp',
+            available: true,
+            featured: false,
+          },
+          categories: [{ id: 1, name: 'قهوه' }],
+          eventCategories: [],
+          collections: [],
+          onSave,
+          onClose: vi.fn(),
+          onUploadImage,
+          isLiveMode: true,
+        })
+      );
+    });
+
+    const fileInput = container.querySelector('input[type="file"]');
+    expect(fileInput).toBeTruthy();
+
+    const validFile = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], 'espresso.jpg', {
+      type: 'image/jpeg',
+    });
+
+    await act(async () => {
+      Object.defineProperty(fileInput, 'files', { value: [validFile], configurable: true });
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(onUploadImage).toHaveBeenCalledTimes(1);
+
+    // While uploading: submit button and file input are disabled; submitting form does NOT call onSave
+    const submitBtn = container.querySelector('button[type="submit"]');
+    expect(submitBtn.disabled).toBe(true);
+    expect(fileInput.disabled).toBe(true);
+
+    act(() => {
+      capturedOnProgress(65);
+    });
+    expect(container.querySelector('progress')?.getAttribute('value')).toBe('65');
+
+    const form = container.querySelector('form');
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(onSave).not.toHaveBeenCalled();
+
+    // Resolve upload with new safe media URL
+    await act(async () => {
+      resolveUpload({
+        url: '/media/uploads/2026/12/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg',
+        filename: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg',
+        format: 'jpeg',
+        width: 400,
+        height: 300,
+        size_bytes: 9876,
+      });
+      await Promise.resolve();
+    });
+
+    expect(submitBtn.disabled).toBe(false);
+    const previewImg = container.querySelector('.image-preview img');
+    expect(previewImg?.getAttribute('src')).toBe(
+      '/media/uploads/2026/12/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg'
+    );
+
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'اسپرسو',
+        image: '/media/uploads/2026/12/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg',
+      })
+    );
+  });
+
+  it('PR05: RecordEditor Mode B rejects invalid/oversized files, preserves current image on error, and supports retry', async () => {
+    const onUploadImage = vi
+      .fn()
+      .mockRejectedValueOnce(new AdminApiError('Unsupported or unrecognized image format.', { status: 400 }))
+      .mockRejectedValueOnce(new AdminApiError('ارتباط با سرور برقرار نشد.', { status: 0, code: 'NETWORK_ERROR' }))
+      .mockResolvedValueOnce({
+        url: '/media/uploads/2026/12/cccccccccccccccccccccccccccccccc.png',
+        format: 'png',
+        width: 200,
+        height: 200,
+      });
+
+    act(() => {
+      root.render(
+        createElement(RecordEditor, {
+          type: 'collections',
+          item: {
+            id: 30,
+            name: 'شال',
+            title: 'شال دست‌بافت',
+            audience: 'women',
+            category: 'scarf',
+            description: '',
+            image: '/assets/images/existing-scarf.webp',
+            status: 'published',
+          },
+          categories: [],
+          eventCategories: [],
+          collections: [],
+          onSave: vi.fn(),
+          onClose: vi.fn(),
+          onUploadImage,
+          isLiveMode: true,
+        })
+      );
+    });
+
+    const fileInput = container.querySelector('input[type="file"]');
+
+    // 1. Client-side >2 MB rejected with zero network calls; existing image untouched
+    const oversized = new File([new Uint8Array(2 * 1024 * 1024 + 10)], 'huge.jpg', {
+      type: 'image/jpeg',
+    });
+    await act(async () => {
+      Object.defineProperty(fileInput, 'files', { value: [oversized], configurable: true });
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onUploadImage).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('۲ مگابایت');
+    expect(container.querySelector('.image-preview img')?.getAttribute('src')).toContain(
+      'existing-scarf.webp'
+    );
+
+    // 2. Client-side SVG rejected with zero network calls
+    const svgFile = new File(['<svg></svg>'], 'bad.svg', { type: 'image/svg+xml' });
+    await act(async () => {
+      Object.defineProperty(fileInput, 'files', { value: [svgFile], configurable: true });
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(onUploadImage).not.toHaveBeenCalled();
+    expect(container.querySelector('[role="alert"]')).toBeTruthy();
+
+    // 3. Server 400 (spoofed .jpg) shows clear error, preserves existing image, no retry button
+    const spoofed = new File(['<svg>evil</svg>'], 'spoof.jpg', { type: 'image/jpeg' });
+    await act(async () => {
+      Object.defineProperty(fileInput, 'files', { value: [spoofed], configurable: true });
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(onUploadImage).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('معتبر');
+    expect(container.querySelector('.image-preview img')?.getAttribute('src')).toContain(
+      'existing-scarf.webp'
+    );
+
+    // 4. Transient network error keeps existing image and renders Retry button which succeeds
+    const validPng = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'scarf.png', {
+      type: 'image/png',
+    });
+    await act(async () => {
+      Object.defineProperty(fileInput, 'files', { value: [validPng], configurable: true });
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(onUploadImage).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('.image-preview img')?.getAttribute('src')).toContain(
+      'existing-scarf.webp'
+    );
+
+    const retryBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('تلاش مجدد')
+    );
+    expect(retryBtn).toBeTruthy();
+
+    await act(async () => {
+      retryBtn.click();
+      await Promise.resolve();
+    });
+    expect(onUploadImage).toHaveBeenCalledTimes(3);
+    expect(container.querySelector('.image-preview img')?.getAttribute('src')).toBe(
+      '/media/uploads/2026/12/cccccccccccccccccccccccccccccccc.png'
+    );
+  });
+
+  it('PR05: saveAdminRecord passes uploaded image_width and image_height for collections and preserves URL on reload', async () => {
+    const requestSpy = vi.fn().mockResolvedValue({ id: 30 });
+    const mockClient = { request: requestSpy };
+
+    await saveAdminRecord(mockClient, {
+      type: 'collections',
+      item: { id: 30 },
+      record: {
+        name: 'شال',
+        title: 'شال دست‌بافت',
+        audience: 'women',
+        category: 'scarf',
+        description: '',
+        image: '/media/uploads/2026/12/dddddddddddddddddddddddddddddddd.webp',
+        imageWidth: 640,
+        imageHeight: 480,
+        status: 'published',
+      },
+    });
+
+    expect(requestSpy).toHaveBeenCalledWith(
+      '/manage/gallery-collections/30/',
+      expect.objectContaining({
+        method: 'PATCH',
+        body: expect.objectContaining({
+          image: '/media/uploads/2026/12/dddddddddddddddddddddddddddddddd.webp',
+          image_width: 640,
+          image_height: 480,
+        }),
+      })
+    );
+
+    const reloaded = mapBackendToAdminData({
+      collections: [
+        {
+          id: 30,
+          public_id: 'w1',
+          name: 'شال',
+          title: 'شال دست‌بافت',
+          audience: 'women',
+          category_key: 'scarf',
+          description: '',
+          image: '/media/uploads/2026/12/dddddddddddddddddddddddddddddddd.webp',
+          alt: '',
+          image_width: 640,
+          image_height: 480,
+          status: 'published',
+          position: 1,
+        },
+      ],
+    });
+    expect(reloaded.collections[0].image).toBe(
+      '/media/uploads/2026/12/dddddddddddddddddddddddddddddddd.webp'
+    );
+    expect(reloaded.collections[0].imageWidth).toBe(640);
+    expect(reloaded.collections[0].imageHeight).toBe(480);
+  });
+
+  it('PR05: RecordEditor Mode A keeps FileReader local preview and issues zero network requests', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const onSave = vi.fn();
+
+    class FakeFileReader {
+      readAsDataURL() {
+        this.result = 'data:image/png;base64,iVBORw0KGgo=';
+        this.onload?.();
+      }
+    }
+    vi.stubGlobal('FileReader', FakeFileReader);
+
+    act(() => {
+      root.render(
+        createElement(RecordEditor, {
+          type: 'menu',
+          item: {
+            id: 'coffee-1',
+            name: 'اسپرسو',
+            category: 'coffee',
+            price: '190',
+            description: '',
+            image: '',
+            available: true,
+            featured: false,
+          },
+          categories: [{ id: 'coffee', name: 'قهوه' }],
+          eventCategories: [],
+          collections: [],
+          onSave,
+          onClose: vi.fn(),
+          isLiveMode: false,
+        })
+      );
+    });
+
+    const fileInput = container.querySelector('input[type="file"]');
+    const samplePng = new File([new Uint8Array([1, 2, 3])], 'local.png', { type: 'image/png' });
+
+    await act(async () => {
+      Object.defineProperty(fileInput, 'files', { value: [samplePng], configurable: true });
+      fileInput.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(container.querySelector('.image-preview img')?.getAttribute('src')).toBe(
+      'data:image/png;base64,iVBORw0KGgo='
+    );
+
+    const form = container.querySelector('form');
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ image: 'data:image/png;base64,iVBORw0KGgo=' })
+    );
   });
 });

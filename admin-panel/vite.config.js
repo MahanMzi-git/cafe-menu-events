@@ -12,6 +12,10 @@ export default defineConfig({
         target: devProxyTarget,
         changeOrigin: false,
       },
+      '/media': {
+        target: devProxyTarget,
+        changeOrigin: false,
+      },
     },
   },
   build: { target: 'es2022' },

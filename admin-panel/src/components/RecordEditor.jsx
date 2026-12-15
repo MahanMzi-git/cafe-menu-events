@@ -1,8 +1,11 @@
 import { useLanguage } from "../i18n/index.js";
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal.jsx';
 import Icon from './Icon.jsx';
 import { asset, digits, normalize } from '../services/content.js';
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const ALLOWED_IMAGE_EXT = /\.(jpe?g|png|webp)$/i;
 const labels = {
   menu: 'آیتم منو',
   events: 'رویداد',
@@ -12,6 +15,39 @@ const labels = {
   eventCategories: 'دسته‌بندی رویداد',
   content: 'محتوا'
 };
+function formatUploadError(err) {
+  if (!err) return 'بارگذاری تصویر ناموفق بود؛ دوباره تلاش کنید.';
+  if (err.status === 413 || err.code === 'PAYLOAD_TOO_LARGE') {
+    return 'حجم تصویر بیش از ۲ مگابایت مجاز است.';
+  }
+  if (err.status === 429 || err.code === 'THROTTLED') {
+    return 'تعداد درخواست‌های بارگذاری بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.';
+  }
+  const msg = typeof err.message === 'string' ? err.message.trim() : '';
+  if (!msg) return 'بارگذاری تصویر ناموفق بود؛ دوباره تلاش کنید.';
+  const lower = msg.toLowerCase();
+  if (lower.includes('exceed 2 mb') || lower.includes('2 mb size limit')) {
+    return 'حجم تصویر بیش از ۲ مگابایت مجاز است.';
+  }
+  if (lower.includes('dimensions') || lower.includes('pixel count')) {
+    return 'ابعاد تصویر بیش از حد مجاز است.';
+  }
+  if (
+    lower.includes('only jpg, png, and webp') ||
+    lower.includes('unsupported') ||
+    lower.includes('unrecognized') ||
+    lower.includes('does not match') ||
+    lower.includes('not a valid') ||
+    lower.includes('truncated') ||
+    lower.includes('corrupt') ||
+    lower.includes('trailing data') ||
+    lower.includes('invalid filename') ||
+    lower.includes('animated images')
+  ) {
+    return 'فایل انتخاب‌شده یک تصویر معتبر JPG، PNG یا WebP نیست.';
+  }
+  return msg;
+}
 export default function RecordEditor({
   type,
   item,
@@ -21,6 +57,7 @@ export default function RecordEditor({
   defaults,
   onSave,
   onClose,
+  onUploadImage = null,
   isLiveMode = false,
   submitting = false,
   serverError = '',
@@ -35,6 +72,8 @@ export default function RecordEditor({
     category: type === 'events' ? eventCategories[0]?.id || '' : type === 'collections' ? 'custom' : categories[0]?.id || '',
     price: '',
     image: '',
+    imageWidth: null,
+    imageHeight: null,
     available: true,
     featured: false,
     audience: 'women',
@@ -51,9 +90,17 @@ export default function RecordEditor({
   }));
   const [errors, setErrors] = useState({}),
     [imageError, setImageError] = useState(''),
-    [reading, setReading] = useState(false);
+    [reading, setReading] = useState(false),
+    [uploading, setUploading] = useState(false),
+    [uploadProgress, setUploadProgress] = useState(null),
+    [failedFile, setFailedFile] = useState(null);
   const formRef = useRef(null),
-    fileVersion = useRef(0);
+    fileInputRef = useRef(null),
+    fileVersion = useRef(0),
+    uploadAbortRef = useRef(null);
+  useEffect(() => () => {
+    uploadAbortRef.current?.abort();
+  }, []);
   const set = (key, value) => {
     setForm(f => ({
       ...f,
@@ -66,13 +113,86 @@ export default function RecordEditor({
   };
   const namedTitle = ['events', 'content'].includes(type),
     hasImage = ['menu', 'events', 'collections', 'galleryItems'].includes(type);
+  const busyImage = reading || uploading;
   const field = (key, label, options = {}) => <label className={options.wide ? 'field full-field' : 'field'} key={key}>{t(label)}{options.textarea ? <textarea name={key} aria-label={t(label)} value={form[key] || ''} onChange={e => set(key, e.target.value)} rows={options.rows || 3} maxLength={2000} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} /> : <input name={key} aria-label={t(label)} type={options.type || 'text'} inputMode={options.inputMode} value={form[key] || ''} onChange={e => set(key, e.target.value)} maxLength={options.maxLength || 200} dir={options.dir} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `error-${key}` : undefined} />}{errors[key] && <small id={`error-${key}`} className="field-error">{t(errors[key])}</small>}</label>;
-  async function upload(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024) {
+  async function startLiveUpload(file) {
+    if (!file || uploading || submitting) return;
+    if (file.size === 0) {
+      setFailedFile(null);
+      setImageError('فایل انتخاب‌شده خالی است.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setFailedFile(null);
+      setImageError('حجم تصویر بیش از ۲ مگابایت مجاز است.');
+      return;
+    }
+    const typeOk = file.type ? ALLOWED_IMAGE_TYPES.has(file.type) : ALLOWED_IMAGE_EXT.test(file.name || '');
+    if (!typeOk) {
+      setFailedFile(null);
       setImageError('تصویر JPG، PNG یا WebP تا ۲ مگابایت انتخاب کنید.');
-      e.target.value = '';
+      return;
+    }
+    if (typeof onUploadImage !== 'function') {
+      setFailedFile(null);
+      setImageError('سرویس بارگذاری تصویر در دسترس نیست.');
+      return;
+    }
+    const version = ++fileVersion.current;
+    uploadAbortRef.current?.abort();
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+    setUploading(true);
+    setUploadProgress(0);
+    setImageError('');
+    setFailedFile(null);
+    try {
+      const result = await onUploadImage(file, {
+        onProgress: percent => {
+          if (version === fileVersion.current) {
+            setUploadProgress(percent);
+          }
+        },
+        signal: controller.signal
+      });
+      if (version !== fileVersion.current || controller.signal.aborted) return;
+      if (!result || typeof result.url !== 'string' || !result.url.trim()) {
+        throw new Error('پاسخ سرور برای آدرس تصویر معتبر نیست.');
+      }
+      setForm(f => ({
+        ...f,
+        image: result.url,
+        ...(type === 'collections' && Number.isInteger(result.width) && Number.isInteger(result.height) ? {
+          imageWidth: result.width,
+          imageHeight: result.height
+        } : {})
+      }));
+      setImageError('');
+      setFailedFile(null);
+    } catch (err) {
+      if (version !== fileVersion.current || controller.signal.aborted || err?.code === 'ABORTED') return;
+      setImageError(formatUploadError(err));
+      const retryable = !err?.status || err.status >= 500 || err.status === 429;
+      setFailedFile(retryable ? file : null);
+    } finally {
+      if (version === fileVersion.current) {
+        setUploading(false);
+        setUploadProgress(null);
+        uploadAbortRef.current = null;
+      }
+    }
+  }
+  async function upload(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    if (isLiveMode) {
+      await startLiveUpload(file);
+      return;
+    }
+    const typeOk = file.type ? ALLOWED_IMAGE_TYPES.has(file.type) : ALLOWED_IMAGE_EXT.test(file.name || '');
+    if (!typeOk || file.size === 0 || file.size > MAX_IMAGE_BYTES) {
+      setImageError('تصویر JPG، PNG یا WebP تا ۲ مگابایت انتخاب کنید.');
       return;
     }
     const version = ++fileVersion.current;
@@ -86,13 +206,33 @@ export default function RecordEditor({
       }
     };
     reader.onerror = () => {
-      setReading(false);
-      setImageError('خواندن تصویر ممکن نشد؛ دوباره انتخاب کنید.');
+      if (version === fileVersion.current) {
+        setReading(false);
+        setImageError('خواندن تصویر ممکن نشد؛ دوباره انتخاب کنید.');
+      }
     };
     reader.readAsDataURL(file);
   }
+  function removeImage() {
+    ++fileVersion.current;
+    uploadAbortRef.current?.abort();
+    uploadAbortRef.current = null;
+    setReading(false);
+    setUploading(false);
+    setUploadProgress(null);
+    setImageError('');
+    setFailedFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    setForm(f => ({
+      ...f,
+      image: '',
+      imageWidth: null,
+      imageHeight: null
+    }));
+  }
   function submit(e) {
     e.preventDefault();
+    if (busyImage || submitting) return;
     const next = {},
       key = namedTitle ? 'title' : 'name';
     if (!form[key].trim()) next[key] = 'این عنوان را وارد کنید.';
@@ -162,11 +302,6 @@ export default function RecordEditor({
         })}
     {['events', 'collections', 'galleryItems'].includes(type) && <label className="field full-field">{t("وضعیت نمایش")}<select value={form.status} onChange={e => set('status', e.target.value)}><option value="draft">{t("پیش‌نویس")}</option>{type === 'events' && isLiveMode && <option value="hidden">{t("پنهان")}</option>}<option value="published">{t("منتشرشده")}</option></select></label>}
     {type === 'menu' && <div className="checkbox-fields full-field"><label><input type="checkbox" checked={form.available} onChange={e => set('available', e.target.checked)} />{t("در دسترس")}</label><label><input type="checkbox" checked={form.featured} onChange={e => set('featured', e.target.checked)} />{t("نمایش در منتخب‌ها")}</label></div>}
-    {hasImage && !isLiveMode && <div className="image-field full-field"><div className="image-preview">{form.image ? <img src={asset(form.image)} alt={t("پیش‌نمایش تصویر انتخابی")} /> : <Icon name="image" size={32} />}</div><div><label className="upload-label">{t("انتخاب تصویر")}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} /></label><small>{t("JPG، PNG یا WebP · تا ۲ مگابایت")}</small>{form.image && <button type="button" className="text-button" onClick={() => {
-              ++fileVersion.current;
-              setReading(false);
-              set('image', '');
-            }}>{t("حذف تصویر")}</button>}{reading && <p role="status">{t("در حال خواندن تصویر…")}</p>}{imageError && <p className="field-error" role="alert">{t(imageError)}</p>}</div></div>}
-    {hasImage && isLiveMode && <p className="full-field field-help">{t("بارگذاری فایل تصویر در فاز بعدی (PR05) اضافه می‌شود؛ مسیر تصویر موجود حفظ می‌گردد.")}</p>}
-  </div><div className="form-actions"><button className="primary-button" type="submit" disabled={reading || submitting}>{submitting ? t("در حال ذخیره…") : t("ذخیره تغییرات")} <Icon name="check" size={18} /></button><button className="secondary-button" type="button" onClick={onClose} disabled={submitting}>{t("انصراف")}</button></div></form></Modal>;
+    {hasImage && <div className="image-field full-field"><div className="image-preview">{form.image ? <img src={asset(form.image)} alt={t("پیش‌نمایش تصویر انتخابی")} /> : <Icon name="image" size={32} />}</div><div><div className="upload-actions"><label className={`upload-label ${uploading || submitting ? 'is-disabled' : ''}`}>{uploading ? t("در حال بارگذاری…") : t("انتخاب تصویر")}<input ref={fileInputRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} disabled={uploading || submitting} /></label>{form.image && <button type="button" className="text-button" onClick={removeImage} disabled={uploading || submitting}>{t("حذف تصویر")}</button>}</div><small>{t("JPG، PNG یا WebP · تا ۲ مگابایت")}</small>{reading && <p role="status">{t("در حال خواندن تصویر…")}</p>}{uploading && <div className="upload-progress" role="status" aria-live="polite"><span>{uploadProgress !== null ? t("در حال بارگذاری تصویر… {0}٪", [uploadProgress]) : t("در حال بارگذاری تصویر…")}</span><progress value={uploadProgress ?? 0} max="100" /></div>}{imageError && <div className="upload-error-row" role="alert"><p className="field-error">{t(imageError)}</p>{isLiveMode && failedFile && !uploading && <button type="button" className="text-button" onClick={() => startLiveUpload(failedFile)}>{t("تلاش مجدد")}</button>}</div>}</div></div>}
+  </div><div className="form-actions"><button className="primary-button" type="submit" disabled={busyImage || submitting}>{submitting ? t("در حال ذخیره…") : uploading ? t("در حال بارگذاری…") : t("ذخیره تغییرات")} <Icon name="check" size={18} /></button><button className="secondary-button" type="button" onClick={onClose} disabled={submitting}>{t("انصراف")}</button></div></form></Modal>;
 }
