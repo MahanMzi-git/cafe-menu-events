@@ -1,7 +1,9 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from io import StringIO
 from pathlib import Path
 from unittest.mock import patch
@@ -799,6 +801,7 @@ class IdentityAndAuthTests(TestCase):
         self.assertEqual(svc["Type"], "simple")
         self.assertEqual(svc["User"], "sinadia")
         self.assertEqual(svc["Group"], "sinadia")
+        self.assertEqual(svc["SupplementaryGroups"], "www-data")
         self.assertNotEqual(svc["User"], "root")
         self.assertEqual(svc["WorkingDirectory"], "/opt/sinadia/app/backend")
         self.assertEqual(svc["EnvironmentFile"], "/etc/sinadia/backend.env")
@@ -823,6 +826,509 @@ class IdentityAndAuthTests(TestCase):
         self.assertIn("DJANGO_DEBUG=false", env_text)
         self.assertIn("DJANGO_TRUSTED_PROXY_COUNT=0", env_text)
         self.assertIn("DJANGO_TRUST_PROXY_SSL_HEADER=false", env_text)
+        self.assertIn("DJANGO_HSTS_INCLUDE_SUBDOMAINS=false", env_text)
         self.assertIn("DJANGO_LOG_LEVEL=INFO", env_text)
         self.assertIn("GUNICORN_BIND=127.0.0.1:8000", env_text)
         self.assertIn("REPLACE_WITH_", env_text)
+
+    def test_production_settings_file_upload_permissions_and_hsts_subdomains_default_false(self):
+        # Default: FILE_UPLOAD_PERMISSIONS=0o640, FILE_UPLOAD_DIRECTORY_PERMISSIONS=None, HSTS includeSubDomains=False
+        env = self._base_production_env()
+        env.pop("DJANGO_HSTS_INCLUDE_SUBDOMAINS", None)
+        code = (
+            "import json; from config.settings import production as p; "
+            "print(json.dumps({"
+            "'file_perms': p.FILE_UPLOAD_PERMISSIONS,"
+            "'dir_perms': p.FILE_UPLOAD_DIRECTORY_PERMISSIONS,"
+            "'hsts_seconds': p.SECURE_HSTS_SECONDS,"
+            "'hsts_subdomains': p.SECURE_HSTS_INCLUDE_SUBDOMAINS"
+            "}))"
+        )
+        result = self._run_settings_subprocess(code, env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            json.loads(result.stdout.strip()),
+            {
+                "file_perms": 0o640,
+                "dir_perms": None,
+                "hsts_seconds": 31536000,
+                "hsts_subdomains": False,
+            },
+        )
+
+        # Explicit opt-in DJANGO_HSTS_INCLUDE_SUBDOMAINS=true succeeds; invalid bool fails closed
+        env["DJANGO_HSTS_INCLUDE_SUBDOMAINS"] = "true"
+        opt_in = self._run_settings_subprocess(
+            "from config.settings import production as p; print(p.SECURE_HSTS_INCLUDE_SUBDOMAINS)",
+            env,
+        )
+        self.assertEqual(opt_in.returncode, 0, opt_in.stderr)
+        self.assertEqual(opt_in.stdout.strip(), "True")
+
+        env["DJANGO_HSTS_INCLUDE_SUBDOMAINS"] = "sometimes"
+        bad = self._run_settings_subprocess("import config.settings.production", env)
+        self.assertNotEqual(bad.returncode, 0)
+        self.assertIn("DJANGO_HSTS_INCLUDE_SUBDOMAINS", bad.stderr)
+
+    def test_phase_7_2_nginx_templates_and_snippets_enforce_approved_security_invariants(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        conf_path = repo_root / "deploy" / "nginx" / "sinadia.conf.template"
+        sec_path = repo_root / "deploy" / "nginx" / "snippets" / "sinadia-security-headers.conf"
+        proxy_path = repo_root / "deploy" / "nginx" / "snippets" / "sinadia-proxy-params.conf"
+        for p in (conf_path, sec_path, proxy_path):
+            self.assertTrue(p.is_file(), f"Missing Phase 7.2 Nginx artifact: {p}")
+
+        conf = conf_path.read_text(encoding="utf-8")
+        sec = sec_path.read_text(encoding="utf-8")
+        proxy = proxy_path.read_text(encoding="utf-8")
+        active_conf = "\n".join(line for line in conf.splitlines() if not line.lstrip().startswith("#"))
+        active_sec = "\n".join(line for line in sec.splitlines() if not line.lstrip().startswith("#"))
+        active_proxy = "\n".join(line for line in proxy.splitlines() if not line.lstrip().startswith("#"))
+
+        # 1. Root-based Admin SPA layout (zero alias directives anywhere in site template)
+        self.assertNotIn("alias ", active_conf)
+        self.assertIn("root /var/www/sinadia/admin-site;", active_conf)
+        self.assertIn("try_files $uri $uri/ /admin/index.html;", active_conf)
+        self.assertIn("location /admin/assets/", active_conf)
+
+        # 2. No ^~ prefix blocks on static/admin/media that would bypass dotfile regex
+        for unsafe_prefix in ("location ^~ /admin", "location ^~ /assets", "location ^~ /media"):
+            self.assertNotIn(unsafe_prefix, active_conf)
+        dotfile_pos = active_conf.find(r"location ~ /\.(?!well-known(?:/|$))")
+        media_regex_pos = active_conf.find(r"location ~ ^/media/uploads/[0-9]{4}/[0-9]{2}/[0-9a-f]{32}\.(?:jpg|png|webp)$")
+        self.assertGreater(dotfile_pos, 0)
+        self.assertGreater(media_regex_pos, dotfile_pos)
+
+        # 3. Strict media allowlist, root /var/lib/sinadia, symlink/sandbox protections, fallback 404
+        self.assertIn("root /var/lib/sinadia;", active_conf)
+        self.assertIn("disable_symlinks on;", active_conf)
+        self.assertIn("autoindex off;", active_conf)
+        self.assertIn("limit_except GET HEAD", active_conf)
+        self.assertIn('add_header Content-Security-Policy "default-src \'none\'; sandbox" always;', active_conf)
+        self.assertIn("location /media/ {", active_conf)
+
+        # 4. HTTPS default server rejects both unknown SNI and post-TLS mismatched Host,
+        #    and canonical HTTPS server uses Ubuntu 24.04 Nginx 1.24-compatible HTTP/2 syntax.
+        self.assertIn("ssl_reject_handshake on;", active_conf)
+        self.assertIn("return 444;", active_conf)
+        self.assertIn("listen 443 ssl http2;", active_conf)
+        self.assertIn("listen [::]:443 ssl http2;", active_conf)
+        self.assertNotIn("http2 on;", active_conf)
+
+        # 5. Canonical Host & forwarded-header overwrite + upstream HSTS hiding
+        self.assertIn("proxy_set_header Host __DOMAIN__;", active_proxy)
+        self.assertIn("proxy_set_header X-Forwarded-Proto https;", active_proxy)
+        self.assertIn("proxy_set_header X-Forwarded-For $remote_addr;", active_proxy)
+        self.assertIn("proxy_set_header X-Real-IP $remote_addr;", active_proxy)
+        self.assertIn('proxy_set_header Forwarded "";', active_proxy)
+        self.assertNotIn("$proxy_add_x_forwarded_for", active_proxy)
+        self.assertIn("proxy_hide_header Strict-Transport-Security;", active_proxy)
+
+        # 6. Single Nginx HSTS without includeSubDomains or preload
+        self.assertIn('add_header Strict-Transport-Security "max-age=31536000" always;', active_sec)
+        self.assertNotIn("includeSubDomains", active_sec)
+        self.assertNotIn("preload", active_sec)
+        self.assertIn('add_header X-Content-Type-Options "nosniff" always;', active_sec)
+        self.assertIn('add_header X-Frame-Options "DENY" always;', active_sec)
+
+        # 7. Access log omits query strings
+        self.assertNotIn("$args", active_conf)
+        self.assertNotIn("$query_string", active_conf)
+
+    def test_phase_7_2_build_and_provisioning_scripts_enforce_safety_and_permissions(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        build_sh = repo_root / "deploy" / "scripts" / "build_production_frontend.sh"
+        prep_sh = repo_root / "deploy" / "scripts" / "prepare_runtime_dirs.sh"
+        val_sh = repo_root / "deploy" / "scripts" / "validate_nginx_ubuntu.sh"
+        for p in (build_sh, prep_sh, val_sh):
+            self.assertTrue(p.is_file(), f"Missing script: {p}")
+            text = p.read_text(encoding="utf-8")
+            self.assertIn("set -euo pipefail", text)
+
+        build_text = build_sh.read_text(encoding="utf-8")
+        self.assertIn("VITE_API_BASE_URL=/api/v1", build_text)
+        self.assertIn("VITE_ADMIN_API_BASE_URL=/api/v1", build_text)
+        self.assertIn("--base=/admin/", build_text)
+        self.assertIn("admin-site/admin", build_text)
+
+        prep_text = prep_sh.read_text(encoding="utf-8")
+        self.assertIn('"0751"', prep_text)
+        self.assertIn('"2750"', prep_text)
+        self.assertIn("chmod 0640", prep_text)
+        self.assertIn('"0700"', prep_text)
+        self.assertIn("assert_no_symlink_components", prep_text)
+        self.assertIn("find -P", prep_text)
+        self.assertNotIn("cat \"${ENV_FILE}\"", prep_text)
+
+        val_text = val_sh.read_text(encoding="utf-8")
+        self.assertIn('BASE_URL="${SINADIA_TEST_BASE_URL:-https://${DOMAIN}}"', val_text)
+        self.assertNotIn("https://127.0.0.1", val_text)
+        self.assertIn("check_unknown_sni_rejected", val_text)
+        self.assertIn("check_mismatched_host_dropped", val_text)
+        self.assertIn('check_single_hsts "/"', val_text)
+        self.assertIn('check_single_hsts "/admin/"', val_text)
+        self.assertIn('check_single_hsts "/api/v1/health/live/"', val_text)
+
+        bash_bin = self._resolve_bash()
+        for p in (build_sh, prep_sh, val_sh):
+            syntax = subprocess.run(
+                [bash_bin, "-n", self._to_posix_path(p)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(syntax.returncode, 0, f"bash -n failed for {p}: {syntax.stderr}")
+
+    @staticmethod
+    def _resolve_bash() -> str:
+        if os.name == "nt":
+            for candidate in (
+                r"C:\Program Files\Git\bin\bash.exe",
+                r"C:\Program Files\Git\usr\bin\bash.exe",
+            ):
+                if Path(candidate).is_file():
+                    return candidate
+        found = shutil.which("bash")
+        if found:
+            return found
+        raise AssertionError("No usable bash binary found to execute Phase 7.2 shell safety tests")
+
+    @staticmethod
+    def _to_posix_path(p: Path) -> str:
+        raw = str(p.resolve())
+        if os.name == "nt" and len(raw) >= 2 and raw[1] == ":":
+            drive = raw[0].lower()
+            rest = raw[2:].replace("\\", "/")
+            return f"/{drive}{rest}"
+        return raw
+
+    def _run_bash(self, args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+        merged_env = os.environ.copy()
+        if os.name == "nt":
+            merged_env["MSYS"] = "winsymlinks:lnk"
+        if env:
+            merged_env.update(env)
+        return subprocess.run(
+            [self._resolve_bash(), *args],
+            capture_output=True,
+            text=True,
+            env=merged_env,
+            check=False,
+        )
+
+    def test_phase_7_2_prepare_runtime_dirs_executable_safety_and_idempotency(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        prep_sh = self._to_posix_path(repo_root / "deploy" / "scripts" / "prepare_runtime_dirs.sh")
+
+        # 1. Malicious environment overrides must fail closed before any mutation or root action.
+        malicious_cases = [
+            {"SINADIA_STATE_ROOT": "/"},
+            {"SINADIA_STATE_ROOT": "/etc"},
+            {"SINADIA_STATE_ROOT": "/usr"},
+            {"SINADIA_STATE_ROOT": "/var"},
+            {"SINADIA_STATE_ROOT": "/var/lib"},
+            {"SINADIA_STATE_ROOT": "/var/www"},
+            {"SINADIA_STATE_ROOT": "/home/victim"},
+            {"SINADIA_STATE_ROOT": "/tmp/evil"},
+            {"SINADIA_STATE_ROOT": "/var/lib/sinadia/../etc"},
+            {"SINADIA_WWW_ROOT": "/var/www"},
+            {"SINADIA_CERTBOT_ROOT": "/tmp/certbot"},
+            {"SINADIA_ENV_FILE": "/etc/passwd"},
+        ]
+        for bad_env in malicious_cases:
+            res = self._run_bash([prep_sh], env=bad_env)
+            self.assertNotEqual(res.returncode, 0, f"Expected failure for malicious override {bad_env}")
+            self.assertIn("ERROR:", res.stderr)
+
+        tmp_base = repo_root / ".tmp-playwright-results"
+        tmp_base.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="sinadia-prep-test-", dir=tmp_base) as tmp_str:
+            tmp_root = Path(tmp_str)
+            outside = tmp_root / "outside-target"
+            outside.mkdir()
+            sentinel = outside / "do-not-touch.txt"
+            sentinel.write_text("INTACT", encoding="utf-8")
+
+            # 2. Symlinked parent component must abort before mutating outside target.
+            sym_parent_sandbox = tmp_root / "sandbox-sym-parent"
+            (sym_parent_sandbox / "var").mkdir(parents=True)
+            (sym_parent_sandbox / "etc" / "sinadia").mkdir(parents=True)
+            env_file_1 = sym_parent_sandbox / "etc" / "sinadia" / "backend.env"
+            env_file_1.write_text("DJANGO_SECRET_KEY=NEVER_PRINT_THIS\n", encoding="utf-8")
+            mk_sym = self._run_bash(
+                [
+                    "-c",
+                    f'ln -s "{self._to_posix_path(outside)}" "{self._to_posix_path(sym_parent_sandbox / "var" / "lib")}"',
+                ]
+            )
+            self.assertEqual(mk_sym.returncode, 0, mk_sym.stderr)
+            res_parent = self._run_bash(
+                [prep_sh, "--test-sandbox", self._to_posix_path(sym_parent_sandbox)],
+                env={"SINADIA_TEST_ALLOW_NTFS_MODE": "1"} if os.name == "nt" else None,
+            )
+            self.assertNotEqual(res_parent.returncode, 0)
+            self.assertIn("symlink", res_parent.stderr.lower())
+            self.assertFalse((outside / "sinadia").exists())
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "INTACT")
+
+            # 3. Symlinked upload entry inside existing uploads must abort BEFORE creating quarantine or mutating dirs.
+            sym_upload_sandbox = tmp_root / "sandbox-sym-upload"
+            uploads_dir = sym_upload_sandbox / "var" / "lib" / "sinadia" / "media" / "uploads" / "2026" / "12"
+            uploads_dir.mkdir(parents=True)
+            (sym_upload_sandbox / "etc" / "sinadia").mkdir(parents=True)
+            env_file_2 = sym_upload_sandbox / "etc" / "sinadia" / "backend.env"
+            env_file_2.write_text("DJANGO_SECRET_KEY=NEVER_PRINT_THIS\n", encoding="utf-8")
+            if os.name != "nt":
+                os.chmod(env_file_2, 0o600)
+            mk_upload_sym = self._run_bash(
+                [
+                    "-c",
+                    f'ln -s "{self._to_posix_path(sentinel)}" "{self._to_posix_path(uploads_dir / "evil.jpg")}"',
+                ]
+            )
+            self.assertEqual(mk_upload_sym.returncode, 0, mk_upload_sym.stderr)
+            res_upload = self._run_bash(
+                [prep_sh, "--test-sandbox", self._to_posix_path(sym_upload_sandbox)],
+                env={"SINADIA_TEST_ALLOW_NTFS_MODE": "1"} if os.name == "nt" else None,
+            )
+            self.assertNotEqual(res_upload.returncode, 0)
+            self.assertIn("symlink", res_upload.stderr.lower())
+            self.assertFalse((sym_upload_sandbox / "var" / "lib" / "sinadia" / "quarantine").exists())
+
+            # 4. Safe idempotent execution (twice) + secret value never printed.
+            clean_sandbox = tmp_root / "sandbox-clean"
+            (clean_sandbox / "etc" / "sinadia").mkdir(parents=True)
+            secret_marker = "SUPER_SECRET_NEVER_PRINT_1234567890"
+            env_file_3 = clean_sandbox / "etc" / "sinadia" / "backend.env"
+            env_file_3.write_text(f"DJANGO_SECRET_KEY={secret_marker}\n", encoding="utf-8")
+            if os.name != "nt":
+                os.chmod(env_file_3, 0o600)
+            sandbox_env = {"SINADIA_TEST_ALLOW_NTFS_MODE": "1"} if os.name == "nt" else None
+            for run_idx in (1, 2):
+                res_ok = self._run_bash(
+                    [prep_sh, "--test-sandbox", self._to_posix_path(clean_sandbox)],
+                    env=sandbox_env,
+                )
+                self.assertEqual(res_ok.returncode, 0, f"Run {run_idx} failed: {res_ok.stderr}")
+                self.assertNotIn(secret_marker, res_ok.stdout)
+                self.assertNotIn(secret_marker, res_ok.stderr)
+            for expected_rel in (
+                "var/lib/sinadia/media/uploads",
+                "var/lib/sinadia/quarantine",
+                "var/www/sinadia/public",
+                "var/www/sinadia/admin-site/admin",
+                "var/www/certbot",
+            ):
+                self.assertTrue((clean_sandbox / expected_rel).is_dir(), f"Missing {expected_rel}")
+
+    def test_phase_7_2_build_production_frontend_rejects_unsafe_output_roots_without_deletion(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        build_sh = self._to_posix_path(repo_root / "deploy" / "scripts" / "build_production_frontend.sh")
+
+        # 1. System directories, repo root, parent directory, and HOME must be rejected immediately.
+        unsafe_static_paths = [
+            "/",
+            "/etc",
+            "/usr",
+            "/var",
+            "/var/lib",
+            "/var/www",
+            "/home/victim",
+            self._to_posix_path(repo_root),
+            self._to_posix_path(repo_root.parent),
+        ]
+        for bad_path in unsafe_static_paths:
+            res = self._run_bash([build_sh, bad_path])
+            self.assertNotEqual(res.returncode, 0, f"Expected rejection for unsafe OUTPUT_ROOT={bad_path}")
+            self.assertIn("ERROR:", res.stderr)
+
+        # 2. Outside directory, symlinked OUTPUT_ROOT, and symlinked public/ child must all fail
+        #    WITHOUT deleting or modifying sentinel files outside the approved area.
+        tmp_base = repo_root / ".tmp-playwright-results"
+        tmp_base.mkdir(parents=True, exist_ok=True)
+        approved_local_root = repo_root / ".tmp-prod-www"
+        approved_local_root.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="sinadia-build-outside-", dir=tmp_base) as outside_str:
+            outside_dir = Path(outside_str)
+            outside_public = outside_dir / "public"
+            outside_public.mkdir()
+            sentinel = outside_public / "keep-me.txt"
+            sentinel.write_text("DO_NOT_DELETE", encoding="utf-8")
+
+            # 2a. Arbitrary directory outside approved roots
+            res_outside = self._run_bash([build_sh, self._to_posix_path(outside_dir)])
+            self.assertNotEqual(res_outside.returncode, 0)
+            self.assertIn("ERROR:", res_outside.stderr)
+            self.assertTrue(sentinel.is_file())
+            self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
+
+            # 2b. Symlinked OUTPUT_ROOT inside approved local root pointing outside
+            sym_root = approved_local_root / "test-symlink-escape"
+            if sym_root.exists() or sym_root.is_symlink():
+                shutil.rmtree(sym_root, ignore_errors=True)
+                sym_root.unlink(missing_ok=True)
+            try:
+                mk1 = self._run_bash(
+                    ["-c", f'ln -s "{self._to_posix_path(outside_dir)}" "{self._to_posix_path(sym_root)}"']
+                )
+                self.assertEqual(mk1.returncode, 0, mk1.stderr)
+                res_sym_root = self._run_bash([build_sh, self._to_posix_path(sym_root)])
+                self.assertNotEqual(res_sym_root.returncode, 0)
+                self.assertIn("ERROR:", res_sym_root.stderr)
+                self.assertTrue(sentinel.is_file())
+                self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
+            finally:
+                self._run_bash(["-c", f'rm -f "{self._to_posix_path(sym_root)}"'])
+
+            # 2c. Symlinked public/ child inside approved local output root pointing outside
+            child_test_dir = approved_local_root / "test-symlink-child"
+            child_test_dir.mkdir(parents=True, exist_ok=True)
+            sym_child = child_test_dir / "public"
+            try:
+                mk2 = self._run_bash(
+                    ["-c", f'ln -s "{self._to_posix_path(outside_public)}" "{self._to_posix_path(sym_child)}"']
+                )
+                self.assertEqual(mk2.returncode, 0, mk2.stderr)
+                res_sym_child = self._run_bash([build_sh, self._to_posix_path(child_test_dir)])
+                self.assertNotEqual(res_sym_child.returncode, 0)
+                self.assertIn("symlink", res_sym_child.stderr.lower())
+                self.assertTrue(sentinel.is_file())
+                self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
+            finally:
+                self._run_bash(["-c", f'rm -rf "{self._to_posix_path(child_test_dir)}"'])
+
+            # 2d. Symlinked parent inside approved local root pointing outside, with descendant path as OUTPUT_ROOT
+            sym_parent_out = approved_local_root / "test-symlink-parent-outside"
+            inside_target = approved_local_root / "test-inside-real-target"
+            inside_nested_public = inside_target / "nested-child" / "public"
+            inside_nested_public.mkdir(parents=True, exist_ok=True)
+            inside_sentinel = inside_nested_public / "inside-keep.txt"
+            inside_sentinel.write_text("INSIDE_INTACT", encoding="utf-8")
+            sym_parent_in = approved_local_root / "test-symlink-parent-inside"
+            try:
+                mk3 = self._run_bash(
+                    ["-c", f'ln -s "{self._to_posix_path(outside_dir)}" "{self._to_posix_path(sym_parent_out)}"']
+                )
+                self.assertEqual(mk3.returncode, 0, mk3.stderr)
+                res_sym_parent_out = self._run_bash(
+                    [build_sh, f"{self._to_posix_path(sym_parent_out)}/nested-child"]
+                )
+                self.assertNotEqual(res_sym_parent_out.returncode, 0)
+                self.assertIn("symlink", res_sym_parent_out.stderr.lower())
+                self.assertTrue(sentinel.is_file())
+                self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
+
+                # 2e. Symlinked parent inside approved local root pointing to another inside dir
+                mk4 = self._run_bash(
+                    ["-c", f'ln -s "{self._to_posix_path(inside_target)}" "{self._to_posix_path(sym_parent_in)}"']
+                )
+                self.assertEqual(mk4.returncode, 0, mk4.stderr)
+                res_sym_parent_in = self._run_bash(
+                    [build_sh, f"{self._to_posix_path(sym_parent_in)}/nested-child"]
+                )
+                self.assertNotEqual(res_sym_parent_in.returncode, 0)
+                self.assertIn("symlink", res_sym_parent_in.stderr.lower())
+                self.assertTrue(inside_sentinel.is_file())
+                self.assertEqual(inside_sentinel.read_text(encoding="utf-8"), "INSIDE_INTACT")
+            finally:
+                self._run_bash(
+                    [
+                        "-c",
+                        f'rm -f "{self._to_posix_path(sym_parent_out)}" "{self._to_posix_path(sym_parent_in)}" '
+                        f'&& rm -rf "{self._to_posix_path(inside_target)}"',
+                    ]
+                )
+
+    def test_phase_7_2_validate_nginx_ubuntu_distinguishes_tls_rejection_from_http_444_and_tcp_errors(self):
+        repo_root = Path(__file__).resolve().parents[3]
+        val_sh = self._to_posix_path(repo_root / "deploy" / "scripts" / "validate_nginx_ubuntu.sh")
+
+        def run_val_fn(fn_call: str, diag_payload: str) -> subprocess.CompletedProcess[str]:
+            cmd = f'source "{val_sh}" && {fn_call}'
+            return self._run_bash(["-c", cmd], env={"TEST_DIAG_PAYLOAD": diag_payload})
+
+        tls_reject_diag = (
+            "* TLSv1.3 (OUT), TLS handshake, Client hello (1):\n"
+            "* TLSv1.3 (IN), TLS alert, unrecognized name (112):\n"
+            "curl: (35) error:0A000458:SSL routines::tlsv1 unrecognized name\n"
+        )
+        tls_handshake_failure_diag = (
+            "* TLSv1.3 (OUT), TLS handshake, Client hello (1):\n"
+            "* TLSv1.3 (IN), TLS alert, handshake failure (40):\n"
+            "curl: (35) error:0A000410:SSL routines::sslv3 alert handshake failure\n"
+        )
+        tls_unrelated_alert_diag = (
+            "* TLSv1.3 (IN), TLS alert, bad certificate (42):\n"
+            "curl: (35) error:0A000412:SSL routines::sslv3 alert bad certificate\n"
+        )
+        http_444_diag = (
+            "* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384\n"
+            "> GET / HTTP/1.1\n"
+            "> Host: mismatched.invalid\n"
+            "* Empty reply from server\n"
+            "curl: (52) Empty reply from server\n"
+        )
+        tcp_refused_diag = "* Failed to connect to 127.0.0.1 port 443: Connection refused\ncurl: (7) Failed to connect\n"
+        dns_fail_diag = "* Could not resolve host: unknown-sni.invalid\ncurl: (6) Could not resolve host\n"
+        timeout_diag = "* Operation timed out after 5000 milliseconds\ncurl: (28) Operation timed out\n"
+
+        # 1. Unknown SNI: accepts ONLY explicit TLS unrecognized_name / handshake_failure alert (exit 35)
+        self.assertEqual(
+            run_val_fn('verify_unknown_sni_result 35 000 "$TEST_DIAG_PAYLOAD"', tls_reject_diag).returncode,
+            0,
+        )
+        self.assertEqual(
+            run_val_fn('verify_unknown_sni_result 35 000 "$TEST_DIAG_PAYLOAD"', tls_handshake_failure_diag).returncode,
+            0,
+        )
+        for label, bad_exit, bad_diag in (
+            ("tcp_refused", 7, tcp_refused_diag),
+            ("dns_fail", 6, dns_fail_diag),
+            ("timeout", 28, timeout_diag),
+            ("http_444", 52, http_444_diag),
+            ("ssl_connect_reset", 35, "curl: (35) OpenSSL SSL_connect: Connection reset by peer\n"),
+            ("ssl_connect_wrong_version", 35, "curl: (35) OpenSSL SSL_connect: wrong version number\n"),
+            ("ssl_connect_unexpected_eof", 35, "curl: (35) OpenSSL SSL_connect: unexpected EOF\n"),
+            ("generic_ssl_connect_error", 35, "curl: (35) SSL connect error\n"),
+            ("unrelated_tls_alert", 35, tls_unrelated_alert_diag),
+            ("tls_unrecognized_name_without_alert", 35, "TLS diagnostic: unrecognized name\n"),
+            ("tls_handshake_failure_without_alert", 35, "TLS connection failed: handshake failure\n"),
+            ("generic_tls_error_no_alert", 35, "curl: (35) TLS error: connection terminated\n"),
+            (
+                "multiline_split_alert_and_reason",
+                35,
+                "* TLSv1.3 (IN), TLS alert, bad certificate (42):\nTLS diagnostic: unrecognized name\n",
+            ),
+            ("generic_non_tls_35", 35, "curl: (35) generic non-tls text\n"),
+        ):
+            res = run_val_fn(f'verify_unknown_sni_result {bad_exit} 000 "$TEST_DIAG_PAYLOAD"', bad_diag)
+            self.assertNotEqual(res.returncode, 0, f"verify_unknown_sni_result must reject {label} (exit={bad_exit})")
+
+        # 2. Valid SNI + mismatched Host: accepts ONLY completed TLS + mismatched Host + exit 52 empty reply
+        self.assertEqual(
+            run_val_fn('verify_mismatched_host_result 52 000 "$TEST_DIAG_PAYLOAD"', http_444_diag).returncode,
+            0,
+        )
+        for bad_exit, bad_diag in (
+            (35, tls_reject_diag),
+            (7, tcp_refused_diag),
+            (52, "> Host: mismatched.invalid\n* Empty reply from server\n"),
+            (52, "* SSL connection using TLSv1.3\n> Host: sinadia.example.com\n* Empty reply from server\n"),
+        ):
+            res = run_val_fn(f'verify_mismatched_host_result {bad_exit} 000 "$TEST_DIAG_PAYLOAD"', bad_diag)
+            self.assertNotEqual(res.returncode, 0, f"verify_mismatched_host_result must reject exit={bad_exit}")
+
+        # 3. Single HSTS header check: accepts exactly 1 max-age=31536000; rejects missing/duplicate/subdomains/preload
+        good_headers = "HTTP/2 200\r\nstrict-transport-security: max-age=31536000\r\n"
+        self.assertEqual(
+            run_val_fn('verify_single_hsts_headers "/" "$TEST_DIAG_PAYLOAD"', good_headers).returncode,
+            0,
+        )
+        for bad_headers in (
+            "HTTP/2 200\r\n",
+            "HTTP/2 200\r\nstrict-transport-security: max-age=31536000\r\nstrict-transport-security: max-age=31536000\r\n",
+            "HTTP/2 200\r\nstrict-transport-security: max-age=31536000; includeSubDomains\r\n",
+            "HTTP/2 200\r\nstrict-transport-security: max-age=31536000; preload\r\n",
+        ):
+            res = run_val_fn('verify_single_hsts_headers "/" "$TEST_DIAG_PAYLOAD"', bad_headers)
+            self.assertNotEqual(res.returncode, 0, f"verify_single_hsts_headers must reject: {bad_headers!r}")

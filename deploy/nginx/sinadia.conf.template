@@ -1,0 +1,168 @@
+# Sinadia Art Gallery — Production Nginx Site Template (PR07 Phase 7.2)
+#
+# Target OS / Nginx: Ubuntu 24.04 LTS packaged Nginx 1.24.x (supports
+# `ssl_reject_handshake on;` from >= 1.19.4 and `listen 443 ssl http2;`;
+# does NOT support standalone `http2 on;`, which requires Nginx >= 1.25.1).
+# For Nginx < 1.19.4 (e.g., Ubuntu 22.04 LTS 1.18.0), replace
+# `ssl_reject_handshake on;` in the :443 default_server block below with:
+#   ssl_certificate /etc/nginx/ssl/default-reject.crt;
+#   ssl_certificate_key /etc/nginx/ssl/default-reject.key;
+# while keeping `return 444;`.
+#
+# Placeholders to render during deployment (never invent a live domain here):
+#   __DOMAIN__             Canonical HTTPS hostname (matches DJANGO_ALLOWED_HOSTS)
+#   __SSL_CERT__           Fullchain PEM path (e.g., /etc/letsencrypt/live/__DOMAIN__/fullchain.pem)
+#   __SSL_KEY__            Private key PEM path (e.g., /etc/letsencrypt/live/__DOMAIN__/privkey.pem)
+#
+# Expected filesystem roots (prepared by deploy/scripts/prepare_runtime_dirs.sh):
+#   /var/www/sinadia/public             Public Mode B build (base: /)
+#   /var/www/sinadia/admin-site/admin   Admin Mode B build (base: /admin/, served via root)
+#   /var/www/certbot                    ACME HTTP-01 challenge webroot
+#   /var/lib/sinadia/media/uploads      Public catalog uploads (0750/2750 sinadia:www-data)
+
+# Query-string-free access log format (omits $args/$query_string, cookies, and tokens).
+log_format sinadia_safe '$remote_addr - [$time_local] "$request_method $uri $server_protocol" '
+                        '$status $body_bytes_sent $request_time';
+
+# 1. HTTP (:80) default server — drop unknown Host headers immediately.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    server_tokens off;
+    return 444;
+}
+
+# 2. HTTP (:80) canonical server — ACME HTTP-01 challenge + permanent HTTPS redirect.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __DOMAIN__;
+    server_tokens off;
+    access_log /var/log/nginx/sinadia-access.log sinadia_safe;
+    error_log /var/log/nginx/sinadia-error.log warn;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+        default_type "text/plain";
+        try_files $uri =404;
+    }
+
+    location / {
+        return 301 https://__DOMAIN__$request_uri;
+    }
+}
+
+# 3. HTTPS (:443) default server — rejects unknown SNI during TLS handshake
+#    (Nginx >= 1.19.4) AND drops post-TLS mismatched HTTP Host headers (return 444).
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+    server_tokens off;
+    ssl_reject_handshake on;
+    return 444;
+}
+
+# 4. HTTPS (:443) canonical single-origin server (/, /admin/, /api/, /media/uploads/).
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __DOMAIN__;
+    server_tokens off;
+
+    ssl_certificate __SSL_CERT__;
+    ssl_certificate_key __SSL_KEY__;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_cache shared:SinadiaSSL:10m;
+    ssl_session_timeout 10m;
+    ssl_session_tickets off;
+
+    access_log /var/log/nginx/sinadia-access.log sinadia_safe;
+    error_log /var/log/nginx/sinadia-error.log warn;
+
+    # Default body size limit for non-upload routes; upload endpoint overrides to 3m.
+    client_max_body_size 1m;
+    autoindex off;
+
+    # Common security headers for server-level responses (404/413/etc.).
+    include /etc/nginx/snippets/sinadia-security-headers.conf;
+
+    # FIRST regex location: block dotfiles & hidden directories at EVERY depth
+    # (/.env, /.git/HEAD, /assets/.env, /admin/.env, /admin/assets/.git, /media/uploads/.hidden).
+    # Static/Admin/Media prefix locations intentionally omit `^~` so they NEVER bypass this rule.
+    location ~ /\.(?!well-known(?:/|$)) {
+        return 404;
+    }
+
+    # --- Django API (loopback Gunicorn 127.0.0.1:8000 ONLY) ---
+    location = /api/v1/manage/media/upload/ {
+        client_max_body_size 3m;
+        include /etc/nginx/snippets/sinadia-proxy-params.conf;
+        include /etc/nginx/snippets/sinadia-security-headers.conf;
+        proxy_pass http://127.0.0.1:8000;
+    }
+
+    location /api/ {
+        client_max_body_size 1m;
+        include /etc/nginx/snippets/sinadia-proxy-params.conf;
+        include /etc/nginx/snippets/sinadia-security-headers.conf;
+        proxy_pass http://127.0.0.1:8000;
+    }
+
+    # --- Public Catalog Media (strict PR05 UUID + extension allowlist via root, zero alias) ---
+    # Requires /var/lib/sinadia/media/uploads (2750 sinadia:www-data) and real non-symlink dirs.
+    location ~ ^/media/uploads/[0-9]{4}/[0-9]{2}/[0-9a-f]{32}\.(?:jpg|png|webp)$ {
+        root /var/lib/sinadia;
+        limit_except GET HEAD {
+            deny all;
+        }
+        autoindex off;
+        disable_symlinks on;
+        try_files $uri =404;
+        include /etc/nginx/snippets/sinadia-security-headers.conf;
+        add_header Content-Security-Policy "default-src 'none'; sandbox" always;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    # Deny all other /media/ paths (unexpected extensions, non-UUIDs, quarantine, etc.).
+    location /media/ {
+        return 404;
+    }
+
+    # --- Standalone Admin React SPA (root-based layout, NOT proxied to Gunicorn) ---
+    location = /admin {
+        return 301 /admin/;
+    }
+
+    location /admin/assets/ {
+        root /var/www/sinadia/admin-site;
+        try_files $uri =404;
+        include /etc/nginx/snippets/sinadia-security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    location /admin/ {
+        root /var/www/sinadia/admin-site;
+        try_files $uri $uri/ /admin/index.html;
+        include /etc/nginx/snippets/sinadia-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+
+    # --- Public Frontend Static & Hashed Assets (base: /) ---
+    location /assets/ {
+        root /var/www/sinadia/public;
+        try_files $uri =404;
+        include /etc/nginx/snippets/sinadia-security-headers.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    location / {
+        root /var/www/sinadia/public;
+        index index.html;
+        # Intentional HTTP 404 for unknown paths (never returns index.html for missing assets).
+        try_files $uri $uri/ =404;
+        include /etc/nginx/snippets/sinadia-security-headers.conf;
+        add_header Cache-Control "no-cache" always;
+    }
+}

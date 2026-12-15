@@ -70,6 +70,10 @@ if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS or any("://" in host for host in AL
     raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must contain explicit hostnames")
 
 MEDIA_ROOT = required_external_media_root("DJANGO_MEDIA_ROOT")
+# Preserve kernel-inherited setgid (2750 sinadia:www-data) on dynamic YYYY/MM dirs
+# while enforcing 0640 (rw-r-----) on uploaded image files for Nginx www-data read access.
+FILE_UPLOAD_PERMISSIONS = 0o640
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = None
 CSRF_TRUSTED_ORIGINS = validate_production_csrf_origins(
     env_list("DJANGO_CSRF_TRUSTED_ORIGINS")  # noqa: F405
 )
@@ -132,6 +136,8 @@ SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_HSTS_SECONDS = 31536000
-SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+# Do not enable includeSubDomains by default until all subdomains are verified HTTPS-ready.
+# Nginx is the sole external HSTS owner and hides upstream HSTS via proxy_hide_header.
+SECURE_HSTS_INCLUDE_SUBDOMAINS = env_strict_bool("DJANGO_HSTS_INCLUDE_SUBDOMAINS", default=False)
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"

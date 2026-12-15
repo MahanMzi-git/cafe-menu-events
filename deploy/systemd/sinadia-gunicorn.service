@@ -7,6 +7,7 @@ Wants=network-online.target
 Type=simple
 User=sinadia
 Group=sinadia
+SupplementaryGroups=www-data
 WorkingDirectory=/opt/sinadia/app/backend
 EnvironmentFile=/etc/sinadia/backend.env
 ExecStart=/opt/sinadia/venv/bin/gunicorn --config /opt/sinadia/app/backend/config/gunicorn.conf.py config.wsgi:application
@@ -26,9 +27,10 @@ StandardError=journal
 SyslogIdentifier=sinadia-gunicorn
 
 # Filesystem & privilege hardening
-# Prerequisite: /var/lib/sinadia/media and /var/lib/sinadia/quarantine must
-# exist and be owned by sinadia:sinadia (0750) before starting this unit so
-# ProtectSystem=strict fails closed if external storage is missing.
+# Prerequisite: prepare_runtime_dirs.sh must provision external storage before
+# starting this unit so ProtectSystem=strict fails closed if missing:
+#   - /var/lib/sinadia/media      (sinadia:www-data, 2750 setgid)
+#   - /var/lib/sinadia/quarantine (sinadia:sinadia, 0700 private)
 NoNewPrivileges=true
 PrivateTmp=true
 PrivateDevices=true
