@@ -82,11 +82,48 @@ DATABASES["default"].update(  # noqa: F405
     PORT=env_port("DJANGO_DB_PORT"),  # noqa: F405
 )
 
-# PX-A: Proxy-header trust is intentionally NOT activated in PR06.
-# Do not trust client-supplied X-Forwarded-Proto until PR07 introduces a verified
-# reverse proxy that unconditionally overwrites/strips forwarded headers and binds
-# Django/Gunicorn strictly to loopback or a Unix socket.
-SECURE_PROXY_SSL_HEADER = None
+def env_strict_bool(name: str, default: bool = False) -> bool:
+    """Read a boolean environment variable, raising ImproperlyConfigured on invalid values."""
+
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    normalized = raw.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ImproperlyConfigured(f"{name} must be a valid boolean (true/false)")
+
+
+# Trusted reverse-proxy HTTPS-awareness configuration (PR07 Phase 7.1).
+# Fail-closed by default: both DJANGO_TRUSTED_PROXY_COUNT=0 and
+# DJANGO_TRUST_PROXY_SSL_HEADER=false ignore all client-supplied X-Forwarded-* headers.
+#
+# Enabling DJANGO_TRUST_PROXY_SSL_HEADER=true is ONLY safe when Phase 7.2 Nginx
+# enforces ALL of the following deployment invariants:
+#   1. Gunicorn binds strictly to 127.0.0.1:8000 (or a local Unix socket), unreachable externally.
+#   2. Nginx unconditionally overwrites X-Forwarded-Proto ($scheme) and X-Forwarded-For ($remote_addr).
+#   3. DJANGO_TRUSTED_PROXY_COUNT matches the exact number of trusted reverse-proxy hops (>= 1).
+TRUST_PROXY_SSL_HEADER = env_strict_bool("DJANGO_TRUST_PROXY_SSL_HEADER", default=False)
+if TRUST_PROXY_SSL_HEADER:
+    if REST_FRAMEWORK["NUM_PROXIES"] < 1:  # noqa: F405
+        raise ImproperlyConfigured(
+            "DJANGO_TRUST_PROXY_SSL_HEADER=true requires DJANGO_TRUSTED_PROXY_COUNT >= 1 "
+            "behind a verified reverse proxy that strips/overwrites X-Forwarded-* headers"
+        )
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+else:
+    SECURE_PROXY_SSL_HEADER = None
+
+# Production logging forbids DEBUG level to prevent verbose sensitive-data exposure.
+LOGGING = build_logging_config(  # noqa: F405
+    env_log_level(  # noqa: F405
+        "DJANGO_LOG_LEVEL",
+        default="INFO",
+        allowed=frozenset({"INFO", "WARNING", "ERROR", "CRITICAL"}),
+    )
+)
 
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True

@@ -5,6 +5,8 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from config.logging import build_logging_config
+
 BASE_DIR = Path(__file__).resolve().parents[2]
 
 
@@ -70,6 +72,24 @@ def env_optional_path(name: str) -> Path | None:
     if raw is None or not raw.strip():
         return None
     return Path(raw.strip())
+
+
+def env_log_level(
+    name: str,
+    default: str = "INFO",
+    *,
+    allowed: frozenset[str] = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}),
+) -> str:
+    """Validate a Python logging level name against an explicit allowlist."""
+
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    level = raw.strip().upper()
+    if level not in allowed:
+        allowed_list = ", ".join(sorted(allowed))
+        raise ImproperlyConfigured(f"{name} must be one of: {allowed_list}")
+    return level
 
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
@@ -192,3 +212,5 @@ APPEND_SLASH = True
 SECURE_PROXY_SSL_HEADER = None
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
+
+LOGGING = build_logging_config(env_log_level("DJANGO_LOG_LEVEL", default="INFO"))
