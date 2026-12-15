@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import re
@@ -27,6 +28,25 @@ from apps.catalog.models import (
 BACKEND_DIR = Path(__file__).resolve().parents[4]
 REPOSITORY_ROOT = BACKEND_DIR.parent
 SNAPSHOT_PATH = Path(__file__).resolve().parents[2] / "fixtures" / "legacy_content_v1.json"
+
+
+def canonical_source_sha256(content: bytes | str) -> str:
+    """Return the cross-platform SHA-256 hex digest of a legacy source file.
+
+    Line endings are normalized from CRLF (``\\r\\n``) to LF (``\\n``) prior to
+    hashing so provenance digests remain identical across Windows CRLF and
+    Linux LF Git checkouts without weakening content-change detection.
+    """
+
+    raw = content.encode("utf-8") if isinstance(content, str) else content
+    normalized = raw.replace(b"\r\n", b"\n")
+    return hashlib.sha256(normalized).hexdigest()
+
+
+def canonical_source_file_sha256(path: Path) -> str:
+    """Read ``path`` and return its canonical LF-normalized SHA-256 hex digest."""
+
+    return canonical_source_sha256(path.read_bytes())
 LEGACY_PRICE_CONVERSION = {
     "version": "owner-approved-legacy-toman-x1000-v1",
     "source_unit": "legacy_toman_thousands",

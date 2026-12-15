@@ -93,6 +93,7 @@ jobs:
         run: |
           npm ci
           node backend/scripts/check_legacy_source_parity.mjs
+          node backend/scripts/export_legacy_content.mjs --check
 
       - name: Build Admin Panel Mode B (same-origin /api/v1)
         env:
@@ -178,9 +179,12 @@ jobs:
           python backend/manage.py runserver 127.0.0.1:8016 --noreload > .tmp-playwright-results/django.log 2>&1 &
           DJANGO_PID=$!
 
-          VITE_ADMIN_API_BASE_URL=/api/v1 \
-          VITE_DEV_PROXY_TARGET=http://127.0.0.1:8016 \
-          npx --prefix admin-panel vite --configLoader runner --host 127.0.0.1 --port 5186 --strictPort > .tmp-playwright-results/admin-modeb.log 2>&1 &
+          (
+            cd admin-panel && \
+            VITE_ADMIN_API_BASE_URL=/api/v1 \
+            VITE_DEV_PROXY_TARGET=http://127.0.0.1:8016 \
+            npx vite --configLoader runner --host 127.0.0.1 --port 5186 --strictPort
+          ) > .tmp-playwright-results/admin-modeb.log 2>&1 &
           ADMIN_B_PID=$!
 
           VITE_API_BASE_URL=/api/v1 \
@@ -191,7 +195,10 @@ jobs:
           npx vite preview --configLoader runner --host 127.0.0.1 --port 5188 --strictPort > .tmp-playwright-results/public-modea.log 2>&1 &
           PUBLIC_A_PID=$!
 
-          npx --prefix admin-panel vite preview --configLoader runner --host 127.0.0.1 --port 5189 --strictPort > .tmp-playwright-results/admin-modea.log 2>&1 &
+          (
+            cd admin-panel && \
+            npx vite preview --configLoader runner --host 127.0.0.1 --port 5189 --strictPort
+          ) > .tmp-playwright-results/admin-modea.log 2>&1 &
           ADMIN_A_PID=$!
 
           cleanup() {
@@ -216,6 +223,16 @@ jobs:
               fi
               sleep 1
             done
+          done
+
+          for admin_url in \
+            "http://127.0.0.1:5186/cafe-menu-events/admin/" \
+            "http://127.0.0.1:5189/cafe-menu-events/admin/"; do
+            if ! curl -fsS "$admin_url" | grep -q "مدیریت خانه سینادیا"; then
+              echo "Admin origin $admin_url did not serve admin-panel/index.html"
+              curl -fsS "$admin_url" | head -n 20 || true
+              exit 1
+            fi
           done
 
           npm run test:e2e
