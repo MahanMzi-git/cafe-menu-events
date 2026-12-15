@@ -1,0 +1,540 @@
+System check identified no issues (0 silenced).
+No changes detected
+python.exe : Creating test database for alias 'default' ('test_sinadia_ci_test')...
+At line:16 char:1
++ & $py312 manage.py test apps.health apps.accounts apps.catalog --verb ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Creating test d...ia_ci_test')...:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+Found 178 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: health, rest_framework, staticfiles
+  Apply all migrations: accounts, auth, catalog, contenttypes, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying accounts.0001_initial... OK
+  Applying catalog.0001_initial... OK
+  Applying catalog.0002_strict_prices_and_event_clock_constraints... OK
+  Applying catalog.0003_stabilize_constraints_normalization_and_visibility... OK
+test_anonymous_cannot_access_me_or_logout 
+(apps.accounts.tests.IdentityAndAuthTests.test_anonymous_cannot_access_me_or_logout) ... ok
+test_auth_endpoints_reject_unsupported_methods 
+(apps.accounts.tests.IdentityAndAuthTests.test_auth_endpoints_reject_unsupported_methods) ... ok
+test_authenticated_non_staff_cannot_access_me 
+(apps.accounts.tests.IdentityAndAuthTests.test_authenticated_non_staff_cannot_access_me) ... ok
+test_base_settings_empty_media_root_falls_back_safely_away_from_cwd 
+(apps.accounts.tests.IdentityAndAuthTests.test_base_settings_empty_media_root_falls_back_safely_away_from_cwd)
+AUD-LOW-03: Empty or whitespace DJANGO_MEDIA_ROOT must never resolve to Path('.'). ... ok
+test_custom_user_model_is_configured (apps.accounts.tests.IdentityAndAuthTests.test_custom_user_model_is_configured) 
+... ok
+  Applying sessions.0001_initial... OK
+System check identified no issues (0 silenced).
+test_gunicorn_configuration_has_conservative_loopback_defaults_and_safe_access_log (apps.accounts.tests.IdentityAndAuth
+Tests.test_gunicorn_configuration_has_conservative_loopback_defaults_and_safe_access_log) ... ok
+test_login_requires_csrf_token (apps.accounts.tests.IdentityAndAuthTests.test_login_requires_csrf_token) ... ok
+test_login_session_rotation_cookie_flags_and_logout 
+(apps.accounts.tests.IdentityAndAuthTests.test_login_session_rotation_cookie_flags_and_logout) ... ok
+test_login_throttling_blocks_brute_force_by_ip_and_account 
+(apps.accounts.tests.IdentityAndAuthTests.test_login_throttling_blocks_brute_force_by_ip_and_account) ... ok
+test_med05_spoofed_x_forwarded_for_does_not_bypass_ip_throttling 
+(apps.accounts.tests.IdentityAndAuthTests.test_med05_spoofed_x_forwarded_for_does_not_bypass_ip_throttling) ... ok
+test_med05_trusted_proxy_count_uses_rightmost_proxy_ip 
+(apps.accounts.tests.IdentityAndAuthTests.test_med05_trusted_proxy_count_uses_rightmost_proxy_ip) ... ok
+test_no_public_registration_endpoint_exists 
+(apps.accounts.tests.IdentityAndAuthTests.test_no_public_registration_endpoint_exists) ... ok
+test_non_staff_inactive_and_wrong_password_get_uniform_401 
+(apps.accounts.tests.IdentityAndAuthTests.test_non_staff_inactive_and_wrong_password_get_uniform_401) ... ok
+test_phase_7_2_build_and_provisioning_scripts_enforce_safety_and_permissions (apps.accounts.tests.IdentityAndAuthTests.
+test_phase_7_2_build_and_provisioning_scripts_enforce_safety_and_permissions) ... ok
+test_phase_7_2_build_production_frontend_rejects_unsafe_output_roots_without_deletion (apps.accounts.tests.IdentityAndA
+uthTests.test_phase_7_2_build_production_frontend_rejects_unsafe_output_roots_without_deletion) ... ok
+test_phase_7_2_nginx_templates_and_snippets_enforce_approved_security_invariants (apps.accounts.tests.IdentityAndAuthTe
+sts.test_phase_7_2_nginx_templates_and_snippets_enforce_approved_security_invariants) ... ok
+test_phase_7_2_prepare_runtime_dirs_executable_safety_and_idempotency 
+(apps.accounts.tests.IdentityAndAuthTests.test_phase_7_2_prepare_runtime_dirs_executable_safety_and_idempotency) ... ok
+test_production_logging_configuration_and_level_validation 
+(apps.accounts.tests.IdentityAndAuthTests.test_production_logging_configuration_and_level_validation) ... ok
+test_production_proxy_trust_incomplete_or_invalid_configuration_fails_safely (apps.accounts.tests.IdentityAndAuthTests.
+test_production_proxy_trust_incomplete_or_invalid_configuration_fails_safely) ... ok
+test_production_proxy_trust_valid_explicit_configuration_enables_https_awareness (apps.accounts.tests.IdentityAndAuthTe
+sts.test_production_proxy_trust_valid_explicit_configuration_enables_https_awareness) ... ok
+test_production_settings_enforce_cookie_and_proxy_defaults 
+(apps.accounts.tests.IdentityAndAuthTests.test_production_settings_enforce_cookie_and_proxy_defaults) ... ok
+test_production_settings_file_upload_permissions_and_hsts_subdomains_default_false (apps.accounts.tests.IdentityAndAuth
+Tests.test_production_settings_file_upload_permissions_and_hsts_subdomains_default_false) ... ok
+test_production_settings_require_explicit_external_absolute_media_root 
+(apps.accounts.tests.IdentityAndAuthTests.test_production_settings_require_explicit_external_absolute_media_root) ... 
+ok
+test_production_settings_validate_csrf_trusted_origins_and_ignore_forged_forwarded_proto (apps.accounts.tests.IdentityA
+ndAuthTests.test_production_settings_validate_csrf_trusted_origins_and_ignore_forged_forwarded_proto) ... ok
+test_provision_staff_cli_creates_and_updates_staff_and_superuser 
+(apps.accounts.tests.IdentityAndAuthTests.test_provision_staff_cli_creates_and_updates_staff_and_superuser) ... ok
+test_sensitive_data_redaction_formatter_masks_messages_dicts_and_tracebacks 
+(apps.accounts.tests.IdentityAndAuthTests.test_sensitive_data_redaction_formatter_masks_messages_dicts_and_tracebacks) 
+... ok
+test_systemd_gunicorn_unit_and_env_example_security_properties 
+(apps.accounts.tests.IdentityAndAuthTests.test_systemd_gunicorn_unit_and_env_example_security_properties) ... ok
+test_complete_jalali_source_date_converts_without_inventing_optional_time (apps.catalog.tests.test_import.LegacyImportT
+ests.test_complete_jalali_source_date_converts_without_inventing_optional_time) ... ok
+test_every_imported_content_field_relationship_and_price_matches_source (apps.catalog.tests.test_import.LegacyImportTes
+ts.test_every_imported_content_field_relationship_and_price_matches_source) ... ok
+test_first_and_repeated_import_have_exact_counts_and_no_duplicates 
+(apps.catalog.tests.test_import.LegacyImportTests.test_first_and_repeated_import_have_exact_counts_and_no_duplicates) 
+... ok
+test_invalid_snapshot_does_not_write_any_database_records 
+(apps.catalog.tests.test_import.LegacyImportTests.test_invalid_snapshot_does_not_write_any_database_records) ... ok
+test_mid_import_conflict_rolls_back_all_new_records 
+(apps.catalog.tests.test_import.LegacyImportTests.test_mid_import_conflict_rolls_back_all_new_records) ... ok
+test_reimport_preserves_owner_edits_and_unrelated_records 
+(apps.catalog.tests.test_import.LegacyImportTests.test_reimport_preserves_owner_edits_and_unrelated_records) ... ok
+test_rollback_report_does_not_claim_partial_records_were_committed 
+(apps.catalog.tests.test_import.LegacyImportTests.test_rollback_report_does_not_claim_partial_records_were_committed) 
+... ok
+test_undated_events_keep_labels_and_times_without_inventing_a_year 
+(apps.catalog.tests.test_import.LegacyImportTests.test_undated_events_keep_labels_and_times_without_inventing_a_year) 
+... ok
+test_authorization_matrix_anonymous_and_non_staff_denied 
+(apps.catalog.tests.test_management_api.ManagementAPITests.test_authorization_matrix_anonymous_and_non_staff_denied) 
+... ok
+test_csrf_enforced_on_unsafe_management_requests 
+(apps.catalog.tests.test_management_api.ManagementAPITests.test_csrf_enforced_on_unsafe_management_requests) ... ok
+test_editorial_blocks_and_singleton_site_settings 
+(apps.catalog.tests.test_management_api.ManagementAPITests.test_editorial_blocks_and_singleton_site_settings) ... ok
+test_events_crud_jalali_recurrence_legacy_protection_and_d07_archive (apps.catalog.tests.test_management_api.Management
+APITests.test_events_crud_jalali_recurrence_legacy_protection_and_d07_archive) ... ok
+test_gallery_collection_reorder_scope_and_d07_archive 
+(apps.catalog.tests.test_management_api.ManagementAPITests.test_gallery_collection_reorder_scope_and_d07_archive) ... 
+ok
+test_gallery_items_endpoint_does_not_exist_in_pr04 
+(apps.catalog.tests.test_management_api.ManagementAPITests.test_gallery_items_endpoint_does_not_exist_in_pr04) ... ok
+test_homepage_favorites_atomic_update 
+(apps.catalog.tests.test_management_api.ManagementAPITests.test_homepage_favorites_atomic_update) ... ok
+test_med01_event_action_views_reject_non_object_json_with_400 (apps.catalog.tests.test_management_api.ManagementAPITest
+s.test_med01_event_action_views_reject_non_object_json_with_400) ... ok
+test_med04_category_delete_protected_error_race_returns_409 (apps.catalog.tests.test_management_api.ManagementAPITests.
+test_med04_category_delete_protected_error_race_returns_409) ... ok
+test_menu_category_crud_reorder_and_d07_referential_protection (apps.catalog.tests.test_management_api.ManagementAPITes
+ts.test_menu_category_crud_reorder_and_d07_referential_protection) ... ok
+test_menu_item_crud_price_validation_reorder_and_d07_archive (apps.catalog.tests.test_management_api.ManagementAPITests
+.test_menu_item_crud_price_validation_reorder_and_d07_archive) ... ok
+test_circuit_breaker_blocks_large_batches_until_explicitly_overridden (apps.catalog.tests.test_media_cleanup.MediaClean
+upTests.test_circuit_breaker_blocks_large_batches_until_explicitly_overridden) ... ok
+test_database_failure_aborts_quarantine_and_purge_with_zero_mutations (apps.catalog.tests.test_media_cleanup.MediaClean
+upTests.test_database_failure_aborts_quarantine_and_purge_with_zero_mutations) ... ok
+test_dry_run_is_default_and_apply_requires_explicit_stage 
+(apps.catalog.tests.test_media_cleanup.MediaCleanupTests.test_dry_run_is_default_and_apply_requires_explicit_stage) 
+... ok
+test_management_command_reads_django_media_quarantine_root_setting (apps.catalog.tests.test_media_cleanup.MediaCleanupT
+ests.test_management_command_reads_django_media_quarantine_root_setting) ... ok
+test_pr06_aud_med_01_db_failure_during_final_per_file_check_aborts_unverified_candidates (apps.catalog.tests.test_media
+_cleanup.MediaCleanupTests.test_pr06_aud_med_01_db_failure_during_final_per_file_check_aborts_unverified_candidates) 
+... ok
+test_pr06_aud_med_01_reference_created_after_initial_scan_skips_file_and_purges_others (apps.catalog.tests.test_media_c
+leanup.MediaCleanupTests.test_pr06_aud_med_01_reference_created_after_initial_scan_skips_file_and_purges_others) ... ok
+test_preserves_all_five_database_reference_locations_and_recent_uploads (apps.catalog.tests.test_media_cleanup.MediaCle
+anupTests.test_preserves_all_five_database_reference_locations_and_recent_uploads) ... ok
+test_purge_repeats_five_location_db_check_and_refuses_re_referenced_files (apps.catalog.tests.test_media_cleanup.MediaC
+leanupTests.test_purge_repeats_five_location_db_check_and_refuses_re_referenced_files) ... ok
+test_refuses_missing_relative_overlapping_or_symlinked_quarantine_directories (apps.catalog.tests.test_media_cleanup.Me
+diaCleanupTests.test_refuses_missing_relative_overlapping_or_symlinked_quarantine_directories) ... ok
+test_tampered_manifest_path_traversal_refuses_purge 
+(apps.catalog.tests.test_media_cleanup.MediaCleanupTests.test_tampered_manifest_path_traversal_refuses_purge) ... ok
+test_two_stage_72h_plus_72h_retention_and_separate_purge 
+(apps.catalog.tests.test_media_cleanup.MediaCleanupTests.test_two_stage_72h_plus_72h_retention_and_separate_purge) ... 
+ok
+test_aud_low_01_malformed_exif_and_pillow_decode_errors_return_400_not_500 (apps.catalog.tests.test_media_upload.MediaU
+ploadPipelineTests.test_aud_low_01_malformed_exif_and_pillow_decode_errors_return_400_not_500) ... ok
+test_aud_low_02_decompression_bomb_rejection_does_not_mutate_global_warnings (apps.catalog.tests.test_media_upload.Medi
+aUploadPipelineTests.test_aud_low_02_decompression_bomb_rejection_does_not_mutate_global_warnings) ... ok
+test_aud_low_05_middleware_rejects_oversized_and_invalid_content_length_before_multipart_parse (apps.catalog.tests.test
+_media_upload.MediaUploadPipelineTests.test_aud_low_05_middleware_rejects_oversized_and_invalid_content_length_before_m
+ultipart_parse) ... ok
+test_auth_matrix_and_csrf_enforcement 
+(apps.catalog.tests.test_media_upload.MediaUploadPipelineTests.test_auth_matrix_and_csrf_enforcement) ... ok
+ERROR apps.catalog.media_upload [pid=33296] Media storage persistence failed.
+Traceback (most recent call last):
+  File "D:\sinadia-worktrees\cafe-menu-events-pr07\backend\apps\catalog\media_upload.py", line 479, in store_processed_image
+    media_url = _normalize_safe_media_url(default_storage.url(stored_name))
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\FrsCo\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1134, in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\FrsCo\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1138, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\FrsCo\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1193, in _execute_mock_call
+    raise effect
+RuntimeError: Broken storage under C:\Users\FrsCo\AppData\Local\Temp\sinadia_pr05_media_i1y08kzu
+test_cleans_up_orphan_file_when_post_save_step_fails_without_leaking_paths (apps.catalog.tests.test_media_upload.MediaU
+ploadPipelineTests.test_cleans_up_orphan_file_when_post_save_step_fails_without_leaking_paths) ... ERROR 
+django.request [pid=33296] Internal Server Error: /api/v1/manage/media/upload/
+ok
+test_rejects_corrupt_truncated_empty_and_missing_files 
+(apps.catalog.tests.test_media_upload.MediaUploadPipelineTests.test_rejects_corrupt_truncated_empty_and_missing_files) 
+... ok
+test_rejects_excessive_dimensions_and_decompression_bombs (apps.catalog.tests.test_media_upload.MediaUploadPipelineTest
+s.test_rejects_excessive_dimensions_and_decompression_bombs) ... ok
+test_rejects_non_multipart_and_malformed_multipart_requests (apps.catalog.tests.test_media_upload.MediaUploadPipelineTe
+sts.test_rejects_non_multipart_and_malformed_multipart_requests) ... ok
+test_rejects_oversized_files_server_side_with_413 
+(apps.catalog.tests.test_media_upload.MediaUploadPipelineTests.test_rejects_oversized_files_server_side_with_413) ... 
+ok
+test_rejects_path_traversal_and_malicious_filenames 
+(apps.catalog.tests.test_media_upload.MediaUploadPipelineTests.test_rejects_path_traversal_and_malicious_filenames) 
+... ok
+test_rejects_spoofed_extensions_and_spoofed_mime_types 
+(apps.catalog.tests.test_media_upload.MediaUploadPipelineTests.test_rejects_spoofed_extensions_and_spoofed_mime_types) 
+... ok
+test_rejects_svg_html_executables_and_polyglots 
+(apps.catalog.tests.test_media_upload.MediaUploadPipelineTests.test_rejects_svg_html_executables_and_polyglots) ... ok
+ERROR apps.catalog.media_upload [pid=33296] Media storage persistence failed.
+Traceback (most recent call last):
+  File "D:\sinadia-worktrees\cafe-menu-events-pr07\backend\apps\catalog\media_upload.py", line 477, in store_processed_image
+    stored_name = default_storage.save(relative_path, ContentFile(processed.content))
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\FrsCo\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1134, in __call__
+    return self._mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\FrsCo\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1138, in _mock_call
+    return self._execute_mock_call(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\FrsCo\AppData\Local\Programs\Python\Python312\Lib\unittest\mock.py", line 1193, in _execute_mock_call
+    raise effect
+OSError: Disk error at C:\Users\FrsCo\AppData\Local\Temp\sinadia_pr05_media_ag09kwln/secret
+test_storage_save_failure_returns_generic_error_without_path_leakage (apps.catalog.tests.test_media_upload.MediaUploadP
+ipelineTests.test_storage_save_failure_returns_generic_error_without_path_leakage) ... ERROR django.request 
+[pid=33296] Internal Server Error: /api/v1/manage/media/upload/
+ok
+test_upload_rate_limit_enforces_user_and_ip_throttles 
+(apps.catalog.tests.test_media_upload.MediaUploadPipelineTests.test_upload_rate_limit_enforces_user_and_ip_throttles) 
+... ok
+test_uploaded_media_url_integrates_with_catalog_models_and_public_api (apps.catalog.tests.test_media_upload.MediaUpload
+PipelineTests.test_uploaded_media_url_integrates_with_catalog_models_and_public_api) ... ok
+test_valid_jpeg_upload_strips_exif_transposes_orientation_and_decodes_cleanly (apps.catalog.tests.test_media_upload.Med
+iaUploadPipelineTests.test_valid_jpeg_upload_strips_exif_transposes_orientation_and_decodes_cleanly) ... ok
+test_valid_png_upload_preserves_alpha_strips_text_metadata_and_decodes_cleanly (apps.catalog.tests.test_media_upload.Me
+diaUploadPipelineTests.test_valid_png_upload_preserves_alpha_strips_text_metadata_and_decodes_cleanly) ... ok
+test_valid_webp_upload_stores_uuid_file_and_decodes_cleanly (apps.catalog.tests.test_media_upload.MediaUploadPipelineTe
+sts.test_valid_webp_upload_stores_uuid_file_and_decodes_cleanly) ... ok
+test_database_rejects_missing_date_and_invalid_weekly_weekday 
+(apps.catalog.tests.test_models.CatalogModelTests.test_database_rejects_missing_date_and_invalid_weekly_weekday) ... ok
+test_event_same_day_time_order_and_tehran_wall_times 
+(apps.catalog.tests.test_models.CatalogModelTests.test_event_same_day_time_order_and_tehran_wall_times) ... ok
+test_event_start_required_but_no_time_and_multi_day_are_valid 
+(apps.catalog.tests.test_models.CatalogModelTests.test_event_start_required_but_no_time_and_multi_day_are_valid) ... ok
+test_gallery_parent_child_order_protection_and_singleton_settings 
+(apps.catalog.tests.test_models.CatalogModelTests.test_gallery_parent_child_order_protection_and_singleton_settings) 
+... ok
+test_menu_order_and_protected_favorite_relationships 
+(apps.catalog.tests.test_models.CatalogModelTests.test_menu_order_and_protected_favorite_relationships) ... ok
+test_new_undated_event_cannot_claim_legacy_allowance_without_source_provenance (apps.catalog.tests.test_models.CatalogM
+odelTests.test_new_undated_event_cannot_claim_legacy_allowance_without_source_provenance) ... ok
+test_occurrence_override_rejects_unknown_invalid_dates_and_aware_times (apps.catalog.tests.test_models.CatalogModelTest
+s.test_occurrence_override_rejects_unknown_invalid_dates_and_aware_times) ... ok
+test_persian_arabic_category_normalization_enforces_uniqueness_and_preserves_display (apps.catalog.tests.test_models.Ca
+talogModelTests.test_persian_arabic_category_normalization_enforces_uniqueness_and_preserves_display) ... ok
+test_price_is_exact_toman_and_zero_is_retained 
+(apps.catalog.tests.test_models.CatalogModelTests.test_price_is_exact_toman_and_zero_is_retained) ... ok
+test_price_rejects_fractional_non_numeric_boolean_and_negative_values (apps.catalog.tests.test_models.CatalogModelTests
+.test_price_rejects_fractional_non_numeric_boolean_and_negative_values) ... ok
+test_price_save_and_update_cannot_bypass_exact_integer_validation 
+(apps.catalog.tests.test_models.CatalogModelTests.test_price_save_and_update_cannot_bypass_exact_integer_validation) 
+... ok
+test_public_queryset_excludes_hidden_or_unconfirmed_legacy_events 
+(apps.catalog.tests.test_models.CatalogModelTests.test_public_queryset_excludes_hidden_or_unconfirmed_legacy_events) 
+... ok
+test_required_name_category_price_position_and_unique_identifiers 
+(apps.catalog.tests.test_models.CatalogModelTests.test_required_name_category_price_position_and_unique_identifiers) 
+... ok
+test_undated_legacy_records_preserve_evidence_without_inventing_year (apps.catalog.tests.test_models.CatalogModelTests.
+test_undated_legacy_records_preserve_evidence_without_inventing_year) ... ok
+test_unique_schedule_revision_exception_day_and_reference_protection (apps.catalog.tests.test_models.CatalogModelTests.
+test_unique_schedule_revision_exception_day_and_reference_protection) ... ok
+test_weekly_requires_date_and_weekday_and_valid_end 
+(apps.catalog.tests.test_models.CatalogModelTests.test_weekly_requires_date_and_weekday_and_valid_end) ... ok
+test_apply_converts_every_source_price_once_and_repeat_is_a_noop (apps.catalog.tests.test_price_correction.LegacyPriceC
+orrectionTests.test_apply_converts_every_source_price_once_and_repeat_is_a_noop) ... ok
+test_default_inspection_lists_correction_without_changing_any_prices (apps.catalog.tests.test_price_correction.LegacyPr
+iceCorrectionTests.test_default_inspection_lists_correction_without_changing_any_prices) ... ok
+test_edited_price_conflict_preserves_every_row_atomically (apps.catalog.tests.test_price_correction.LegacyPriceCorrecti
+onTests.test_edited_price_conflict_preserves_every_row_atomically) ... ok
+test_edited_raw_content_is_not_assumed_to_be_an_unchanged_import (apps.catalog.tests.test_price_correction.LegacyPriceC
+orrectionTests.test_edited_raw_content_is_not_assumed_to_be_an_unchanged_import) ... ok
+test_existing_full_amount_owner_content_and_unrelated_rows_are_untouched (apps.catalog.tests.test_price_correction.Lega
+cyPriceCorrectionTests.test_existing_full_amount_owner_content_and_unrelated_rows_are_untouched) ... ok
+test_missing_source_identity_aborts_all_corrections_without_deleting_data (apps.catalog.tests.test_price_correction.Leg
+acyPriceCorrectionTests.test_missing_source_identity_aborts_all_corrections_without_deleting_data) ... ok
+test_overflowing_snapshot_is_refused_before_database_changes (apps.catalog.tests.test_price_correction.LegacyPriceCorre
+ctionTests.test_overflowing_snapshot_is_refused_before_database_changes) ... ok
+test_second_save_failure_rolls_back_first_save_and_reports_zero_converted (apps.catalog.tests.test_price_correction.Leg
+acyPriceCorrectionTests.test_second_save_failure_rolls_back_first_save_and_reports_zero_converted) ... ok
+test_unsafe_database_and_report_destination_are_refused_before_writes (apps.catalog.tests.test_price_correction.LegacyP
+riceCorrectionTests.test_unsafe_database_and_report_destination_are_refused_before_writes) ... ok
+test_validation_failure_is_reported_as_rolled_back (apps.catalog.tests.test_price_correction.LegacyPriceCorrectionTests
+.test_validation_failure_is_reported_as_rolled_back) ... ok
+test_corrupted_overlapping_series_is_logged_and_skipped_without_breaking_valid_events (apps.catalog.tests.test_public_a
+pi.PublicCatalogAPITests.test_corrupted_overlapping_series_is_logged_and_skipped_without_breaking_valid_events) ... ok
+test_imported_legacy_snapshot_matches_public_api_contracts 
+(apps.catalog.tests.test_public_api.PublicCatalogAPITests.test_imported_legacy_snapshot_matches_public_api_contracts) 
+... ok
+test_phone_and_instagram_serializer_validation_rejects_malformed_inputs (apps.catalog.tests.test_public_api.PublicCatal
+ogAPITests.test_phone_and_instagram_serializer_validation_rejects_malformed_inputs) ... ok
+test_public_endpoints_allow_get_head_options_and_reject_mutating_methods (apps.catalog.tests.test_public_api.PublicCata
+logAPITests.test_public_endpoints_allow_get_head_options_and_reject_mutating_methods) ... ok
+test_public_events_enforces_visibility_recurrence_exceptions_and_query_bounds (apps.catalog.tests.test_public_api.Publi
+cCatalogAPITests.test_public_events_enforces_visibility_recurrence_exceptions_and_query_bounds) ... ok
+test_public_events_query_count_stays_bounded_for_1_5_and_10_series (apps.catalog.tests.test_public_api.PublicCatalogAPI
+Tests.test_public_events_query_count_stays_bounded_for_1_5_and_10_series) ... ok
+test_public_events_query_window_exact_inclusive_boundaries 
+(apps.catalog.tests.test_public_api.PublicCatalogAPITests.test_public_events_query_window_exact_inclusive_boundaries) 
+... ok
+test_public_gallery_returns_only_published_collections_and_never_exposes_gallery_items (apps.catalog.tests.test_public_
+api.PublicCatalogAPITests.test_public_gallery_returns_only_published_collections_and_never_exposes_gallery_items) ... 
+ok
+test_public_menu_returns_exact_toman_prices_ordering_favorites_and_excludes_unavailable (apps.catalog.tests.test_public
+_api.PublicCatalogAPITests.test_public_menu_returns_exact_toman_prices_ordering_favorites_and_excludes_unavailable) 
+... ok
+test_public_site_returns_settings_and_editorial_blocks 
+(apps.catalog.tests.test_public_api.PublicCatalogAPITests.test_public_site_returns_settings_and_editorial_blocks) ... 
+ok
+test_all_public_endpoints_handle_empty_database_cleanly (apps.catalog.tests.test_public_api.PublicCatalogEmptyDatabaseT
+ests.test_all_public_endpoints_handle_empty_database_cleanly) ... ok
+test_edit_at_first_occurrence_preserves_original_as_retired_history (apps.catalog.tests.test_recurrence.RecurrenceTests
+.test_edit_at_first_occurrence_preserves_original_as_retired_history) ... ok
+test_edit_entire_series_end_on_prevents_multi_revision_corruption_and_rolls_back (apps.catalog.tests.test_recurrence.Re
+currenceTests.test_edit_entire_series_end_on_prevents_multi_revision_corruption_and_rolls_back) ... ok
+test_edit_entire_series_rejects_recurrence_end_on_for_once_and_undated_events (apps.catalog.tests.test_recurrence.Recur
+renceTests.test_edit_entire_series_rejects_recurrence_end_on_for_once_and_undated_events) ... ok
+test_edit_entire_series_simultaneous_repeat_shortening_and_end_on_and_stopped_after_preservation (apps.catalog.tests.te
+st_recurrence.RecurrenceTests.test_edit_entire_series_simultaneous_repeat_shortening_and_end_on_and_stopped_after_prese
+rvation) ... ok
+test_edit_entire_series_updates_series_end_date_shortening_and_extending_cleanly (apps.catalog.tests.test_recurrence.Re
+currenceTests.test_edit_entire_series_updates_series_end_date_shortening_and_extending_cleanly) ... ok
+test_edit_one_changes_only_that_occurrence_and_keeps_optional_time (apps.catalog.tests.test_recurrence.RecurrenceTests.
+test_edit_one_changes_only_that_occurrence_and_keeps_optional_time) ... ok
+test_entire_series_edit_updates_past_and_future_and_keeps_single_exceptions (apps.catalog.tests.test_recurrence.Recurre
+nceTests.test_entire_series_edit_updates_past_and_future_and_keeps_single_exceptions) ... ok
+test_entire_series_rejects_conflicting_existing_override_atomically (apps.catalog.tests.test_recurrence.RecurrenceTests
+.test_entire_series_rejects_conflicting_existing_override_atomically) ... ok
+test_future_edit_rejects_conflicting_existing_override_and_restores_history (apps.catalog.tests.test_recurrence.Recurre
+nceTests.test_future_edit_rejects_conflicting_existing_override_and_restores_history) ... ok
+test_invalid_future_edit_rolls_back_schedule_cut_and_retirement 
+(apps.catalog.tests.test_recurrence.RecurrenceTests.test_invalid_future_edit_rolls_back_schedule_cut_and_retirement) 
+... ok
+test_invalid_single_edit_is_atomic_and_off_schedule_is_rejected 
+(apps.catalog.tests.test_recurrence.RecurrenceTests.test_invalid_single_edit_is_atomic_and_off_schedule_is_rejected) 
+... ok
+test_multi_day_duration_moves_with_each_week_and_selected_future_edit (apps.catalog.tests.test_recurrence.RecurrenceTes
+ts.test_multi_day_duration_moves_with_each_week_and_selected_future_edit) ... ok
+test_once_and_undated_legacy_behavior 
+(apps.catalog.tests.test_recurrence.RecurrenceTests.test_once_and_undated_legacy_behavior) ... ok
+test_optional_recurrence_end_is_inclusive 
+(apps.catalog.tests.test_recurrence.RecurrenceTests.test_optional_recurrence_end_is_inclusive) ... ok
+test_query_far_in_future_keeps_weekday_and_has_no_materialization 
+(apps.catalog.tests.test_recurrence.RecurrenceTests.test_query_far_in_future_keeps_weekday_and_has_no_materialization) 
+... ok
+test_second_split_before_existing_revision_replaces_tail_without_loss (apps.catalog.tests.test_recurrence.RecurrenceTes
+ts.test_second_split_before_existing_revision_replaces_tail_without_loss) ... ok
+test_selected_and_future_creates_revision_without_changing_history (apps.catalog.tests.test_recurrence.RecurrenceTests.
+test_selected_and_future_creates_revision_without_changing_history) ... ok
+test_selected_future_preserves_original_optional_end 
+(apps.catalog.tests.test_recurrence.RecurrenceTests.test_selected_future_preserves_original_optional_end) ... ok
+test_series_edits_keep_compatible_overrides_and_validate_multi_day_duration (apps.catalog.tests.test_recurrence.Recurre
+nceTests.test_series_edits_keep_compatible_overrides_and_validate_multi_day_duration) ... ok
+test_single_cancellation_does_not_cancel_following_weeks 
+(apps.catalog.tests.test_recurrence.RecurrenceTests.test_single_cancellation_does_not_cancel_following_weeks) ... ok
+test_stop_future_preserves_past_schedules_and_exceptions 
+(apps.catalog.tests.test_recurrence.RecurrenceTests.test_stop_future_preserves_past_schedules_and_exceptions) ... ok
+test_unstop_resumes_stopped_series_idempotently_and_preserves_history (apps.catalog.tests.test_recurrence.RecurrenceTes
+ts.test_unstop_resumes_stopped_series_idempotently_and_preserves_history) ... ok
+test_weekday_change_keeps_selected_occurrence_and_new_future_weekday (apps.catalog.tests.test_recurrence.RecurrenceTest
+s.test_weekday_change_keeps_selected_occurrence_and_new_future_weekday) ... ok
+test_weekly_indefinite_evaluation_is_bounded_and_never_creates_rows (apps.catalog.tests.test_recurrence.RecurrenceTests
+.test_weekly_indefinite_evaluation_is_bounded_and_never_creates_rows) ... ok
+test_database_port_validation_accepts_only_valid_tcp_ports 
+(apps.health.tests.HealthEndpointTests.test_database_port_validation_accepts_only_valid_tcp_ports) ... ok
+test_entry_points_do_not_default_to_local_settings 
+(apps.health.tests.HealthEndpointTests.test_entry_points_do_not_default_to_local_settings) ... ok
+test_health_rejects_mutating_methods (apps.health.tests.HealthEndpointTests.test_health_rejects_mutating_methods) ... 
+ok
+test_liveness_is_public_and_does_not_need_database 
+(apps.health.tests.HealthEndpointTests.test_liveness_is_public_and_does_not_need_database) ... ok
+test_readiness_reports_expected_database_errors_without_details 
+(apps.health.tests.HealthEndpointTests.test_readiness_reports_expected_database_errors_without_details) ... ERROR 
+django.request [pid=33296] Service Unavailable: /api/v1/health/ready/
+ERROR django.request [pid=33296] Service Unavailable: /api/v1/health/ready/
+ok
+test_test_settings_fail_without_explicit_test_database 
+(apps.health.tests.HealthEndpointTests.test_test_settings_fail_without_explicit_test_database) ... ok
+test_test_settings_ignore_production_database_environment 
+(apps.health.tests.HealthEndpointTests.test_test_settings_ignore_production_database_environment) ... ok
+test_unannotated_api_view_uses_deny_by_default_permission 
+(apps.health.tests.HealthEndpointTests.test_unannotated_api_view_uses_deny_by_default_permission) ... ok
+test_unknown_management_path_is_not_present 
+(apps.health.tests.HealthEndpointTests.test_unknown_management_path_is_not_present) ... ok
+test_invalid_and_incomplete_jalali_dates_are_rejected 
+(apps.catalog.tests.test_calendar.CalendarTests.test_invalid_and_incomplete_jalali_dates_are_rejected) ... ok
+test_jalali_leap_boundary (apps.catalog.tests.test_calendar.CalendarTests.test_jalali_leap_boundary) ... ok
+test_nowruz_and_persian_arabic_digits_round_trip 
+(apps.catalog.tests.test_calendar.CalendarTests.test_nowruz_and_persian_arabic_digits_round_trip) ... ok
+test_optional_time_parser_accepts_only_wall_clock_times 
+(apps.catalog.tests.test_calendar.CalendarTests.test_optional_time_parser_accepts_only_wall_clock_times) ... ok
+test_tehran_wall_time_is_aware_and_has_correct_modern_offset 
+(apps.catalog.tests.test_calendar.CalendarTests.test_tehran_wall_time_is_aware_and_has_correct_modern_offset) ... ok
+test_actual_snapshot_validates_and_source_digests_match 
+(apps.catalog.tests.test_import.SnapshotTests.test_actual_snapshot_validates_and_source_digests_match) ... ok
+test_canonical_source_sha256_detects_real_content_changes 
+(apps.catalog.tests.test_import.SnapshotTests.test_canonical_source_sha256_detects_real_content_changes) ... ok
+test_canonical_source_sha256_normalizes_crlf_and_lf_identically 
+(apps.catalog.tests.test_import.SnapshotTests.test_canonical_source_sha256_normalizes_crlf_and_lf_identically) ... ok
+test_dry_run_has_no_database_access_and_reports_all_incomplete_events 
+(apps.catalog.tests.test_import.SnapshotTests.test_dry_run_has_no_database_access_and_reports_all_incomplete_events) 
+... ok
+test_gallery_children_require_stable_unique_ids 
+(apps.catalog.tests.test_import.SnapshotTests.test_gallery_children_require_stable_unique_ids) ... ok
+test_invalid_records_duplicates_references_ordering_and_flags_are_reported (apps.catalog.tests.test_import.SnapshotTest
+s.test_invalid_records_duplicates_references_ordering_and_flags_are_reported) ... ok
+test_invalid_source_shapes_are_reported_with_original_data 
+(apps.catalog.tests.test_import.SnapshotTests.test_invalid_source_shapes_are_reported_with_original_data) ... ok
+test_legacy_conversion_applies_approved_thousands_only_at_import_boundary (apps.catalog.tests.test_import.SnapshotTests
+.test_legacy_conversion_applies_approved_thousands_only_at_import_boundary) ... ok
+test_legacy_conversion_metadata_and_converted_overflow_are_validated 
+(apps.catalog.tests.test_import.SnapshotTests.test_legacy_conversion_metadata_and_converted_overflow_are_validated) 
+... ok
+test_malformed_snapshot_command_reports_validation_instead_of_crashing 
+(apps.catalog.tests.test_import.SnapshotTests.test_malformed_snapshot_command_reports_validation_instead_of_crashing) 
+... ok
+test_remote_and_production_named_databases_are_refused 
+(apps.catalog.tests.test_import.SnapshotTests.test_remote_and_production_named_databases_are_refused) ... ok
+test_report_cannot_overwrite_source_or_escape_evidence_directory 
+(apps.catalog.tests.test_import.SnapshotTests.test_report_cannot_overwrite_source_or_escape_evidence_directory) ... ok
+test_snapshot_source_validation_detects_genuinely_modified_source 
+(apps.catalog.tests.test_import.SnapshotTests.test_snapshot_source_validation_detects_genuinely_modified_source) ... ok
+test_source_digit_parser_preserves_exact_values_without_scaling_or_rounding (apps.catalog.tests.test_import.SnapshotTes
+ts.test_source_digit_parser_preserves_exact_values_without_scaling_or_rounding) ... ok
+test_wrong_database_settings_module_is_refused 
+(apps.catalog.tests.test_import.SnapshotTests.test_wrong_database_settings_module_is_refused) ... ok
+test_med02_concurrent_auto_position_independent_scopes (apps.catalog.tests.test_management_api.ManagementPostgreSQLConc
+urrencyTests.test_med02_concurrent_auto_position_independent_scopes) ... ok
+test_med02_concurrent_auto_position_on_empty_table (apps.catalog.tests.test_management_api.ManagementPostgreSQLConcurre
+ncyTests.test_med02_concurrent_auto_position_on_empty_table) ... ok
+test_med02_concurrent_auto_position_same_scope_non_empty (apps.catalog.tests.test_management_api.ManagementPostgreSQLCo
+ncurrencyTests.test_med02_concurrent_auto_position_same_scope_non_empty) ... ok
+test_med03_concurrent_homepage_favorites_put_empty_and_non_empty (apps.catalog.tests.test_management_api.ManagementPost
+greSQLConcurrencyTests.test_med03_concurrent_homepage_favorites_put_empty_and_non_empty) ... ok
+test_med04_concurrent_child_insert_vs_category_delete (apps.catalog.tests.test_management_api.ManagementPostgreSQLConcu
+rrencyTests.test_med04_concurrent_child_insert_vs_category_delete) ... ok
+test_patch_event_category_position_vs_reorder (apps.catalog.tests.test_management_api.ManagementPostgreSQLConcurrencyTe
+sts.test_patch_event_category_position_vs_reorder) ... ok
+test_patch_event_series_category_vs_target_category_delete (apps.catalog.tests.test_management_api.ManagementPostgreSQL
+ConcurrencyTests.test_patch_event_series_category_vs_target_category_delete) ... ok
+test_patch_gallery_collection_audience_vs_reorder_and_audience_change (apps.catalog.tests.test_management_api.Managemen
+tPostgreSQLConcurrencyTests.test_patch_gallery_collection_audience_vs_reorder_and_audience_change) ... ok
+test_patch_menu_category_position_vs_reorder (apps.catalog.tests.test_management_api.ManagementPostgreSQLConcurrencyTes
+ts.test_patch_menu_category_position_vs_reorder) ... ok
+test_patch_menu_item_category_vs_target_category_delete (apps.catalog.tests.test_management_api.ManagementPostgreSQLCon
+currencyTests.test_patch_menu_item_category_vs_target_category_delete) ... ok
+test_patch_menu_item_position_vs_concurrent_reorder_and_create (apps.catalog.tests.test_management_api.ManagementPostgr
+eSQLConcurrencyTests.test_patch_menu_item_position_vs_concurrent_reorder_and_create) ... ok
+test_initial_forward_and_incremental_migration_preserve_existing_rows (apps.catalog.tests.test_migrations.CatalogMigrat
+ionTests.test_initial_forward_and_incremental_migration_preserve_existing_rows) ... ok
+test_deferrable_menu_item_position_allows_atomic_reordering_and_rejects_commit_collisions (apps.catalog.tests.test_mode
+ls.PostgreSQLDeferrableMenuOrderTests.test_deferrable_menu_item_position_allows_atomic_reordering_and_rejects_commit_co
+llisions) ... ok
+
+----------------------------------------------------------------------
+Ran 178 tests in 203.593s
+
+OK
+Destroying test database for alias 'default' ('test_sinadia_ci_test')...
+
+{
+  "snapshot_version": 1,
+  "source_provenance": {
+    "admin-panel/src/data/seed.json": "fec6e001c7f4ccbcf35c411615a2544b62338412c557eb13ac0b928a08800849",
+    "src/content/menu.ts": "a3052580674351e1308a8c8ecc38bbc8abf17186d2cf77bc1c4afcbd34df12dd",
+    "src/content/events.ts": "2b1b301e35923ca859723470ece20c2b7afe299ebe7cf3762e0c5dd6b582904c",
+    "src/content/jewelry.ts": "ab78d640e56e5b3265c16dbe36a18b04035065f9aa31809abb5f8b504a6dc1f6"
+  },
+  "price_conversion": {
+    "version": "owner-approved-legacy-toman-x1000-v1",
+    "source_unit": "legacy_toman_thousands",
+    "stored_unit": "toman",
+    "multiplier": 1000
+  },
+  "counts": {
+    "menu_categories": 9,
+    "menu_items": 54,
+    "homepage_favorites": 14,
+    "event_categories": 3,
+    "events": 4,
+    "gallery_collections": 7,
+    "gallery_items": 0,
+    "editorial_blocks": 6
+  },
+  "incomplete_events_retained_for_confirmation": [
+    {
+      "id": "program-reading",
+      "title": "نمایشنامه خوانی",
+      "date_label": "۲۷ آبان · عصر چهارشنبه",
+      "source_exact_date": ""
+    },
+    {
+      "id": "program-painting",
+      "title": "نقاشی بزرگسالان",
+      "date_label": "۲۷ آبان · عصر چهارشنبه",
+      "source_exact_date": ""
+    },
+    {
+      "id": "program-music",
+      "title": "موسیقی سنتی",
+      "date_label": "۲۹ آبان · جمعه شب",
+      "source_exact_date": ""
+    },
+    {
+      "id": "program-kids",
+      "title": "نقاشی با کودک",
+      "date_label": "۳۰ آبان · شنبه عصر",
+      "source_exact_date": ""
+    }
+  ],
+  "issues": [],
+  "created": 102,
+  "kept_existing": 0,
+  "dry_run": false,
+  "status": "completed"
+}
+python.exe : System check identified some issues:
+At line:29 char:1
++ & $py312 manage.py check --deploy --fail-level ERROR *>&1 | Tee-Objec ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (System check identified some issues::String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+
+WARNINGS:
+?: (security.W005) You have not set the SECURE_HSTS_INCLUDE_SUBDOMAINS setting to True. Without this, your site is 
+potentially vulnerable to attack via an insecure connection to a subdomain. Only set this to True if you are certain 
+that all subdomains of your domain should be served exclusively via SSL.
+?: (security.W021) You have not set the SECURE_HSTS_PRELOAD setting to True. Without this, your site cannot be 
+submitted to the browser preload list.
+
+System check identified 2 issues (0 silenced).

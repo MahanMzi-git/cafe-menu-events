@@ -1,0 +1,11 @@
+npm notice run sinadia-static-site@2.0.0 npx
+npm notice run ^"playwright^" test e2e/pr07-2-production-routing.spec.ts
+
+Running 2 tests using 1 worker
+
+(node:26160) [DEP0190] DeprecationWarning: Passing args to a child process with shell option true can lead to security vulnerabilities, as the arguments are not escaped, only concatenated.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  ok 1 e2e\pr07-2-production-routing.spec.ts:216:3 › PR07 Phase 7.2 — Single-Origin Production Routing & Browser Verification › Public homepage, explicit .html routes, hashed assets, 404s, and zero cross-origin API calls (19.4s)
+  ok 2 e2e\pr07-2-production-routing.spec.ts:248:3 › PR07 Phase 7.2 — Single-Origin Production Routing & Browser Verification › Admin SPA /admin redirect, /admin/ homepage, nested route + refresh, hashed assets, missing asset 404, and same-origin API (2.0s)
+
+  2 passed (32.3s)
