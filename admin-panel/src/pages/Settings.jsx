@@ -1,16 +1,21 @@
 import { useLanguage } from "../i18n/index.js";
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import { digits } from '../services/content.js';
 export default function Settings({
   settings,
-  save
+  save,
+  isLiveMode = false,
+  saving = false,
 }) {
   const {
     t
   } = useLanguage();
   const [form, setForm] = useState(settings),
     [errors, setErrors] = useState({});
+  useEffect(() => {
+    setForm(settings);
+  }, [settings]);
   function submit(e) {
     e.preventDefault();
     const next = {};
@@ -33,5 +38,5 @@ export default function Settings({
               ...errors,
               [key]: ''
             });
-          }} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `settings-${key}` : undefined} />{errors[key] && <small id={`settings-${key}`} className="field-error">{t(errors[key])}</small>}</label>)}<button type="submit" className="primary-button">{t("ذخیره اطلاعات")} <Icon name="check" size={18} /></button></form><aside className="surface settings-note"><Icon name="leaf" size={36} /><h3>{t("فضایی برای تمرین")}</h3><p>{t("این پنل به سایت اصلی متصل نیست. اطلاعات را می‌توانید ویرایش کنید و نتیجه را در همین نشست ببینید.")}</p><p>{t("با بارگذاری مجدد صفحه، اطلاعات اولیه برمی‌گردند.")}</p><hr /><p>{t("رزرو میز و هماهنگی گالری در سایت اصلی از راه تماس انجام می‌شود.")}</p></aside></div></>;
+          }} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `settings-${key}` : undefined} />{errors[key] && <small id={`settings-${key}`} className="field-error">{t(errors[key])}</small>}</label>)}<button type="submit" className="primary-button" disabled={saving}>{saving ? t("در حال ذخیره…") : t("ذخیره اطلاعات")} <Icon name="check" size={18} /></button></form><aside className="surface settings-note"><Icon name="leaf" size={36} /><h3>{isLiveMode ? t("ذخیرهٔ مستقیم در سرور") : t("فضایی برای تمرین")}</h3><p>{isLiveMode ? t("تغییرات شما مستقیماً در پایگاه‌داده سینادیا ذخیره می‌شوند.") : t("این پنل به سایت اصلی متصل نیست. اطلاعات را می‌توانید ویرایش کنید و نتیجه را در همین نشست ببینید.")}</p>{!isLiveMode && <p>{t("با بارگذاری مجدد صفحه، اطلاعات اولیه برمی‌گردند.")}</p>}<hr /><p>{t("رزرو میز و هماهنگی گالری در سایت اصلی از راه تماس انجام می‌شود.")}</p></aside></div></>;
 }
