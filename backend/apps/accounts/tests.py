@@ -301,8 +301,13 @@ class IdentityAndAuthTests(TestCase):
             finally:
                 api_settings.reload()
 
-    def test_production_settings_enforce_cookie_and_proxy_defaults(self):
+    def _base_production_env(self, media_root: str | None = None) -> dict[str, str]:
+        import tempfile
+
         env = os.environ.copy()
+        resolved_media = media_root if media_root is not None else str(
+            (Path(tempfile.gettempdir()) / "sinadia-prod-media-test").resolve()
+        )
         env.update(
             DJANGO_SETTINGS_MODULE="config.settings.production",
             DJANGO_SECRET_KEY="s" * 60,
@@ -312,8 +317,24 @@ class IdentityAndAuthTests(TestCase):
             DJANGO_DB_PASSWORD="prod_password",
             DJANGO_DB_HOST="127.0.0.1",
             DJANGO_DB_PORT="5432",
+            DJANGO_MEDIA_ROOT=resolved_media,
         )
         env.pop("DJANGO_TRUSTED_PROXY_COUNT", None)
+        env.pop("DJANGO_CSRF_TRUSTED_ORIGINS", None)
+        return env
+
+    def _run_settings_subprocess(self, code: str, env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=Path(__file__).resolve().parents[2],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_production_settings_enforce_cookie_and_proxy_defaults(self):
+        env = self._base_production_env()
         code = (
             "import json; from config.settings import production as p; "
             "print(json.dumps({"
@@ -322,17 +343,12 @@ class IdentityAndAuthTests(TestCase):
             "'session_httponly': p.SESSION_COOKIE_HTTPONLY,"
             "'session_samesite': p.SESSION_COOKIE_SAMESITE,"
             "'csrf_samesite': p.CSRF_COOKIE_SAMESITE,"
-            "'num_proxies': p.REST_FRAMEWORK['NUM_PROXIES']"
+            "'num_proxies': p.REST_FRAMEWORK['NUM_PROXIES'],"
+            "'secure_proxy_ssl_header': p.SECURE_PROXY_SSL_HEADER,"
+            "'cache_backend': p.CACHES['default']['BACKEND']"
             "}))"
         )
-        result = subprocess.run(
-            [sys.executable, "-c", code],
-            cwd=Path(__file__).resolve().parents[2],
-            env=env,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        result = self._run_settings_subprocess(code, env)
         self.assertEqual(result.returncode, 0, result.stderr)
         flags = json.loads(result.stdout.strip())
         self.assertEqual(
@@ -344,5 +360,101 @@ class IdentityAndAuthTests(TestCase):
                 "session_samesite": "Lax",
                 "csrf_samesite": "Lax",
                 "num_proxies": 0,
+                "secure_proxy_ssl_header": None,
+                "cache_backend": "django.core.cache.backends.locmem.LocMemCache",
+            },
+        )
+
+    def test_base_settings_empty_media_root_falls_back_safely_away_from_cwd(self):
+        """AUD-LOW-03: Empty or whitespace DJANGO_MEDIA_ROOT must never resolve to Path('.')."""
+
+        backend_dir = Path(__file__).resolve().parents[2]
+        expected = str((backend_dir / "media").resolve())
+        for raw_value in ("", "   "):
+            with self.subTest(raw_value=raw_value):
+                env = os.environ.copy()
+                env["DJANGO_MEDIA_ROOT"] = raw_value
+                result = self._run_settings_subprocess(
+                    "from config.settings import base as b; print(str(b.MEDIA_ROOT))",
+                    env,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.strip(), expected)
+
+    def test_production_settings_require_explicit_external_absolute_media_root(self):
+        import tempfile
+
+        backend_dir = Path(__file__).resolve().parents[2].resolve()
+        invalid_cases = [
+            ("missing", None),
+            ("empty", ""),
+            ("whitespace", "   "),
+            ("placeholder", "change-me"),
+            ("relative", "./media"),
+            ("relative_parent", "../sinadia-media"),
+            ("base_dir", str(backend_dir)),
+            ("inside_base_dir", str(backend_dir / "media")),
+            ("parent_containing_base_dir", str(backend_dir.parent)),
+        ]
+        for label, value in invalid_cases:
+            with self.subTest(case=label):
+                env = self._base_production_env()
+                if value is None:
+                    env.pop("DJANGO_MEDIA_ROOT", None)
+                else:
+                    env["DJANGO_MEDIA_ROOT"] = value
+                result = self._run_settings_subprocess("import config.settings.production", env)
+                self.assertNotEqual(result.returncode, 0, f"Expected failure for {label}={value!r}")
+                self.assertIn("DJANGO_MEDIA_ROOT", result.stderr)
+
+        # Valid external absolute path outside BASE_DIR succeeds
+        valid_dir = str((Path(tempfile.gettempdir()) / "sinadia-valid-external-media").resolve())
+        env = self._base_production_env(media_root=valid_dir)
+        result = self._run_settings_subprocess(
+            "from config.settings import production as p; print(str(p.MEDIA_ROOT))",
+            env,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), valid_dir)
+
+    def test_production_settings_validate_csrf_trusted_origins_and_ignore_forged_forwarded_proto(self):
+        invalid_origins = [
+            "http://sinadia.example",
+            "https://*.sinadia.example",
+            "https://sinadia.example/api",
+            "https://user:pass@sinadia.example",
+            "sinadia.example",
+        ]
+        for bad_origin in invalid_origins:
+            with self.subTest(origin=bad_origin):
+                env = self._base_production_env()
+                env["DJANGO_CSRF_TRUSTED_ORIGINS"] = bad_origin
+                result = self._run_settings_subprocess("import config.settings.production", env)
+                self.assertNotEqual(result.returncode, 0, f"Expected failure for {bad_origin!r}")
+                self.assertIn("DJANGO_CSRF_TRUSTED_ORIGINS", result.stderr)
+
+        # Valid explicit HTTPS origins succeed and forged X-Forwarded-Proto stays untrusted (PX-A)
+        env = self._base_production_env()
+        env["DJANGO_CSRF_TRUSTED_ORIGINS"] = "https://sinadia.example,https://www.sinadia.example"
+        code = (
+            "import json, django; django.setup(); "
+            "from django.conf import settings; "
+            "from django.test import RequestFactory; "
+            "req = RequestFactory().get('/api/v1/health/live/', HTTP_X_FORWARDED_PROTO='https'); "
+            "print(json.dumps({"
+            "'origins': settings.CSRF_TRUSTED_ORIGINS,"
+            "'proxy_header': settings.SECURE_PROXY_SSL_HEADER,"
+            "'is_secure': req.is_secure()"
+            "}))"
+        )
+        result = self._run_settings_subprocess(code, env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout.strip())
+        self.assertEqual(
+            payload,
+            {
+                "origins": ["https://sinadia.example", "https://www.sinadia.example"],
+                "proxy_header": None,
+                "is_secure": False,
             },
         )

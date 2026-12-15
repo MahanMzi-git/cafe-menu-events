@@ -10,7 +10,8 @@
     "build:pages": "vite build --configLoader runner --base=/cafe-menu-events/",
     "typecheck": "tsc --noEmit",
     "check:build": "node scripts/check-build.mjs",
-    "test": "vitest run --configLoader runner"
+    "test": "vitest run --configLoader runner",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "react": "^19.1.1",
@@ -18,6 +19,7 @@
     "react-router-dom": "^7.9.5"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.0",
     "@tailwindcss/vite": "^4.1.17",
     "@types/node": "^22.20.7",
     "@types/react": "^19.1.16",

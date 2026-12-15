@@ -1,0 +1,231 @@
+name: Verify backend and live E2E
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend-tests:
+    name: Django & PostgreSQL 18 (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.12', '3.14']
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: sinadia_ci_test
+          POSTGRES_USER: sinadia_ci
+          POSTGRES_PASSWORD: ci-ephemeral-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U sinadia_ci -d sinadia_ci_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: backend/requirements/*.txt
+
+      - name: Install backend test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements/test.txt
+          python -m pip check
+
+      - name: Django system checks, migration drift check, and PostgreSQL 18 tests
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.test
+          DJANGO_TEST_DB_NAME: sinadia_ci_test
+          DJANGO_TEST_DB_USER: sinadia_ci
+          DJANGO_TEST_DB_PASSWORD: ci-ephemeral-test-password
+          DJANGO_TEST_DB_HOST: 127.0.0.1
+          DJANGO_TEST_DB_PORT: '5432'
+        run: |
+          python backend/manage.py check
+          python backend/manage.py makemigrations --check --dry-run
+          python backend/manage.py test apps.health apps.accounts apps.catalog --noinput --verbosity 2
+
+      - name: Verify production settings check --deploy (fail-closed)
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.production
+          DJANGO_SECRET_KEY: 'ci-ephemeral-non-production-secret-key-minimum-length-64-chars-ok'
+          DJANGO_ALLOWED_HOSTS: sinadia.example
+          DJANGO_CSRF_TRUSTED_ORIGINS: https://sinadia.example
+          DJANGO_MEDIA_ROOT: /tmp/sinadia-ci-prod-media
+          DJANGO_DB_NAME: sinadia_ci_prod_check
+          DJANGO_DB_USER: sinadia_ci
+          DJANGO_DB_PASSWORD: ci-ephemeral-test-password
+          DJANGO_DB_HOST: 127.0.0.1
+          DJANGO_DB_PORT: '5432'
+        run: python backend/manage.py check --deploy --fail-level ERROR
+
+  parity-and-mode-b-build:
+    name: Legacy fixture parity & Admin Mode B build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Verify legacy content source parity
+        run: |
+          npm ci
+          node backend/scripts/check_legacy_source_parity.mjs
+
+      - name: Build Admin Panel Mode B (same-origin /api/v1)
+        env:
+          VITE_ADMIN_API_BASE_URL: /api/v1
+        run: |
+          npm ci --prefix admin-panel
+          npm run build --prefix admin-panel
+
+  playwright-live-e2e:
+    name: Playwright Live E2E (Django + PostgreSQL 18)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: sinadia_e2e_db
+          POSTGRES_USER: sinadia_e2e
+          POSTGRES_PASSWORD: ci-ephemeral-e2e-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U sinadia_e2e -d sinadia_e2e_db"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements/*.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install backend, frontend, and Playwright Chromium
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements/local.txt
+          npm ci
+          npm ci --prefix admin-panel
+          npx playwright install --with-deps chromium
+
+      - name: Build Mode A static bundles for regression checks
+        run: |
+          npm run build
+          npm run build --prefix admin-panel
+
+      - name: Run Playwright E2E against live Django + PostgreSQL 18
+        env:
+          DJANGO_SETTINGS_MODULE: config.settings.local
+          DJANGO_SECRET_KEY: 'ci-ephemeral-e2e-secret-key-not-for-production-use-at-all'
+          DJANGO_ALLOWED_HOSTS: 127.0.0.1,localhost
+          DJANGO_DB_NAME: sinadia_e2e_db
+          DJANGO_DB_USER: sinadia_e2e
+          DJANGO_DB_PASSWORD: ci-ephemeral-e2e-password
+          DJANGO_DB_HOST: 127.0.0.1
+          DJANGO_DB_PORT: '5432'
+          DJANGO_MEDIA_ROOT: /tmp/sinadia-e2e-media
+          E2E_STAFF_USERNAME: e2e_staff
+          E2E_STAFF_PASSWORD: Sinadia-E2E-Staff-Pass-2026!
+          E2E_DJANGO_URL: http://127.0.0.1:8016
+          E2E_ADMIN_MODEB_URL: http://127.0.0.1:5186/cafe-menu-events/admin/
+          E2E_PUBLIC_MODEB_URL: http://127.0.0.1:5187
+          E2E_PUBLIC_MODEA_URL: http://127.0.0.1:5188
+          E2E_ADMIN_MODEA_URL: http://127.0.0.1:5189/cafe-menu-events/admin/
+          E2E_MEDIA_ROOT: /tmp/sinadia-e2e-media
+          E2E_SCREENSHOT_DIR: .tmp-playwright-results/screenshots
+        run: |
+          rm -rf /tmp/sinadia-e2e-media
+          mkdir -p /tmp/sinadia-e2e-media .tmp-playwright-results/screenshots
+
+          python backend/manage.py migrate --noinput
+          python backend/manage.py import_legacy_content
+          python backend/manage.py provision_staff \
+            --username "$E2E_STAFF_USERNAME" \
+            --password-env E2E_STAFF_PASSWORD
+
+          python backend/manage.py runserver 127.0.0.1:8016 --noreload > .tmp-playwright-results/django.log 2>&1 &
+          DJANGO_PID=$!
+
+          VITE_ADMIN_API_BASE_URL=/api/v1 \
+          VITE_DEV_PROXY_TARGET=http://127.0.0.1:8016 \
+          npx --prefix admin-panel vite --configLoader runner --host 127.0.0.1 --port 5186 --strictPort > .tmp-playwright-results/admin-modeb.log 2>&1 &
+          ADMIN_B_PID=$!
+
+          VITE_API_BASE_URL=/api/v1 \
+          VITE_DEV_PROXY_TARGET=http://127.0.0.1:8016 \
+          npx vite --configLoader runner --host 127.0.0.1 --port 5187 --strictPort > .tmp-playwright-results/public-modeb.log 2>&1 &
+          PUBLIC_B_PID=$!
+
+          npx vite preview --configLoader runner --host 127.0.0.1 --port 5188 --strictPort > .tmp-playwright-results/public-modea.log 2>&1 &
+          PUBLIC_A_PID=$!
+
+          npx --prefix admin-panel vite preview --configLoader runner --host 127.0.0.1 --port 5189 --strictPort > .tmp-playwright-results/admin-modea.log 2>&1 &
+          ADMIN_A_PID=$!
+
+          cleanup() {
+            kill $DJANGO_PID $ADMIN_B_PID $PUBLIC_B_PID $PUBLIC_A_PID $ADMIN_A_PID 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for url in \
+            "http://127.0.0.1:8016/api/v1/health/ready/" \
+            "http://127.0.0.1:5186/cafe-menu-events/admin/" \
+            "http://127.0.0.1:5187/index.html" \
+            "http://127.0.0.1:5188/index.html" \
+            "http://127.0.0.1:5189/cafe-menu-events/admin/"; do
+            for i in $(seq 1 40); do
+              if curl -fsS "$url" >/dev/null 2>&1; then
+                break
+              fi
+              if [ "$i" -eq 40 ]; then
+                echo "Timed out waiting for $url"
+                tail -n 50 .tmp-playwright-results/*.log || true
+                exit 1
+              fi
+              sleep 1
+            done
+          done
+
+          npm run test:e2e
+
+      - name: Upload Playwright report and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr06-playwright-live-e2e-report
+          path: |
+            .tmp-playwright-report/
+            .tmp-playwright-results/
+          retention-days: 14

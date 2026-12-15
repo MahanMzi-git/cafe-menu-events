@@ -54,6 +54,24 @@ def env_non_negative_int(name: str, default: int = 0) -> int:
     return int(cleaned)
 
 
+def env_path_or_default(name: str, default: Path) -> Path:
+    """Return an explicit non-empty filesystem path or a resolved safe default."""
+
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default.resolve()
+    return Path(raw.strip())
+
+
+def env_optional_path(name: str) -> Path | None:
+    """Return an explicit non-empty filesystem path when set, or None."""
+
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return None
+    return Path(raw.strip())
+
+
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
@@ -73,6 +91,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "apps.catalog.middleware.MediaUploadSizeLimitMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -112,7 +131,8 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
-MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", str(BASE_DIR / "media")))
+MEDIA_ROOT = env_path_or_default("DJANGO_MEDIA_ROOT", BASE_DIR / "media")
+MEDIA_QUARANTINE_ROOT = env_optional_path("DJANGO_MEDIA_QUARANTINE_ROOT")
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
@@ -130,6 +150,9 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = MEDIA_UPLOAD_MAX_BYTES + 65536
 DATA_UPLOAD_MAX_MEMORY_SIZE = MEDIA_UPLOAD_MAX_BYTES + 65536
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Redis is intentionally excluded for Sinadia's modest expected cafe traffic.
+# LocMemCache is process-local (throttle counters are per-worker, not shared across workers);
+# sessions remain shared and durable in PostgreSQL via django.contrib.sessions.backends.db.
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -164,5 +187,8 @@ REST_FRAMEWORK = {
 }
 
 APPEND_SLASH = True
+# PX-A: Do not trust forwarded HTTPS headers by default. Runtime proxy-header
+# activation belongs strictly to PR07 with controlled Nginx/Caddy header stripping.
+SECURE_PROXY_SSL_HEADER = None
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
