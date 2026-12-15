@@ -1,0 +1,14 @@
+npm notice run sinadia-static-site@2.0.0 test:e2e
+npm notice run playwright test
+
+Running 7 tests using 1 worker
+
+  ok 1 e2e\pr06-live-e2e.spec.ts:61:3 › PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & Public Regressions › 0. Pre-flight: live Django + PostgreSQL 18 backend is ready behind same-origin proxy (113ms)
+  ok 2 e2e\pr06-live-e2e.spec.ts:72:3 › PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & Public Regressions › 1. Admin authentication, invalid credential rejection, access restrictions, and logout (1.9s)
+  ok 3 e2e\pr06-live-e2e.spec.ts:112:3 › PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & Public Regressions › 2. Live Mode B media upload (JPEG/PNG/WebP), reload persistence, and live Public Mode B rendering (6.5s)
+  ok 4 e2e\pr06-live-e2e.spec.ts:216:3 › PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & Public Regressions › 3. Rejects invalid file types (.svg client-side & spoofed .jpg server-side 400) and oversized uploads (client & server 413) (2.2s)
+  ok 5 e2e\pr06-live-e2e.spec.ts:300:3 › PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & Public Regressions › 4. Upload error handling preserves unsaved edits and recovers cleanly on retry (1.8s)
+  ok 6 e2e\pr06-live-e2e.spec.ts:352:3 › PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & Public Regressions › 5. Admin regressions (Mode B mobile 375px + filters + language toggle & Mode A offline zero-API) (1.6s)
+  ok 7 e2e\pr06-live-e2e.spec.ts:390:3 › PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & Public Regressions › 6. Public website visual & functional regressions (Mode A & Mode B, Desktop 1440px & Mobile 375px) (2.0s)
+
+  7 passed (17.1s)

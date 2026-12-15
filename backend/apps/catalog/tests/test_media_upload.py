@@ -764,3 +764,119 @@ class MediaUploadPipelineTests(TestCase):
                 self.assertEqual(throttled_ip.status_code, 429)
             finally:
                 api_settings.reload()
+
+    # ------------------------------------------------------------------
+    # PR06 Audit Follow-Up Regressions (AUD-LOW-01, AUD-LOW-02, AUD-LOW-05)
+    # ------------------------------------------------------------------
+
+    def test_aud_low_01_malformed_exif_and_pillow_decode_errors_return_400_not_500(self):
+        client, csrf = self._staff_client()
+        jpg_bytes = _make_jpeg_bytes(with_exif=True, orientation=6)
+
+        error_cases = [
+            ("struct_error_on_getexif", "PIL.Image.Image.getexif", struct.error("bad TIFF header")),
+            ("type_error_on_transpose", "PIL.ImageOps.exif_transpose", TypeError("bad orientation tag")),
+            ("key_error_on_getexif", "PIL.Image.Image.getexif", KeyError(274)),
+            ("zlib_error_on_load", "PIL.Image.Image.load", zlib.error("corrupt deflate stream")),
+            ("overflow_error_on_load", "PIL.Image.Image.load", OverflowError("exif tag overflow")),
+            ("zero_division_on_getexif", "PIL.Image.Image.getexif", ZeroDivisionError("rational 0/0")),
+        ]
+        for label, target, exc in error_cases:
+            with self.subTest(case=label), patch(target, side_effect=exc):
+                resp = self._upload(
+                    client,
+                    SimpleUploadedFile(f"{label}.jpg", jpg_bytes, content_type="image/jpeg"),
+                    csrf=csrf,
+                )
+                self.assertEqual(resp.status_code, 400, resp.content)
+                self.assertIn("detail", resp.json())
+
+        # Non-integer EXIF orientation value does not crash transpose and still produces clean stripped JPEG
+        real_getexif = Image.Image.getexif
+        calls = {"count": 0}
+
+        def _non_int_first_exif(img_self):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return {274: "not-an-int"}
+            return real_getexif(img_self)
+
+        with patch("PIL.Image.Image.getexif", autospec=True, side_effect=_non_int_first_exif):
+            resp_non_int = self._upload(
+                client,
+                SimpleUploadedFile("non-int-orient.jpg", jpg_bytes, content_type="image/jpeg"),
+                csrf=csrf,
+            )
+            self.assertEqual(resp_non_int.status_code, 201, resp_non_int.content)
+
+    def test_aud_low_02_decompression_bomb_rejection_does_not_mutate_global_warnings(self):
+        import warnings
+
+        client, csrf = self._staff_client()
+        filters_before = list(warnings.filters)
+
+        # 100 MP header (Pillow warning band) and 400 MP header (Pillow error band)
+        for label, width, height in (
+            ("warning_band_100mp", 10000, 10000),
+            ("error_band_400mp", 20000, 20000),
+        ):
+            with self.subTest(case=label):
+                bomb_png = _make_minimal_png_with_header_dimensions(width, height)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+                    resp = self._upload(
+                        client,
+                        SimpleUploadedFile(f"{label}.png", bomb_png, content_type="image/png"),
+                        csrf=csrf,
+                    )
+                self.assertEqual(resp.status_code, 400, resp.content)
+
+        self.assertEqual(warnings.filters, filters_before)
+        self.assertEqual(self._stored_files(), [])
+
+    def test_aud_low_05_middleware_rejects_oversized_and_invalid_content_length_before_multipart_parse(self):
+        client, csrf = self._staff_client()
+        oversized_len = str(settings.MEDIA_UPLOAD_MAX_BYTES + 256 * 1024)
+
+        with patch(
+            "django.http.multipartparser.MultiPartParser.parse",
+            side_effect=AssertionError("MultiPartParser.parse must not run for oversized Content-Length"),
+        ) as mock_parse:
+            # Oversized authenticated POST is rejected with 413 before CsrfViewMiddleware / MultiPartParser
+            resp_413 = client.post(
+                self.UPLOAD_URL,
+                data=b"x",
+                content_type="multipart/form-data; boundary=----sinadia",
+                HTTP_X_CSRFTOKEN=csrf,
+                CONTENT_LENGTH=oversized_len,
+            )
+            self.assertEqual(resp_413.status_code, 413, resp_413.content)
+            self.assertIn("no-store", resp_413["Cache-Control"])
+            self.assertIn("file", resp_413.json())
+
+            # Oversized unauthenticated POST without CSRF is also stopped before multipart buffering
+            anon_client = APIClient(enforce_csrf_checks=True)
+            resp_anon_413 = anon_client.post(
+                self.UPLOAD_URL,
+                data=b"x",
+                content_type="multipart/form-data; boundary=----sinadia",
+                CONTENT_LENGTH=oversized_len,
+            )
+            self.assertEqual(resp_anon_413.status_code, 413, resp_anon_413.content)
+
+            # Invalid and negative Content-Length headers return 400 before parsing
+            for bad_len in ("not-a-number", "-5"):
+                with self.subTest(content_length=bad_len):
+                    resp_400 = client.post(
+                        self.UPLOAD_URL,
+                        data=b"x",
+                        content_type="multipart/form-data; boundary=----sinadia",
+                        HTTP_X_CSRFTOKEN=csrf,
+                        CONTENT_LENGTH=bad_len,
+                    )
+                    self.assertEqual(resp_400.status_code, 400, resp_400.content)
+                    self.assertIn("no-store", resp_400["Cache-Control"])
+
+            mock_parse.assert_not_called()
+
+        self.assertEqual(self._stored_files(), [])

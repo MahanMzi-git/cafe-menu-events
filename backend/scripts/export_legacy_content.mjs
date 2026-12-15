@@ -20,6 +20,16 @@ async function readSource(relativePath) {
   return await readFile(resolve(repositoryRoot, relativePath), "utf8");
 }
 
+/**
+ * Compute the canonical cross-platform SHA-256 hex digest for a legacy source
+ * file by normalizing CRLF (`\r\n`) line endings to LF (`\n`) prior to hashing.
+ * Must stay identical to `canonical_source_sha256()` in `import_legacy_content.py`.
+ */
+function canonicalSourceSha256(content) {
+  const normalized = content.replace(/\r\n/g, "\n");
+  return createHash("sha256").update(normalized, "utf8").digest("hex");
+}
+
 async function importTypeScript(relativePath) {
   const source = await readSource(relativePath);
   const output = ts.transpileModule(source, {
@@ -119,7 +129,7 @@ async function main() {
     },
     source_provenance: Object.fromEntries(await Promise.all(sourcePaths.map(async (path, index) => [
       path,
-      createHash("sha256").update([seedSource, menuSource, eventSource, jewelrySource][index]).digest("hex"),
+      canonicalSourceSha256([seedSource, menuSource, eventSource, jewelrySource][index]),
     ]))),
     menu_categories: seed.categories.map((category, position) => ({ ...category, position })),
     menu_items: menuItems,
@@ -134,7 +144,8 @@ async function main() {
 
   const serialized = `${JSON.stringify(snapshot, null, 2)}\n`;
   if (process.argv.includes("--check")) {
-    assert(await readFile(fixturePath, "utf8") === serialized, "Legacy snapshot differs from the current public/admin sources; inspect before regenerating");
+    const existing = (await readFile(fixturePath, "utf8")).replace(/\r\n/g, "\n");
+    assert(existing === serialized, "Legacy snapshot differs from the current public/admin sources; inspect before regenerating");
   } else {
     await writeFile(fixturePath, serialized, "utf8");
   }

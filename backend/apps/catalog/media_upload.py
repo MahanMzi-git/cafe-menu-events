@@ -6,8 +6,9 @@ from dataclasses import dataclass
 import io
 import logging
 from pathlib import PurePosixPath
+import struct
 import uuid
-import warnings
+import zlib
 
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -20,9 +21,25 @@ from rest_framework.throttling import SimpleRateThrottle
 logger = logging.getLogger(__name__)
 
 DEFAULT_MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+MULTIPART_ENVELOPE_OVERHEAD_BYTES = 64 * 1024
 DEFAULT_MAX_DIMENSION = 4096
 DEFAULT_MAX_PIXELS = 16_000_000
 MAX_FILENAME_LENGTH = 255
+
+_PILLOW_DECODE_ERRORS = (
+    UnidentifiedImageError,
+    OSError,
+    SyntaxError,
+    ValueError,
+    struct.error,
+    zlib.error,
+    EOFError,
+    TypeError,
+    KeyError,
+    IndexError,
+    OverflowError,
+    ZeroDivisionError,
+)
 
 
 class MediaUploadError(Exception):
@@ -348,62 +365,61 @@ def validate_and_reencode_image(uploaded_file) -> ProcessedImage:
         raise MediaValidationError("Strict truncated image rejection is required.")
 
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
+        # Pass 1: header inspection, format/dimension validation, and structural verify().
+        # _check_dimensions() enforces <= 4096px and <= 16 MP immediately after header open
+        # without mutating process-global warnings.filters (AUD-LOW-02).
+        with Image.open(io.BytesIO(raw_bytes)) as img_probe:
+            detected_format = (img_probe.format or "").upper()
+            if detected_format != spec.pillow_format:
+                raise MediaValidationError("Image content does not match an allowed format.")
+            if getattr(img_probe, "is_animated", False) or getattr(img_probe, "n_frames", 1) > 1:
+                raise MediaValidationError("Animated images are not supported.")
+            _check_dimensions(*img_probe.size)
+            img_probe.verify()
 
-            # Pass 1: header inspection, format/dimension validation, and structural verify().
-            with Image.open(io.BytesIO(raw_bytes)) as img_probe:
-                detected_format = (img_probe.format or "").upper()
-                if detected_format != spec.pillow_format:
-                    raise MediaValidationError("Image content does not match an allowed format.")
-                if getattr(img_probe, "is_animated", False) or getattr(img_probe, "n_frames", 1) > 1:
-                    raise MediaValidationError("Animated images are not supported.")
-                _check_dimensions(*img_probe.size)
-                img_probe.verify()
+        # Pass 2: full pixel decode, safe orientation transpose, metadata strip, and re-encode.
+        with Image.open(io.BytesIO(raw_bytes)) as img:
+            if (img.format or "").upper() != spec.pillow_format:
+                raise MediaValidationError("Image content does not match an allowed format.")
+            _check_dimensions(*img.size)
+            img.load()
 
-            # Pass 2: full pixel decode, safe orientation transpose, metadata strip, and re-encode.
-            with Image.open(io.BytesIO(raw_bytes)) as img:
-                if (img.format or "").upper() != spec.pillow_format:
-                    raise MediaValidationError("Image content does not match an allowed format.")
-                _check_dimensions(*img.size)
-                img.load()
+            exif_data = img.getexif()
+            orientation = exif_data.get(274) if exif_data else None
+            working = img
+            if isinstance(orientation, int) and orientation in {2, 3, 4, 5, 6, 7, 8}:
+                working = ImageOps.exif_transpose(img)
+                _check_dimensions(*working.size)
 
-                exif_data = img.getexif()
-                orientation = exif_data.get(274) if exif_data else None
-                working = img
-                if orientation in {2, 3, 4, 5, 6, 7, 8}:
-                    working = ImageOps.exif_transpose(img)
-                    _check_dimensions(*working.size)
+            has_alpha = (
+                "A" in working.mode
+                or (working.mode in {"P", "L"} and "transparency" in working.info)
+            )
+            if spec.pillow_format == "JPEG":
+                converted = working.convert("RGB")
+            else:
+                converted = working.convert("RGBA" if has_alpha else "RGB")
 
-                has_alpha = (
-                    "A" in working.mode
-                    or (working.mode in {"P", "L"} and "transparency" in working.info)
-                )
-                if spec.pillow_format == "JPEG":
-                    converted = working.convert("RGB")
-                else:
-                    converted = working.convert("RGBA" if has_alpha else "RGB")
+            # Reconstruct image purely from raw pixel buffer so EXIF, XMP,
+            # ICC profiles, comments, and PNG text chunks are completely stripped.
+            clean_image = Image.frombytes(converted.mode, converted.size, converted.tobytes())
+            width, height = clean_image.size
+            _check_dimensions(width, height)
 
-                # Reconstruct image purely from raw pixel buffer so EXIF, XMP,
-                # ICC profiles, comments, and PNG text chunks are completely stripped.
-                clean_image = Image.frombytes(converted.mode, converted.size, converted.tobytes())
-                width, height = clean_image.size
-                _check_dimensions(width, height)
+            output = io.BytesIO()
+            if spec.pillow_format == "JPEG":
+                clean_image.save(output, format="JPEG", quality=88, optimize=True)
+            elif spec.pillow_format == "PNG":
+                clean_image.save(output, format="PNG", optimize=True)
+            else:
+                clean_image.save(output, format="WEBP", quality=85, method=4)
 
-                output = io.BytesIO()
-                if spec.pillow_format == "JPEG":
-                    clean_image.save(output, format="JPEG", quality=88, optimize=True)
-                elif spec.pillow_format == "PNG":
-                    clean_image.save(output, format="PNG", optimize=True)
-                else:
-                    clean_image.save(output, format="WEBP", quality=85, method=4)
-
-                clean_bytes = output.getvalue()
+            clean_bytes = output.getvalue()
     except MediaUploadError:
         raise
     except (Image.DecompressionBombError, Image.DecompressionBombWarning) as exc:
         raise MediaValidationError("Image dimensions exceed the maximum allowed limit.") from exc
-    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as exc:
+    except _PILLOW_DECODE_ERRORS as exc:
         raise MediaValidationError("Uploaded file is not a valid or readable image.") from exc
 
     if not clean_bytes:
@@ -413,16 +429,14 @@ def validate_and_reencode_image(uploaded_file) -> ProcessedImage:
 
     # Verify the re-encoded image itself decodes cleanly and retains no EXIF tags.
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(io.BytesIO(clean_bytes)) as verified:
-                if (verified.format or "").upper() != spec.pillow_format:
-                    raise MediaValidationError("Re-encoded image format verification failed.")
-                if verified.size != (width, height):
-                    raise MediaValidationError("Re-encoded image dimensions verification failed.")
-                verified.load()
-                if len(verified.getexif()) != 0:
-                    raise MediaValidationError("Image metadata stripping verification failed.")
+        with Image.open(io.BytesIO(clean_bytes)) as verified:
+            if (verified.format or "").upper() != spec.pillow_format:
+                raise MediaValidationError("Re-encoded image format verification failed.")
+            if verified.size != (width, height):
+                raise MediaValidationError("Re-encoded image dimensions verification failed.")
+            verified.load()
+            if len(verified.getexif()) != 0:
+                raise MediaValidationError("Image metadata stripping verification failed.")
     except MediaUploadError:
         raise
     except Exception as exc:

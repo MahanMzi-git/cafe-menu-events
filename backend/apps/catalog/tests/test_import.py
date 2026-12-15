@@ -46,8 +46,44 @@ class SnapshotTests(SimpleTestCase):
         self.assertEqual(importer.validate_snapshot(data), [])
         for relative_path, expected in data["source_provenance"].items():
             with self.subTest(path=relative_path):
-                source = (importer.REPOSITORY_ROOT / relative_path).read_bytes()
-                self.assertEqual(hashlib.sha256(source).hexdigest(), expected)
+                actual = importer.canonical_source_file_sha256(importer.REPOSITORY_ROOT / relative_path)
+                self.assertEqual(actual, expected)
+
+    def test_canonical_source_sha256_normalizes_crlf_and_lf_identically(self):
+        lf_bytes = b'{\n  "title": "\xd8\xb3\xdb\x8c\xd9\x86\xd8\xa7\xd8\xaf\xdb\x8c\xd8\xa7",\n  "price": 190\n}\n'
+        crlf_bytes = lf_bytes.replace(b"\n", b"\r\n")
+        self.assertEqual(
+            importer.canonical_source_sha256(lf_bytes),
+            importer.canonical_source_sha256(crlf_bytes),
+        )
+        self.assertEqual(
+            importer.canonical_source_sha256(lf_bytes.decode("utf-8")),
+            importer.canonical_source_sha256(crlf_bytes.decode("utf-8")),
+        )
+        self.assertEqual(
+            importer.canonical_source_sha256(crlf_bytes),
+            hashlib.sha256(lf_bytes).hexdigest(),
+        )
+
+    def test_canonical_source_sha256_detects_real_content_changes(self):
+        original = b'export const price = 190;\n'
+        modified = b'export const price = 195;\n'
+        self.assertNotEqual(
+            importer.canonical_source_sha256(original),
+            importer.canonical_source_sha256(modified),
+        )
+
+    def test_snapshot_source_validation_detects_genuinely_modified_source(self):
+        data = snapshot()
+        relative_path, expected = next(iter(data["source_provenance"].items()))
+        real_bytes = (importer.REPOSITORY_ROOT / relative_path).read_bytes()
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tampered_path = Path(tmpdir) / "tampered.source"
+            tampered_path.write_bytes(real_bytes + b"\n// tampered\n")
+            self.assertNotEqual(
+                importer.canonical_source_file_sha256(tampered_path),
+                expected,
+            )
 
     def test_source_digit_parser_preserves_exact_values_without_scaling_or_rounding(self):
         for value, expected in (("۱۹۰", 190), ("١٩٠", 190), ("۱۹۰٬۰۰۰", 190000), ("190,000", 190000), (0, 0)):
