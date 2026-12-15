@@ -458,3 +458,371 @@ class IdentityAndAuthTests(TestCase):
                 "is_secure": False,
             },
         )
+
+    def test_production_proxy_trust_valid_explicit_configuration_enables_https_awareness(self):
+        env = self._base_production_env()
+        env["DJANGO_TRUSTED_PROXY_COUNT"] = "1"
+        env["DJANGO_TRUST_PROXY_SSL_HEADER"] = "true"
+        code = (
+            "import json, django; django.setup(); "
+            "from django.conf import settings; "
+            "from django.test import RequestFactory; "
+            "rf = RequestFactory(); "
+            "https_req = rf.get('/api/v1/health/live/', HTTP_X_FORWARDED_PROTO='https'); "
+            "http_req = rf.get('/api/v1/health/live/', HTTP_X_FORWARDED_PROTO='http'); "
+            "print(json.dumps({"
+            "'proxy_header': list(settings.SECURE_PROXY_SSL_HEADER) if settings.SECURE_PROXY_SSL_HEADER else None,"
+            "'num_proxies': settings.REST_FRAMEWORK['NUM_PROXIES'],"
+            "'https_is_secure': https_req.is_secure(),"
+            "'http_is_secure': http_req.is_secure(),"
+            "'session_cookie_secure': settings.SESSION_COOKIE_SECURE,"
+            "'csrf_cookie_secure': settings.CSRF_COOKIE_SECURE,"
+            "'ssl_redirect': settings.SECURE_SSL_REDIRECT,"
+            "'hsts': settings.SECURE_HSTS_SECONDS"
+            "}))"
+        )
+        result = self._run_settings_subprocess(code, env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        payload = json.loads(result.stdout.strip())
+        self.assertEqual(
+            payload,
+            {
+                "proxy_header": ["HTTP_X_FORWARDED_PROTO", "https"],
+                "num_proxies": 1,
+                "https_is_secure": True,
+                "http_is_secure": False,
+                "session_cookie_secure": True,
+                "csrf_cookie_secure": True,
+                "ssl_redirect": True,
+                "hsts": 31536000,
+            },
+        )
+
+    def test_production_proxy_trust_incomplete_or_invalid_configuration_fails_safely(self):
+        invalid_cases = [
+            ("ssl_header_without_proxy_count", {"DJANGO_TRUST_PROXY_SSL_HEADER": "true", "DJANGO_TRUSTED_PROXY_COUNT": "0"}, "DJANGO_TRUST_PROXY_SSL_HEADER"),
+            ("ssl_header_with_unset_proxy_count", {"DJANGO_TRUST_PROXY_SSL_HEADER": "true"}, "DJANGO_TRUST_PROXY_SSL_HEADER"),
+            ("invalid_bool_maybe", {"DJANGO_TRUST_PROXY_SSL_HEADER": "maybe", "DJANGO_TRUSTED_PROXY_COUNT": "1"}, "DJANGO_TRUST_PROXY_SSL_HEADER"),
+            ("invalid_bool_numeric", {"DJANGO_TRUST_PROXY_SSL_HEADER": "2", "DJANGO_TRUSTED_PROXY_COUNT": "1"}, "DJANGO_TRUST_PROXY_SSL_HEADER"),
+            ("negative_proxy_count", {"DJANGO_TRUSTED_PROXY_COUNT": "-1"}, "DJANGO_TRUSTED_PROXY_COUNT"),
+            ("non_numeric_proxy_count", {"DJANGO_TRUSTED_PROXY_COUNT": "one"}, "DJANGO_TRUSTED_PROXY_COUNT"),
+        ]
+        for label, overrides, expected_err in invalid_cases:
+            with self.subTest(case=label):
+                env = self._base_production_env()
+                env.pop("DJANGO_TRUSTED_PROXY_COUNT", None)
+                env.pop("DJANGO_TRUST_PROXY_SSL_HEADER", None)
+                env.update(overrides)
+                result = self._run_settings_subprocess("import config.settings.production", env)
+                self.assertNotEqual(result.returncode, 0, f"Expected failure for {label}")
+                self.assertIn(expected_err, result.stderr)
+
+    def test_production_logging_configuration_and_level_validation(self):
+        # Default INFO and explicit WARNING succeed
+        for raw_level, expected_level in ((None, "INFO"), ("warning", "WARNING")):
+            with self.subTest(level=raw_level):
+                env = self._base_production_env()
+                if raw_level is None:
+                    env.pop("DJANGO_LOG_LEVEL", None)
+                else:
+                    env["DJANGO_LOG_LEVEL"] = raw_level
+                code = (
+                    "import json; from config.settings import production as p; "
+                    "print(json.dumps({"
+                    "'root_level': p.LOGGING['root']['level'],"
+                    "'filters': list(p.LOGGING['filters'].keys()),"
+                    "'console_stream': p.LOGGING['handlers']['console']['stream'],"
+                    "'error_stream': p.LOGGING['handlers']['console_errors']['stream']"
+                    "}))"
+                )
+                result = self._run_settings_subprocess(code, env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                payload = json.loads(result.stdout.strip())
+                self.assertEqual(payload["root_level"], expected_level)
+                self.assertIn("redact_sensitive", payload["filters"])
+                self.assertEqual(payload["console_stream"], "ext://sys.stdout")
+                self.assertEqual(payload["error_stream"], "ext://sys.stderr")
+
+        # Production rejects DEBUG and invalid log levels
+        for bad_level in ("DEBUG", "TRACE", "INVALID"):
+            with self.subTest(bad_level=bad_level):
+                env = self._base_production_env()
+                env["DJANGO_LOG_LEVEL"] = bad_level
+                result = self._run_settings_subprocess("import config.settings.production", env)
+                self.assertNotEqual(result.returncode, 0, f"Expected failure for {bad_level}")
+                self.assertIn("DJANGO_LOG_LEVEL", result.stderr)
+
+    def test_sensitive_data_redaction_formatter_masks_messages_dicts_and_tracebacks(self):
+        import logging
+        from config.logging import RedactingFormatter
+
+        formatter = RedactingFormatter("%(levelname)s %(name)s %(message)s")
+        samples = [
+            ("Auth header Authorization: Bearer super-secret-jwt-123 failed", "super-secret-jwt-123"),
+            ("Auth header Authorization: Basic dXNlcjpzZWNyZXRwYXNz failed", "dXNlcjpzZWNyZXRwYXNz"),
+            ("Incoming Cookie: sessionid=abc987xyz; csrftoken=csrf456def", "abc987xyz"),
+            ("Incoming Cookie: sessionid=abc987xyz; csrftoken=csrf456def", "csrf456def"),
+            ("Response Set-Cookie: sessionid=s3cr3t; HttpOnly; Secure", "s3cr3t"),
+            ("Login failed for user=staff password=MySecretPassword99", "MySecretPassword99"),
+            ("Config DJANGO_SECRET_KEY=topsecretvalue1234567890", "topsecretvalue1234567890"),
+            ("Client api_key=sk_live_998877 access_token=atk_1122 refresh_token=rtk_3344", "sk_live_998877"),
+            ("Client api_key=sk_live_998877 access_token=atk_1122 refresh_token=rtk_3344", "atk_1122"),
+            ("Client api_key=sk_live_998877 access_token=atk_1122 refresh_token=rtk_3344", "rtk_3344"),
+        ]
+        for message, secret in samples:
+            with self.subTest(secret=secret):
+                record = logging.LogRecord(
+                    name="apps.accounts",
+                    level=logging.WARNING,
+                    pathname=__file__,
+                    lineno=1,
+                    msg="%s",
+                    args=(message,),
+                    exc_info=None,
+                )
+                rendered = formatter.format(record)
+                self.assertNotIn(secret, rendered)
+                self.assertIn("[REDACTED]", rendered)
+                # Shared LogRecord must not be mutated by formatting
+                self.assertEqual(record.msg, "%s")
+                self.assertEqual(record.args, (message,))
+
+        # Structured dict arguments preserve non-sensitive fields while redacting secrets
+        structured = {
+            "request_id": "req-42",
+            "Authorization": "Basic YWxpOnBhc3M=",
+            "Cookie": "sessionid=dictsess99; csrftoken=dictcsrf88",
+            "password": "DictPassword77",
+            "api_key": "dict-key-55",
+        }
+        dict_record = logging.LogRecord(
+            name="apps.accounts",
+            level=logging.INFO,
+            pathname=__file__,
+            lineno=1,
+            msg="Request payload: %s",
+            args=(structured,),
+            exc_info=None,
+        )
+        dict_rendered = formatter.format(dict_record)
+        self.assertIn("req-42", dict_rendered)
+        for leaked in ("YWxpOnBhc3M=", "dictsess99", "dictcsrf88", "DictPassword77", "dict-key-55"):
+            self.assertNotIn(leaked, dict_rendered)
+
+        # Exception messages & tracebacks redact secrets while preserving diagnostics
+        try:
+            raise RuntimeError("Upstream error with Authorization: Bearer tb-secret-777 and password=TbPassword88")
+        except RuntimeError:
+            import sys
+
+            exc_record = logging.LogRecord(
+                name="django.request",
+                level=logging.ERROR,
+                pathname=__file__,
+                lineno=1,
+                msg="Unhandled failure during login",
+                args=(),
+                exc_info=sys.exc_info(),
+            )
+        exc_rendered = formatter.format(exc_record)
+        self.assertIn("RuntimeError", exc_rendered)
+        self.assertIn("Traceback (most recent call last):", exc_rendered)
+        self.assertIn("Unhandled failure during login", exc_rendered)
+        self.assertNotIn("tb-secret-777", exc_rendered)
+        self.assertNotIn("TbPassword88", exc_rendered)
+        self.assertIn("[REDACTED]", exc_rendered)
+
+        # Full LogRecord field-snapshot non-mutation check (including exc_info & stack_info)
+        try:
+            raise ValueError("Secret cookie Cookie: sessionid=snap999")
+        except ValueError:
+            import sys
+
+            snap_record = logging.LogRecord(
+                name="apps.accounts",
+                level=logging.ERROR,
+                pathname=__file__,
+                lineno=1,
+                msg="Snapshot %s",
+                args=("password=SnapPw123",),
+                exc_info=sys.exc_info(),
+                sinfo="Stack info with Authorization: Bearer stack-secret-456",
+            )
+        before_snapshot = {
+            "msg": snap_record.msg,
+            "args": snap_record.args,
+            "has_message": hasattr(snap_record, "message"),
+            "message": getattr(snap_record, "message", None),
+            "exc_text": snap_record.exc_text,
+            "stack_info": snap_record.stack_info,
+            "has_asctime": hasattr(snap_record, "asctime"),
+        }
+        snap_rendered = formatter.format(snap_record)
+        after_snapshot = {
+            "msg": snap_record.msg,
+            "args": snap_record.args,
+            "has_message": hasattr(snap_record, "message"),
+            "message": getattr(snap_record, "message", None),
+            "exc_text": snap_record.exc_text,
+            "stack_info": snap_record.stack_info,
+            "has_asctime": hasattr(snap_record, "asctime"),
+        }
+        self.assertEqual(before_snapshot, after_snapshot)
+        self.assertIsNone(snap_record.exc_text)
+        self.assertFalse(hasattr(snap_record, "message"))
+        for secret in ("SnapPw123", "snap999", "stack-secret-456"):
+            self.assertNotIn(secret, snap_rendered)
+        self.assertIn("ValueError", snap_rendered)
+
+    def test_gunicorn_configuration_has_conservative_loopback_defaults_and_safe_access_log(self):
+        import io
+        import logging
+        import logging.config
+        import runpy
+
+        backend_dir = Path(__file__).resolve().parents[2]
+        gunicorn_conf = backend_dir / "config" / "gunicorn.conf.py"
+        self.assertTrue(gunicorn_conf.is_file())
+
+        with patch.dict(os.environ, {}, clear=False):
+            for key in (
+                "GUNICORN_BIND",
+                "GUNICORN_WORKERS",
+                "GUNICORN_THREADS",
+                "GUNICORN_TIMEOUT",
+                "GUNICORN_GRACEFUL_TIMEOUT",
+                "GUNICORN_KEEPALIVE",
+                "GUNICORN_MAX_REQUESTS",
+                "GUNICORN_MAX_REQUESTS_JITTER",
+                "GUNICORN_LOG_LEVEL",
+            ):
+                os.environ.pop(key, None)
+            namespace = runpy.run_path(str(gunicorn_conf))
+
+        self.assertEqual(namespace["bind"], "127.0.0.1:8000")
+        self.assertEqual(namespace["forwarded_allow_ips"], "127.0.0.1")
+        self.assertNotEqual(namespace["forwarded_allow_ips"], "*")
+        self.assertEqual(namespace["worker_class"], "gthread")
+        self.assertEqual(namespace["workers"], 2)
+        self.assertEqual(namespace["threads"], 2)
+        self.assertEqual(namespace["timeout"], 60)
+        self.assertEqual(namespace["graceful_timeout"], 30)
+        self.assertEqual(namespace["max_requests"], 500)
+        self.assertEqual(namespace["accesslog"], "-")
+        self.assertEqual(namespace["errorlog"], "-")
+        self.assertNotIn("%(q)s", namespace["access_log_format"])
+        self.assertIs(namespace["preload_app"], False)
+
+        # Gunicorn's independent logconfig_dict loads cleanly and redacts emitted logs
+        logconfig = namespace["logconfig_dict"]
+        self.assertEqual(
+            logconfig["formatters"]["gunicorn_redacting"]["()"],
+            "config.logging.RedactingFormatter",
+        )
+        self.assertIn("gunicorn.error", logconfig["loggers"])
+        self.assertIn("gunicorn.access", logconfig["loggers"])
+        buf = io.StringIO()
+        test_cfg = json.loads(json.dumps(logconfig))
+        test_cfg["handlers"]["gunicorn_error_console"]["stream"] = buf
+        logging.config.dictConfig(test_cfg)
+        logging.getLogger("gunicorn.error").error("Worker failed Authorization: Bearer gunicorn-secret-99")
+        emitted = buf.getvalue()
+        self.assertNotIn("gunicorn-secret-99", emitted)
+        self.assertIn("[REDACTED]", emitted)
+
+        # Strict allowlist: reject wildcards, non-loopback IPs, bad ports, schemes, relative/traversal unix sockets
+        invalid_binds = [
+            "0.0.0.0:8000",
+            "0.0.0.0",
+            "[::]:8000",
+            "::",
+            "*:8000",
+            "localhost:8000",
+            "192.168.1.5:8000",
+            "10.0.0.1:8000",
+            "127.0.0.1:0",
+            "127.0.0.1:65536",
+            "127.0.0.1:abc",
+            "127.0.0.1:",
+            "http://127.0.0.1:8000",
+            "unix:",
+            "unix:relative.sock",
+            "unix:/run/../etc/evil.sock",
+            "127.0.0.1:8000 extra",
+            "   ",
+            " 127.0.0.1:8000",
+            "127.0.0.1:8000 ",
+            " 127.0.0.1:8000 ",
+            "127.0.0.1: 8000",
+            "unix:/run/sinadia/gunicorn.sock ",
+        ]
+        for unsafe_bind in invalid_binds:
+            with self.subTest(unsafe_bind=unsafe_bind):
+                with patch.dict(os.environ, {"GUNICORN_BIND": unsafe_bind}, clear=False):
+                    with self.assertRaises(ValueError):
+                        runpy.run_path(str(gunicorn_conf))
+
+        # Valid loopback TCP boundary ports and absolute Unix socket are accepted
+        valid_binds = [
+            ("", "127.0.0.1:8000"),
+            ("127.0.0.1:1", "127.0.0.1:1"),
+            ("127.0.0.1:65535", "127.0.0.1:65535"),
+            ("[::1]:8000", "[::1]:8000"),
+            ("unix:/run/sinadia/gunicorn.sock", "unix:/run/sinadia/gunicorn.sock"),
+        ]
+        for raw_bind, expected_bind in valid_binds:
+            with self.subTest(valid_bind=raw_bind):
+                with patch.dict(os.environ, {"GUNICORN_BIND": raw_bind}, clear=False):
+                    ns = runpy.run_path(str(gunicorn_conf))
+                    self.assertEqual(ns["bind"], expected_bind)
+
+        # Invalid numeric worker override fails cleanly
+        with patch.dict(os.environ, {"GUNICORN_WORKERS": "0"}, clear=False):
+            with self.assertRaises(ValueError):
+                runpy.run_path(str(gunicorn_conf))
+
+    def test_systemd_gunicorn_unit_and_env_example_security_properties(self):
+        import configparser
+
+        repo_root = Path(__file__).resolve().parents[3]
+        unit_path = repo_root / "deploy" / "systemd" / "sinadia-gunicorn.service"
+        env_example_path = repo_root / "backend" / ".env.example"
+        self.assertTrue(unit_path.is_file())
+        self.assertTrue(env_example_path.is_file())
+
+        parser = configparser.ConfigParser(interpolation=None, strict=False)
+        parser.read(unit_path, encoding="utf-8")
+        for section in ("Unit", "Service", "Install"):
+            self.assertIn(section, parser)
+
+        svc = parser["Service"]
+        self.assertEqual(svc["Type"], "simple")
+        self.assertEqual(svc["User"], "sinadia")
+        self.assertEqual(svc["Group"], "sinadia")
+        self.assertNotEqual(svc["User"], "root")
+        self.assertEqual(svc["WorkingDirectory"], "/opt/sinadia/app/backend")
+        self.assertEqual(svc["EnvironmentFile"], "/etc/sinadia/backend.env")
+        self.assertIn("gunicorn.conf.py", svc["ExecStart"])
+        self.assertIn("config.wsgi:application", svc["ExecStart"])
+        self.assertEqual(svc["Restart"], "on-failure")
+        self.assertEqual(svc["KillSignal"], "SIGTERM")
+        self.assertEqual(svc["StandardOutput"], "journal")
+        self.assertEqual(svc["StandardError"], "journal")
+        self.assertEqual(svc["NoNewPrivileges"], "true")
+        self.assertEqual(svc["PrivateTmp"], "true")
+        self.assertEqual(svc["ProtectSystem"], "strict")
+        self.assertEqual(svc["ProtectHome"], "true")
+        self.assertIn("/var/lib/sinadia/media", svc["ReadWritePaths"])
+        self.assertIn("/var/lib/sinadia/quarantine", svc["ReadWritePaths"])
+
+        unit_text = unit_path.read_text(encoding="utf-8")
+        self.assertNotIn("DJANGO_SECRET_KEY", unit_text)
+        self.assertNotIn("DJANGO_DB_PASSWORD", unit_text)
+
+        env_text = env_example_path.read_text(encoding="utf-8")
+        self.assertIn("DJANGO_DEBUG=false", env_text)
+        self.assertIn("DJANGO_TRUSTED_PROXY_COUNT=0", env_text)
+        self.assertIn("DJANGO_TRUST_PROXY_SSL_HEADER=false", env_text)
+        self.assertIn("DJANGO_LOG_LEVEL=INFO", env_text)
+        self.assertIn("GUNICORN_BIND=127.0.0.1:8000", env_text)
+        self.assertIn("REPLACE_WITH_", env_text)
