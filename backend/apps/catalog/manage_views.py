@@ -1,18 +1,30 @@
 import hashlib
 
-from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.exceptions import RequestDataTooBig, ValidationError as DjangoValidationError
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Max, Prefetch
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
 from rest_framework import status
 from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsStaffUser
+
+from .media_upload import (
+    MediaStorageError,
+    MediaTooLargeError,
+    MediaUploadIPRateThrottle,
+    MediaUploadUserRateThrottle,
+    MediaValidationError,
+    get_max_upload_bytes,
+    process_and_store_uploaded_image,
+)
 
 from .manage_serializers import (
     GalleryReorderSerializer,
@@ -965,3 +977,114 @@ class ManageSiteSettingsView(StaffManagementAPIView):
 
     def put(self, request):
         return self._update(request, partial=False)
+
+
+# ---------------------------------------------------------------------------
+# Secure Media Upload (PR05 / D08)
+# ---------------------------------------------------------------------------
+
+MULTIPART_ENVELOPE_OVERHEAD_BYTES = 64 * 1024
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class ManageMediaUploadView(StaffManagementAPIView):
+    """Staff-only multipart image upload with Pillow validation, sanitization, and local storage."""
+
+    http_method_names = ["post", "options"]
+    parser_classes = [MultiPartParser]
+    throttle_classes = [MediaUploadUserRateThrottle, MediaUploadIPRateThrottle]
+
+    def post(self, request):
+        max_bytes = get_max_upload_bytes()
+        raw_content_length = request.META.get("CONTENT_LENGTH")
+        if raw_content_length not in (None, ""):
+            try:
+                content_length = int(raw_content_length)
+            except (TypeError, ValueError):
+                return Response(
+                    {"detail": "Invalid Content-Length header."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if content_length < 0:
+                return Response(
+                    {"detail": "Invalid Content-Length header."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if content_length > max_bytes + MULTIPART_ENVELOPE_OVERHEAD_BYTES:
+                return Response(
+                    {
+                        "file": ["Image size must not exceed 2 MB."],
+                        "detail": "Image size must not exceed 2 MB.",
+                    },
+                    status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                )
+
+        try:
+            files = request.FILES
+        except RequestDataTooBig:
+            return Response(
+                {
+                    "file": ["Image size must not exceed 2 MB."],
+                    "detail": "Image size must not exceed 2 MB.",
+                },
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+
+        if not files:
+            return Response(
+                {
+                    "file": ["An image file is required."],
+                    "detail": "An image file is required.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if set(files.keys()) != {"file"}:
+            return Response(
+                {
+                    "file": ["Upload the image using the 'file' form field."],
+                    "detail": "Upload the image using the 'file' form field.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        uploaded_files = files.getlist("file")
+        if len(uploaded_files) != 1:
+            return Response(
+                {
+                    "file": ["Upload exactly one image file per request."],
+                    "detail": "Upload exactly one image file per request.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            stored = process_and_store_uploaded_image(uploaded_files[0])
+        except MediaTooLargeError as exc:
+            return Response(
+                {"file": [str(exc)], "detail": str(exc)},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+        except MediaValidationError as exc:
+            return Response(
+                {"file": [str(exc)], "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except MediaStorageError:
+            return Response(
+                {"detail": "Could not store uploaded image."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(
+            {
+                "url": stored.url,
+                "filename": stored.filename,
+                "format": stored.format,
+                "content_type": stored.content_type,
+                "width": stored.width,
+                "height": stored.height,
+                "size_bytes": stored.size_bytes,
+            },
+            status=status.HTTP_201_CREATED,
+        )

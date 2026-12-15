@@ -111,6 +111,23 @@ USE_TZ = True
 
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(os.environ.get("DJANGO_MEDIA_ROOT", str(BASE_DIR / "media")))
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
+
+# Bounded media upload policy (D08 / PR05)
+MEDIA_UPLOAD_MAX_BYTES = 2 * 1024 * 1024
+MEDIA_UPLOAD_MAX_DIMENSION = 4096
+MEDIA_UPLOAD_MAX_PIXELS = 16_000_000
+FILE_UPLOAD_MAX_MEMORY_SIZE = MEDIA_UPLOAD_MAX_BYTES + 65536
+DATA_UPLOAD_MAX_MEMORY_SIZE = MEDIA_UPLOAD_MAX_BYTES + 65536
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CACHES = {
@@ -141,6 +158,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": "5/minute",
         "login_account": "5/minute",
+        "media_upload_user": "20/minute",
+        "media_upload_ip": "30/minute",
     },
 }
 

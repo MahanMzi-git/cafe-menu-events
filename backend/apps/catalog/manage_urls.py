@@ -17,6 +17,7 @@ from .manage_views import (
     ManageGalleryCollectionListCreateView,
     ManageGalleryCollectionReorderView,
     ManageHomepageFavoritesView,
+    ManageMediaUploadView,
     ManageMenuCategoryDetailView,
     ManageMenuCategoryListCreateView,
     ManageMenuCategoryReorderView,
@@ -50,4 +51,5 @@ urlpatterns = [
     path("editorial-blocks/", ManageEditorialBlockListView.as_view(), name="manage-editorial-blocks"),
     path("editorial-blocks/<str:block_key>/", ManageEditorialBlockDetailView.as_view(), name="manage-editorial-block-detail"),
     path("site-settings/", ManageSiteSettingsView.as_view(), name="manage-site-settings"),
+    path("media/upload/", ManageMediaUploadView.as_view(), name="manage-media-upload"),
 ]

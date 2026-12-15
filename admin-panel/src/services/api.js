@@ -85,21 +85,46 @@ export function extractErrorMessage(data, fallback = 'خطا در ارتباط �
 
 export function createAdminApiClient({
   rawBaseUrl = getRawAdminApiBaseUrl(),
-  fetchImpl = (...args) => fetch(...args),
+  fetchImpl = undefined,
+  xhrFactory = undefined,
   onSessionExpired = null,
 } = {}) {
   const baseUrl = resolveSameOriginApiBase(rawBaseUrl);
+  const hasCustomFetch = typeof fetchImpl === 'function';
+  const effectiveFetch = hasCustomFetch ? fetchImpl : (...args) => fetch(...args);
+
+  function mapHttpError(status, data, { suppressExpiryCallback = false } = {}) {
+    if ((status === 401 || status === 403) && !suppressExpiryCallback && typeof onSessionExpired === 'function') {
+      onSessionExpired(status, data);
+    }
+    const fallback =
+      status === 413
+        ? 'حجم تصویر بیش از ۲ مگابایت مجاز است.'
+        : status === 429
+          ? 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.'
+          : status === 401
+            ? 'نام کاربری یا رمز عبور نادرست است.'
+            : status === 403
+              ? 'نشست شما منقضی شده یا دسترسی مجاز نیست.'
+              : 'عملیات با خطا مواجه شد.';
+    return new AdminApiError(extractErrorMessage(data, fallback), {
+      status,
+      data,
+      code: status === 429 ? 'THROTTLED' : status === 413 ? 'PAYLOAD_TOO_LARGE' : 'HTTP_ERROR',
+    });
+  }
 
   async function request(path, { method = 'GET', body = undefined, skipCsrfFetch = false, suppressExpiryCallback = false, signal = undefined } = {}) {
     const upperMethod = method.toUpperCase();
     const isUnsafe = !SAFE_METHODS.has(upperMethod);
+    const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
 
     if (isUnsafe && !skipCsrfFetch && !inMemoryCsrfToken && !readCsrfCookie()) {
       await fetchCsrf();
     }
 
     const headers = { Accept: 'application/json' };
-    if (body !== undefined) {
+    if (body !== undefined && !isFormData) {
       headers['Content-Type'] = 'application/json';
     }
     if (isUnsafe) {
@@ -111,11 +136,11 @@ export function createAdminApiClient({
 
     let response;
     try {
-      response = await fetchImpl(`${baseUrl}${path}`, {
+      response = await effectiveFetch(`${baseUrl}${path}`, {
         method: upperMethod,
         credentials: 'include',
         headers,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
         signal,
       });
     } catch (err) {
@@ -143,25 +168,131 @@ export function createAdminApiClient({
     }
 
     if (!response.ok) {
-      if ((response.status === 401 || response.status === 403) && !suppressExpiryCallback && typeof onSessionExpired === 'function') {
-        onSessionExpired(response.status, data);
-      }
-      const fallback =
-        response.status === 429
-          ? 'تعداد تلاش‌های ورود بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.'
-          : response.status === 401
-            ? 'نام کاربری یا رمز عبور نادرست است.'
-            : response.status === 403
-              ? 'نشست شما منقضی شده یا دسترسی مجاز نیست.'
-              : 'عملیات با خطا مواجه شد.';
-      throw new AdminApiError(extractErrorMessage(data, fallback), {
-        status: response.status,
-        data,
-        code: response.status === 429 ? 'THROTTLED' : 'HTTP_ERROR',
-      });
+      throw mapHttpError(response.status, data, { suppressExpiryCallback });
     }
 
     return data;
+  }
+
+  async function uploadFile(
+    path,
+    file,
+    {
+      fieldName = 'file',
+      onProgress = null,
+      signal = undefined,
+      skipCsrfFetch = false,
+      suppressExpiryCallback = false,
+    } = {}
+  ) {
+    if (!skipCsrfFetch && !inMemoryCsrfToken && !readCsrfCookie()) {
+      await fetchCsrf();
+    }
+
+    const formData = new FormData();
+    formData.append(fieldName, file);
+
+    const canUseXhr =
+      typeof xhrFactory === 'function' ||
+      (typeof onProgress === 'function' && !hasCustomFetch && typeof XMLHttpRequest !== 'undefined');
+
+    if (!canUseXhr) {
+      return request(path, {
+        method: 'POST',
+        body: formData,
+        skipCsrfFetch: true,
+        suppressExpiryCallback,
+        signal,
+      });
+    }
+
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) {
+        reject(new AdminApiError('درخواست لغو شد.', { status: 0, code: 'ABORTED' }));
+        return;
+      }
+
+      const xhr = typeof xhrFactory === 'function' ? xhrFactory() : new XMLHttpRequest();
+      const handleAbort = () => {
+        try {
+          xhr.abort();
+        } catch {
+          // Ignore abort cleanup error
+        }
+      };
+
+      const cleanup = () => {
+        if (signal) {
+          signal.removeEventListener('abort', handleAbort);
+        }
+      };
+
+      if (signal) {
+        signal.addEventListener('abort', handleAbort, { once: true });
+      }
+
+      xhr.open('POST', `${baseUrl}${path}`, true);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('Accept', 'application/json');
+      const token = inMemoryCsrfToken || readCsrfCookie();
+      if (token) {
+        xhr.setRequestHeader('X-CSRFToken', token);
+      }
+
+      if (xhr.upload && typeof onProgress === 'function') {
+        xhr.upload.onprogress = (event) => {
+          if (event.lengthComputable && event.total > 0) {
+            const percent = Math.min(100, Math.max(0, Math.round((event.loaded / event.total) * 100)));
+            onProgress(percent);
+          }
+        };
+      }
+
+      xhr.onload = () => {
+        cleanup();
+        let data = null;
+        const contentType = xhr.getResponseHeader?.('content-type') || '';
+        if (contentType.includes('application/json') && xhr.responseText) {
+          try {
+            data = JSON.parse(xhr.responseText);
+          } catch {
+            data = null;
+          }
+        }
+        if (data && typeof data.csrfToken === 'string' && data.csrfToken) {
+          setInMemoryCsrfToken(data.csrfToken);
+        }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (typeof onProgress === 'function') {
+            onProgress(100);
+          }
+          resolve(data);
+          return;
+        }
+        reject(mapHttpError(xhr.status, data, { suppressExpiryCallback }));
+      };
+
+      xhr.onerror = () => {
+        cleanup();
+        reject(
+          new AdminApiError('ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.', {
+            status: 0,
+            code: 'NETWORK_ERROR',
+          })
+        );
+      };
+
+      xhr.onabort = () => {
+        cleanup();
+        reject(new AdminApiError('درخواست لغو شد.', { status: 0, code: 'ABORTED' }));
+      };
+
+      xhr.send(formData);
+    });
+  }
+
+  async function uploadMedia(file, options = {}) {
+    return uploadFile('/manage/media/upload/', file, options);
   }
 
   async function fetchCsrf() {
@@ -207,6 +338,8 @@ export function createAdminApiClient({
   return {
     baseUrl,
     request,
+    uploadFile,
+    uploadMedia,
     fetchCsrf,
     getMe,
     login,

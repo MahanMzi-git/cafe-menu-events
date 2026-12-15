@@ -482,6 +482,7 @@ export default function App() {
           collections={data.collections}
           onSave={save}
           onClose={() => setModal(null)}
+          onUploadImage={liveMode && apiClient ? (file, opts) => apiClient.uploadMedia(file, opts) : null}
           isLiveMode={liveMode}
           submitting={submitting}
           serverError={modalError}

@@ -2,3 +2,4 @@ Django==5.2.20
 djangorestframework==3.18.3
 psycopg[binary]==3.3.9
 jdatetime==6.1.1
+Pillow==13.0.0

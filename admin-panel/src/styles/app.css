@@ -2416,3 +2416,43 @@ select {
   margin-top: 12px;
   justify-content: center;
 }
+
+/* PR05 Mode B media upload states */
+.upload-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.upload-label.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.upload-label.is-disabled input {
+  cursor: not-allowed;
+}
+
+.upload-progress {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.upload-progress progress {
+  width: 100%;
+  max-width: 240px;
+  height: 8px;
+  accent-color: var(--olive);
+}
+
+.upload-error-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
