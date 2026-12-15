@@ -4,7 +4,7 @@ export const asset = path => path?.startsWith('/assets/') ? `${import.meta.env.B
 export const fa = value => new Intl.NumberFormat(getLanguage() === 'en' ? 'en-US' : 'fa-IR').format(value);
 export const normalize = value => String(value).replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/[\u200c\u064b-\u065f]/g, '').toLowerCase().trim();
 export const digits = value => String(value).replace(/[۰-۹]/g, c => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace(/[٠-٩]/g, c => '٠١٢٣٤٥٦٧٨٩'.indexOf(c));
-export const statusLabel = status => translate(status === 'published' ? 'منتشرشده' : 'پیش‌نویس');
+export const statusLabel = status => translate(status === 'published' ? 'منتشرشده' : status === 'hidden' ? 'پنهان' : 'پیش‌نویس');
 export const nav = [{
   id: 'dashboard',
   label: 'داشبورد',

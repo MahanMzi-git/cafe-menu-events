@@ -20,7 +20,10 @@ export default function RecordEditor({
   collections,
   defaults,
   onSave,
-  onClose
+  onClose,
+  isLiveMode = false,
+  submitting = false,
+  serverError = '',
 }) {
   const {
     t
@@ -37,8 +40,10 @@ export default function RecordEditor({
     audience: 'women',
     status: 'draft',
     date: '',
+    jalaliDate: '',
     dateLabel: '',
     time: '',
+    recurrence: 'once',
     text: '',
     collectionId: '',
     ...defaults,
@@ -93,11 +98,19 @@ export default function RecordEditor({
     if (!form[key].trim()) next[key] = 'این عنوان را وارد کنید.';
     if (type === 'galleryItems' && !collections.some(c => c.id === form.collectionId)) next.collectionId = 'مجموعهٔ این آیتم را انتخاب کنید.';
     if (['categories', 'eventCategories'].includes(type) && categories.some(c => c.id !== item?.id && normalize(c.name) === normalize(form.name))) next.name = 'این نام دسته‌بندی از قبل وجود دارد.';
-    if (type === 'menu' && (!/^\d+(\.\d+)?$/.test(digits(form.price)) || Number(digits(form.price)) <= 0)) next.price = 'یک قیمت بیشتر از صفر بنویسید.';
-    if (type === 'menu' && !categories.some(c => c.id === form.category)) next.category = 'دسته‌بندی را انتخاب کنید.';
-    if (type === 'events' && !eventCategories.some(c => c.id === form.category)) next.category = 'دسته‌بندی رویداد را انتخاب کنید.';
-    if (type === 'events' && !form.dateLabel.trim() && !form.date) next.dateLabel = 'برچسب تاریخ یا تاریخ دقیق را وارد کنید.';
-    if (type === 'events' && !form.time) next.time = 'ساعت رویداد را وارد کنید.';
+    if (type === 'menu') {
+      const normalizedPrice = digits(form.price).replace(/[,٬\s]/g, '');
+      if (isLiveMode) {
+        if (!/^\d+$/.test(normalizedPrice) || Number(normalizedPrice) < 0) next.price = 'قیمت را به صورت عدد صحیح تومان (مثلاً 190000) وارد کنید.';
+      } else if (!/^\d+(\.\d+)?$/.test(normalizedPrice) || Number(normalizedPrice) <= 0) {
+        next.price = 'یک قیمت بیشتر از صفر بنویسید.';
+      }
+    }
+    if (type === 'menu' && !categories.some(c => String(c.id) === String(form.category))) next.category = 'دسته‌بندی را انتخاب کنید.';
+    if (type === 'events' && !eventCategories.some(c => String(c.id) === String(form.category))) next.category = 'دسته‌بندی رویداد را انتخاب کنید.';
+    if (type === 'events' && isLiveMode && !item && !form.date && !String(form.jalaliDate || '').trim()) next.jalaliDate = 'تاریخ شمسی (مثلاً 1405-09-25) یا تاریخ میلادی را وارد کنید.';
+    if (type === 'events' && !isLiveMode && !form.dateLabel.trim() && !form.date) next.dateLabel = 'برچسب تاریخ یا تاریخ دقیق را وارد کنید.';
+    if (type === 'events' && !isLiveMode && !form.time) next.time = 'ساعت رویداد را وارد کنید.';
     if (type === 'content' && !form.text.trim()) next.text = 'متن این بخش را وارد کنید.';
     setErrors(next);
     if (Object.keys(next).length) {
@@ -114,23 +127,26 @@ export default function RecordEditor({
     }).format(new Date(`${form.date}T12:00:00`));
     onSave(record);
   }
-  return <Modal title={`${item ? t("ویرایش") : t("افزودن")} ${t(labels[type])}`} onClose={onClose} small={['categories', 'eventCategories'].includes(type)}><form className="record-form" onSubmit={submit} ref={formRef} noValidate><p className="form-note">{t("تغییرات این فرم فقط در نسخهٔ نمایشی اعمال می‌شوند.")}</p><div className="form-fields">
+  return <Modal title={`${item ? t("ویرایش") : t("افزودن")} ${t(labels[type])}`} onClose={onClose} small={['categories', 'eventCategories'].includes(type)}><form className="record-form" onSubmit={submit} ref={formRef} noValidate><p className="form-note">{isLiveMode ? t("تغییرات مستقیماً در پایگاه‌داده سینادیا ذخیره می‌شوند.") : t("تغییرات این فرم فقط در نسخهٔ نمایشی اعمال می‌شوند.")}</p>{serverError && <p className="field-error" role="alert">{t(serverError)}</p>}<div className="form-fields">
     {field(namedTitle ? 'title' : 'name', type === 'content' ? t("عنوان بخش") : t("نام"), {
           wide: true
         })}
-    {type === 'menu' && <><label className="field">{t("دسته‌بندی")}<select value={form.category} name="category" onChange={e => set('category', e.target.value)} aria-invalid={!!errors.category}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>{errors.category && <small className="field-error">{t(errors.category)}</small>}</label>{field('price', t("قیمت، مطابق مقدار منبع"), {
-            inputMode: 'decimal'
-          })}<p className="full-field field-help">{t("مقدار فعلی منبع حفظ می‌شود. مقیاس قیمت‌ها پیش از اتصال باید تأیید شود.")}</p></>}
+    {type === 'menu' && <><label className="field">{t("دسته‌بندی")}<select value={form.category} name="category" onChange={e => set('category', e.target.value)} aria-invalid={!!errors.category}>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>{errors.category && <small className="field-error">{t(errors.category)}</small>}</label>{field('price', isLiveMode ? t("قیمت (تومان، عدد صحیح)") : t("قیمت، مطابق مقدار منبع"), {
+            inputMode: isLiveMode ? 'numeric' : 'decimal',
+            dir: 'ltr'
+          })}<p className="full-field field-help">{isLiveMode ? t("مبلغ به تومان کامل ذخیره می‌شود (مثلاً 190000).") : t("مقدار فعلی منبع حفظ می‌شود. مقیاس قیمت‌ها پیش از اتصال باید تأیید شود.")}</p></>}
     {type === 'events' && <><label className="field">{t("دسته‌بندی")}<select aria-label={t("دسته‌بندی رویداد")} name="category" value={form.category} onChange={e => set('category', e.target.value)} aria-invalid={!!errors.category} aria-describedby={errors.category ? 'error-category' : undefined}><option value="">{t("انتخاب دسته‌بندی")}</option>{eventCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>{errors.category && <small className="field-error" id="error-category">{t(errors.category)}</small>}</label>{field('time', t("ساعت رویداد"), {
             type: 'time',
             dir: 'ltr'
-          })}{field('dateLabel', t("برچسب تاریخ"), {
+          })}{isLiveMode && !item && <>{field('jalaliDate', t("تاریخ شمسی (YYYY-MM-DD)"), {
+            dir: 'ltr'
+          })}<label className="field">{t("تکرار")}<select name="recurrence" value={form.recurrence || 'once'} onChange={e => set('recurrence', e.target.value)}><option value="once">{t("یک‌باره")}</option><option value="weekly">{t("هفتگی")}</option></select></label></>}{!isLiveMode && field('dateLabel', t("برچسب تاریخ"), {
             wide: true
-          })}{field('date', t("تاریخ دقیق، در صورت تأیید"), {
+          })}{(!isLiveMode || !item) && field('date', t("تاریخ دقیق، در صورت تأیید"), {
             type: 'date',
             dir: 'ltr',
             wide: true
-          })}<p className="full-field field-help">{t("برچسب‌های فعلی سال ندارند. تاریخ دقیق در این پیش‌نمایش اختیاری است.")}</p></>}
+          })}<p className="full-field field-help">{isLiveMode ? t("تقویم اصلی شمسی (Asia/Tehran) است. برای رویدادهای قدیمی بدون تاریخ تأییدشده، انتشار عمومی مسدود است.") : t("برچسب‌های فعلی سال ندارند. تاریخ دقیق در این پیش‌نمایش اختیاری است.")}</p></>}
     {type === 'collections' && <>{field('title', t("عنوان مجموعه"), {
             wide: true
           })}<label className="field full-field">{t("مخاطب مجموعه")}<select value={form.audience} onChange={e => set('audience', e.target.value)}><option value="women">{t("زنانه")}</option><option value="men">{t("مردانه")}</option></select></label></>}
@@ -144,12 +160,13 @@ export default function RecordEditor({
           wide: true,
           rows: 6
         })}
-    {['events', 'collections', 'galleryItems'].includes(type) && <label className="field full-field">{t("وضعیت نمایش")}<select value={form.status} onChange={e => set('status', e.target.value)}><option value="draft">{t("پیش‌نویس")}</option><option value="published">{t("منتشرشده")}</option></select></label>}
+    {['events', 'collections', 'galleryItems'].includes(type) && <label className="field full-field">{t("وضعیت نمایش")}<select value={form.status} onChange={e => set('status', e.target.value)}><option value="draft">{t("پیش‌نویس")}</option>{type === 'events' && isLiveMode && <option value="hidden">{t("پنهان")}</option>}<option value="published">{t("منتشرشده")}</option></select></label>}
     {type === 'menu' && <div className="checkbox-fields full-field"><label><input type="checkbox" checked={form.available} onChange={e => set('available', e.target.checked)} />{t("در دسترس")}</label><label><input type="checkbox" checked={form.featured} onChange={e => set('featured', e.target.checked)} />{t("نمایش در منتخب‌ها")}</label></div>}
-    {hasImage && <div className="image-field full-field"><div className="image-preview">{form.image ? <img src={asset(form.image)} alt={t("پیش‌نمایش تصویر انتخابی")} /> : <Icon name="image" size={32} />}</div><div><label className="upload-label">{t("انتخاب تصویر")}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} /></label><small>{t("JPG، PNG یا WebP · تا ۲ مگابایت")}</small>{form.image && <button type="button" className="text-button" onClick={() => {
+    {hasImage && !isLiveMode && <div className="image-field full-field"><div className="image-preview">{form.image ? <img src={asset(form.image)} alt={t("پیش‌نمایش تصویر انتخابی")} /> : <Icon name="image" size={32} />}</div><div><label className="upload-label">{t("انتخاب تصویر")}<input type="file" accept="image/png,image/jpeg,image/webp" onChange={upload} /></label><small>{t("JPG، PNG یا WebP · تا ۲ مگابایت")}</small>{form.image && <button type="button" className="text-button" onClick={() => {
               ++fileVersion.current;
               setReading(false);
               set('image', '');
             }}>{t("حذف تصویر")}</button>}{reading && <p role="status">{t("در حال خواندن تصویر…")}</p>}{imageError && <p className="field-error" role="alert">{t(imageError)}</p>}</div></div>}
-  </div><div className="form-actions"><button className="primary-button" type="submit" disabled={reading}>{t("ذخیره تغییرات")} <Icon name="check" size={18} /></button><button className="secondary-button" type="button" onClick={onClose}>{t("انصراف")}</button></div></form></Modal>;
+    {hasImage && isLiveMode && <p className="full-field field-help">{t("بارگذاری فایل تصویر در فاز بعدی (PR05) اضافه می‌شود؛ مسیر تصویر موجود حفظ می‌گردد.")}</p>}
+  </div><div className="form-actions"><button className="primary-button" type="submit" disabled={reading || submitting}>{submitting ? t("در حال ذخیره…") : t("ذخیره تغییرات")} <Icon name="check" size={18} /></button><button className="secondary-button" type="button" onClick={onClose} disabled={submitting}>{t("انصراف")}</button></div></form></Modal>;
 }

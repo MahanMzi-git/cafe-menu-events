@@ -8,7 +8,10 @@ export default function Shell({
   page,
   go,
   data,
-  openRecord
+  openRecord,
+  authUser = null,
+  isLiveMode = false,
+  onLogout = null,
 }) {
   const {
     t
@@ -54,7 +57,7 @@ export default function Shell({
     <aside className="sidebar" aria-label={t("مدیریت سینادیا")}>
       <a className="brand" href="#/dashboard" aria-label={t("سینادیا، داشبورد")}><img src={asset('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="55" height="55" /><span lang="en" dir="ltr">Sinadia</span><small lang="en" dir="ltr">Café & Events</small></a>
       <nav aria-label={t("فهرست اصلی")}>{nav.map(link)}</nav>
-      <div className="sidebar-bottom"><Icon name="leaf" size={30} /><p>{t("خانه‌ای برای قهوه،")}<br />{t("هنر و کمی ماندن.")}</p><button className="profile-button" onClick={() => go('settings')}><span className="avatar">{t("س")}</span><span>{t("مدیر سینادیا")}<small>{t("تنظیمات مجموعه")}</small></span><Icon name="chevron" size={16} /></button></div>
+      <div className="sidebar-bottom"><Icon name="leaf" size={30} /><p>{t("خانه‌ای برای قهوه،")}<br />{t("هنر و کمی ماندن.")}</p><button className="profile-button" onClick={() => go('settings')}><span className="avatar">{t("س")}</span><span>{authUser?.username || t("مدیر سینادیا")}<small>{isLiveMode ? t("اتصال زنده") : t("تنظیمات مجموعه")}</small></span><Icon name="chevron" size={16} /></button>{isLiveMode && onLogout && <button type="button" className="secondary-button logout-button" onClick={onLogout}>{t("خروج از حساب")}</button>}</div>
     </aside>
     <div className="workspace">
       <header className="topbar" ref={header}>

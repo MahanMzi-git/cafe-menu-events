@@ -39,8 +39,10 @@ class HealthEndpointTests(SimpleTestCase):
         self.assertEqual(response.status_code, 405)
 
     def test_unknown_management_path_is_not_present(self):
-        response = self.client.get("/api/v1/manage/menu-items/")
+        response = self.client.get("/api/v1/manage/nonexistent-resource/")
         self.assertEqual(response.status_code, 404)
+        protected = self.client.get("/api/v1/manage/menu-items/")
+        self.assertEqual(protected.status_code, 403)
 
     def test_unannotated_api_view_uses_deny_by_default_permission(self):
         @api_view(["GET"])

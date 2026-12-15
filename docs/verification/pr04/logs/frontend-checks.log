@@ -1,0 +1,76 @@
+=== tsc --noEmit (exit=0) ===
+npm notice run sinadia-static-site@2.0.0 npx
+npm notice run ^"tsc^" --noEmit
+=== vitest run (exit=0) ===
+npm notice run sinadia-static-site@2.0.0 npx
+npm notice run ^"vitest^" run
+
+[1m[46m RUN [49m[22m [36mv3.2.4 [39m[90mC:/Users/FrsCo/Documents/ChatGPT/sinadia/cafe-menu-events-pr04[39m
+
+ [32m✓[39m tests/styling.test.ts [2m([22m[2m1 test[22m[2m)[22m[32m 9[2mms[22m[39m
+ [32m✓[39m tests/routes.test.ts [2m([22m[2m2 tests[22m[2m)[22m[32m 7[2mms[22m[39m
+ [32m✓[39m tests/content.test.ts [2m([22m[2m6 tests[22m[2m)[22m[32m 12[2mms[22m[39m
+ [32m✓[39m tests/legacy-parity.test.ts [2m([22m[2m3 tests[22m[2m)[22m[32m 258[2mms[22m[39m
+ [32m✓[39m tests/shop-navigation.test.tsx [2m([22m[2m3 tests[22m[2m)[22m[33m 319[2mms[22m[39m
+ [32m✓[39m tests/reservation.test.tsx [2m([22m[2m4 tests[22m[2m)[22m[33m 356[2mms[22m[39m
+ [32m✓[39m tests/events.test.tsx [2m([22m[2m2 tests[22m[2m)[22m[33m 574[2mms[22m[39m
+   [33m[2m✓[22m[39m events visual parity, D04 hiding, and category navigation[2m > [22mpreserves the curved hero and category tabs while hiding the four unconfirmed legacy programs publicly [33m 429[2mms[22m[39m
+ [32m✓[39m tests/navigation.test.ts [2m([22m[2m6 tests[22m[2m)[22m[33m 639[2mms[22m[39m
+ [32m✓[39m tests/playback.test.ts [2m([22m[2m5 tests[22m[2m)[22m[33m 742[2mms[22m[39m
+   [33m[2m✓[22m[39m hero playback preferences and lifecycle[2m > [22mstarts reduced motion paused and preserves deliberate manual playback [33m 360[2mms[22m[39m
+ [32m✓[39m tests/adminPanelMode.test.tsx [2m([22m[2m7 tests[22m[2m)[22m[32m 259[2mms[22m[39m
+ [32m✓[39m tests/api-integration.test.tsx [2m([22m[2m11 tests[22m[2m)[22m[33m 841[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m11 passed[39m[22m[90m (11)[39m
+[2m      Tests [22m [1m[32m50 passed[39m[22m[90m (50)[39m
+[2m   Start at [22m 17:17:59
+[2m   Duration [22m 5.32s[2m (transform 2.32s, setup 0ms, collect 6.18s, tests 4.02s, environment 30.11s, prepare 4.54s)[22m
+
+=== root npm run build (exit=0) ===
+npm notice run sinadia-static-site@2.0.0 build
+npm notice run vite build --configLoader runner
+[36mvite v7.1.12 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 63 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mcafe-menu-events-main/menu.html         [39m[1m[2m  0.46 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+[2mdist/[22m[32mcafe-menu-events-main/index.html        [39m[1m[2m  0.46 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+[2mdist/[22m[32mcafe-menu-events-main/events.html       [39m[1m[2m  0.46 kB[22m[1m[22m[2m │ gzip:  0.31 kB[22m
+[2mdist/[22m[32mmenu.html                               [39m[1m[2m  0.66 kB[22m[1m[22m[2m │ gzip:  0.48 kB[22m
+[2mdist/[22m[32mevents.html                             [39m[1m[2m  0.67 kB[22m[1m[22m[2m │ gzip:  0.49 kB[22m
+[2mdist/[22m[32mevents-curves.html                      [39m[1m[2m  0.67 kB[22m[1m[22m[2m │ gzip:  0.49 kB[22m
+[2mdist/[22m[32mshop.html                               [39m[1m[2m  0.67 kB[22m[1m[22m[2m │ gzip:  0.49 kB[22m
+[2mdist/[22m[32mindex.html                              [39m[1m[2m  1.80 kB[22m[1m[22m[2m │ gzip:  0.98 kB[22m
+[2mdist/[22m[32massets/Rakkas-BCclNr5w.woff2            [39m[1m[2m 47.64 kB[22m[1m[22m
+[2mdist/[22m[32massets/MarkaziText-DgchyVWj.woff2       [39m[1m[2m 73.36 kB[22m[1m[22m
+[2mdist/[22m[32massets/NotoNastaliqUrdu-Dwq0hh_J.woff2  [39m[1m[2m241.08 kB[22m[1m[22m
+[2mdist/[22m[35massets/main-D3T43S5V.css                [39m[1m[2m 72.63 kB[22m[1m[22m[2m │ gzip: 15.41 kB[22m
+[2mdist/[22m[36massets/main-d62enNPz.js                 [39m[1m[2m309.83 kB[22m[1m[22m[2m │ gzip: 94.24 kB[22m
+[32m✓ built in 1.92s[39m
+=== node scripts/check-build.mjs (exit=0) ===
+Verified 5 routes plus 3 nested aliases, 75 unique source media assets, and 109 file references for /
+=== admin-panel Mode A build (exit=0) ===
+npm notice run sinadia-admin-panel@1.0.0 build
+npm notice run vite build --configLoader runner
+[36mvite v7.1.12 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 52 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                 [39m[1m[2m  0.72 kB[22m[1m[22m[2m │ gzip:  0.43 kB[22m
+[2mdist/[22m[35massets/index-CLJPFpBd.css  [39m[1m[2m 42.72 kB[22m[1m[22m[2m │ gzip:  9.46 kB[22m
+[2mdist/[22m[36massets/index-D_c-gejw.js   [39m[1m[2m298.90 kB[22m[1m[22m[2m │ gzip: 89.10 kB[22m
+[32m✓ built in 1.04s[39m
+=== admin-panel Mode B build (exit=0) ===
+npm notice run sinadia-admin-panel@1.0.0 build
+npm notice run vite build --configLoader runner
+[36mvite v7.1.12 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 52 modules transformed.
+rendering chunks...
+computing gzip size...
+[2mdist/[22m[32mindex.html                 [39m[1m[2m  0.72 kB[22m[1m[22m[2m │ gzip:  0.43 kB[22m
+[2mdist/[22m[35massets/index-CLJPFpBd.css  [39m[1m[2m 42.72 kB[22m[1m[22m[2m │ gzip:  9.46 kB[22m
+[2mdist/[22m[36massets/index-CU8_12v9.js   [39m[1m[2m298.93 kB[22m[1m[22m[2m │ gzip: 89.11 kB[22m
+[32m✓ built in 1.09s[39m

@@ -1,5 +1,5 @@
 import { useLanguage } from "./i18n/index.js";
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import seed from './data/seed.json';
 import Shell from './layouts/Shell.jsx';
 import Dashboard from './pages/Dashboard.jsx';
@@ -9,134 +9,554 @@ import Content from './pages/Content.jsx';
 import Settings from './pages/Settings.jsx';
 import RecordEditor from './components/RecordEditor.jsx';
 import CategoryManager from './components/CategoryManager.jsx';
+import LoginView from './components/LoginView.jsx';
 import Modal from './components/Modal.jsx';
 import Icon from './components/Icon.jsx';
 import useRoute from './hooks/useRoute.js';
 import './styles/menu.css';
-import { asset, fa, nav, normalize, statusLabel } from './services/content.js';
+import { asset, nav, normalize, statusLabel } from './services/content.js';
+import {
+  AdminApiError,
+  createAdminApiClient,
+  isLiveBackendMode,
+} from './services/api.js';
+import {
+  archiveOrDeleteAdminRecord,
+  fetchAllAdminData,
+  patchAdminRecord,
+  reorderAdminRecords,
+  saveAdminRecord,
+  saveAdminSiteSettings,
+} from './services/adminAdapter.js';
+
+const EMPTY_ADMIN_DATA = {
+  categories: [],
+  menu: [],
+  favorites: { coffee: [], cold: [], tea: [] },
+  eventCategories: [],
+  events: [],
+  collections: [],
+  galleryItems: [],
+  content: [],
+  settings: { name: '', phone: '', address: '', hours: '', instagram: '' },
+};
+
 export default function App() {
-  const {
-    t,
-    language
-  } = useLanguage();
-  const [data, setData] = useState(() => structuredClone(seed)),
-    [page, go] = useRoute(),
-    [modal, setModal] = useState(null),
-    [toast, setToast] = useState('');
-  const notify = message => setToast(message);
+  const { t, language } = useLanguage();
+  const liveMode = isLiveBackendMode();
+  const [page, go] = useRoute();
+  const [modal, setModal] = useState(null);
+  const [toast, setToast] = useState('');
+
+  // Mode A starts immediately with static seed.json and issues zero API calls.
+  // Mode B starts empty, checks staff session, and never silently falls back to seed.json.
+  const [data, setData] = useState(() => (liveMode ? EMPTY_ADMIN_DATA : structuredClone(seed)));
+  const [authStatus, setAuthStatus] = useState(liveMode ? 'checking' : 'authenticated');
+  const [authUser, setAuthUser] = useState(null);
+  const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  const [loadingData, setLoadingData] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [modalError, setModalError] = useState('');
+
+  // Monotonic session generation + AbortController prevent in-flight fetches
+  // from restoring authenticated data after logout or session expiry (MED-06).
+  const sessionGenRef = useRef(0);
+  const loadAbortRef = useRef(null);
+
+  const notify = (message) => setToast(message);
+
+  const invalidateInFlightLoads = useCallback(() => {
+    sessionGenRef.current += 1;
+    if (loadAbortRef.current) {
+      loadAbortRef.current.abort();
+      loadAbortRef.current = null;
+    }
+  }, []);
+
+  const handleSessionExpired = useCallback(() => {
+    invalidateInFlightLoads();
+    setAuthUser(null);
+    setAuthStatus('unauthenticated');
+    setData(EMPTY_ADMIN_DATA);
+    setLoadingData(false);
+    setLoadError('');
+    setModal(null);
+    setAuthNotice('نشست شما منقضی شده است؛ دوباره وارد شوید.');
+  }, [invalidateInFlightLoads]);
+
+  // Pure derivation — never calls state setters inside useMemo (MED-06).
+  const { apiClient, configError } = useMemo(() => {
+    if (!liveMode) return { apiClient: null, configError: '' };
+    try {
+      return {
+        apiClient: createAdminApiClient({ onSessionExpired: handleSessionExpired }),
+        configError: '',
+      };
+    } catch (err) {
+      return {
+        apiClient: null,
+        configError: err instanceof Error ? err.message : 'پیکربندی آدرس API نامعتبر است.',
+      };
+    }
+  }, [liveMode, handleSessionExpired]);
+
+  const loadLiveData = useCallback(async () => {
+    if (!apiClient) return;
+    if (loadAbortRef.current) {
+      loadAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
+    const requestGen = sessionGenRef.current;
+
+    setLoadingData(true);
+    setLoadError('');
+    try {
+      const next = await fetchAllAdminData(apiClient, { signal: controller.signal });
+      if (requestGen !== sessionGenRef.current || controller.signal.aborted) {
+        return;
+      }
+      setData(next);
+    } catch (err) {
+      if (requestGen !== sessionGenRef.current || controller.signal.aborted) {
+        return;
+      }
+      if (err instanceof AdminApiError && (err.code === 'ABORTED' || err.status === 401 || err.status === 403)) {
+        return;
+      }
+      setLoadError(err instanceof Error ? err.message : 'بارگذاری اطلاعات از سرور ناموفق بود.');
+    } finally {
+      if (requestGen === sessionGenRef.current && !controller.signal.aborted) {
+        setLoadingData(false);
+      }
+    }
+  }, [apiClient]);
+
+  useEffect(() => {
+    return () => {
+      if (loadAbortRef.current) {
+        loadAbortRef.current.abort();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!liveMode || !apiClient) return;
+    let active = true;
+    (async () => {
+      setAuthStatus('checking');
+      try {
+        const res = await apiClient.getMe();
+        if (!active) return;
+        setAuthUser(res?.user || null);
+        setAuthStatus('authenticated');
+        await loadLiveData();
+      } catch (err) {
+        if (!active) return;
+        setAuthUser(null);
+        setAuthStatus('unauthenticated');
+        if (err instanceof AdminApiError && err.status === 0) {
+          setAuthError(err.message);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [liveMode, apiClient, loadLiveData]);
+
   useEffect(() => {
     if (!toast) return;
     const id = setTimeout(() => setToast(''), 4500);
     return () => clearTimeout(id);
   }, [toast]);
+
   useEffect(() => {
     document.title = t("{0} | مدیریت سینادیا", [t(nav.find(n => n.id === page)?.label)]);
-  }, [page, language]);
-  const edit = (type, item, defaults = {}) => setModal({
-    mode: 'edit',
-    type,
-    item,
-    defaults
-  });
-  const details = (type, item) => setModal({
-    mode: 'details',
-    type,
-    item
-  });
-  function patch(type, id, changes) {
-    setData(d => ({
-      ...d,
-      [type]: d[type].map(x => x.id === id ? {
-        ...x,
-        ...changes
-      } : x)
-    }));
-    notify('تغییر در پیش‌نمایش اعمال شد.');
+  }, [page, language, t]);
+
+  async function handleLogin(username, password) {
+    if (!apiClient) return;
+    setAuthBusy(true);
+    setAuthError('');
+    setAuthNotice('');
+    try {
+      const res = await apiClient.login(username, password);
+      setAuthUser(res?.user || null);
+      setAuthStatus('authenticated');
+      await loadLiveData();
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'ورود ناموفق بود.');
+    } finally {
+      setAuthBusy(false);
+    }
   }
-  function move(type, id, direction) {
-    setData(d => {
-      const rows = [...d[type]],
-        index = rows.findIndex(x => x.id === id);
-      const group = type === 'galleryItems' ? 'collectionId' : type === 'collections' ? 'audience' : null;
-      const siblings = group ? rows.map((row, i) => row[group] === rows[index]?.[group] ? i : -1).filter(i => i >= 0) : rows.map((_, i) => i);
-      const target = siblings[siblings.indexOf(index) + direction];
-      if (target === undefined) return d;
-      if (target < 0 || target >= rows.length) return d;
-      [rows[index], rows[target]] = [rows[target], rows[index]];
-      return {
+
+  async function handleLogout() {
+    if (!apiClient) return;
+    invalidateInFlightLoads();
+    try {
+      await apiClient.logout();
+    } catch {
+      // Clear local state regardless of network result
+    } finally {
+      setAuthUser(null);
+      setAuthStatus('unauthenticated');
+      setData(EMPTY_ADMIN_DATA);
+      setLoadingData(false);
+      setLoadError('');
+      setModal(null);
+      setAuthNotice('با موفقیت از حساب مدیریت خارج شدید.');
+    }
+  }
+
+  const edit = (type, item, defaults = {}) => {
+    setModalError('');
+    setModal({ mode: 'edit', type, item, defaults });
+  };
+  const details = (type, item) => {
+    setModalError('');
+    setModal({ mode: 'details', type, item });
+  };
+
+  async function patch(type, id, changes) {
+    if (!liveMode) {
+      setData(d => ({
         ...d,
-        [type]: rows
-      };
-    });
-    notify('ترتیب نمایش تغییر کرد.');
+        [type]: d[type].map(x => x.id === id ? { ...x, ...changes } : x)
+      }));
+      notify('تغییر در پیش‌نمایش اعمال شد.');
+      return;
+    }
+    try {
+      await patchAdminRecord(apiClient, { type, id, changes });
+      await loadLiveData();
+      notify('تغییرات در سرور ذخیره شد.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'ذخیره تغییر ناموفق بود.');
+    }
   }
-  function save(record) {
-    const {
-      type,
-      item
-    } = modal;
+
+  async function move(type, id, direction) {
+    const rows = [...data[type]];
+    const index = rows.findIndex(x => x.id === id);
+    if (index < 0) return;
+    const group = type === 'galleryItems' ? 'collectionId' : type === 'collections' ? 'audience' : null;
+    const siblings = group
+      ? rows.map((row, i) => row[group] === rows[index]?.[group] ? i : -1).filter(i => i >= 0)
+      : rows.map((_, i) => i);
+    const target = siblings[siblings.indexOf(index) + direction];
+    if (target === undefined || target < 0 || target >= rows.length) return;
+
+    const nextRows = [...rows];
+    [nextRows[index], nextRows[target]] = [nextRows[target], nextRows[index]];
+
+    if (!liveMode) {
+      setData(d => ({ ...d, [type]: nextRows }));
+      notify('ترتیب نمایش تغییر کرد.');
+      return;
+    }
+
+    try {
+      const audience = type === 'collections' ? rows[index].audience : null;
+      const orderedIds = type === 'collections'
+        ? nextRows.filter(r => r.audience === audience).map(r => r.id)
+        : nextRows.map(r => r.id);
+      await reorderAdminRecords(apiClient, { type, ids: orderedIds, audience });
+      await loadLiveData();
+      notify('ترتیب نمایش در سرور ذخیره شد.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'تغییر ترتیب ناموفق بود.');
+    }
+  }
+
+  async function save(record) {
+    const { type, item } = modal;
     if (['categories', 'eventCategories'].includes(type) && data[type].some(c => c.id !== item?.id && normalize(c.name) === normalize(record.name))) {
       notify('این نام دسته‌بندی از قبل وجود دارد.');
       return;
     }
-    setData(d => ({
-      ...d,
-      [type]: item ? d[type].map(x => x.id === item.id ? record : x) : [...d[type], {
-        ...record,
-        id: `${type}-${crypto.randomUUID()}`,
-        sortOrder: d[type].length
-      }]
-    }));
-    setModal(null);
-    notify(item ? 'تغییرات در پیش‌نمایش ذخیره شد.' : 'مورد جدید به پیش‌نمایش اضافه شد.');
+
+    if (!liveMode) {
+      setData(d => ({
+        ...d,
+        [type]: item ? d[type].map(x => x.id === item.id ? record : x) : [...d[type], {
+          ...record,
+          id: `${type}-${crypto.randomUUID()}`,
+          sortOrder: d[type].length
+        }]
+      }));
+      setModal(null);
+      notify(item ? 'تغییرات در پیش‌نمایش ذخیره شد.' : 'مورد جدید به پیش‌نمایش اضافه شد.');
+      return;
+    }
+
+    setSubmitting(true);
+    setModalError('');
+    try {
+      await saveAdminRecord(apiClient, {
+        type,
+        item,
+        record,
+        currentFavorites: data.favorites,
+      });
+      await loadLiveData();
+      setModal(null);
+      notify(item ? 'تغییرات در سرور ذخیره شد.' : 'مورد جدید در سرور ثبت شد.');
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : 'ذخیره تغییرات ناموفق بود.');
+    } finally {
+      setSubmitting(false);
+    }
   }
+
   function remove(type, item) {
-    if (type === 'collections' && data.galleryItems.some(i => i.collectionId === item.id)) {
+    if (!liveMode && type === 'collections' && data.galleryItems.some(i => i.collectionId === item.id)) {
       notify('ابتدا آیتم‌های این مجموعه را حذف یا به مجموعهٔ دیگری منتقل کنید.');
       return;
     }
-    if (['categories', 'eventCategories'].includes(type) && data[type === 'categories' ? 'menu' : 'events'].some(m => m.category === item.id)) {
+    if (['categories', 'eventCategories'].includes(type) && data[type === 'categories' ? 'menu' : 'events'].some(m => String(m.category) === String(item.id))) {
       setModal(m => ({
         ...m,
         error: type === 'eventCategories' ? t("ابتدا رویدادهای این دسته را به دستهٔ دیگری منتقل کنید.") : t("ابتدا آیتم‌های این دسته را به دستهٔ دیگری منتقل کنید.")
       }));
       return;
     }
-    setModal({
-      mode: 'delete',
-      type,
-      item
-    });
+    setModalError('');
+    setModal({ mode: 'delete', type, item });
   }
+
+  async function confirmDeleteOrArchive() {
+    const displayItem = modal?.item;
+    if (!displayItem) return;
+
+    if (!liveMode) {
+      setData(d => ({
+        ...d,
+        [modal.type]: d[modal.type].filter(x => x.id !== displayItem.id)
+      }));
+      setModal(null);
+      notify('از پیش‌نمایش حذف شد.');
+      return;
+    }
+
+    setSubmitting(true);
+    setModalError('');
+    try {
+      const result = await archiveOrDeleteAdminRecord(apiClient, {
+        type: modal.type,
+        id: displayItem.id,
+      });
+      await loadLiveData();
+      setModal(null);
+      notify(result?.action === 'archived' ? 'مورد با حفظ سابقه بایگانی/غیرفعال شد.' : 'مورد حذف شد.');
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : 'عملیات انجام نشد.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleSaveSettings(nextSettings) {
+    if (!liveMode) {
+      setData(d => ({ ...d, settings: nextSettings }));
+      notify('اطلاعات مجموعه در پیش‌نمایش ذخیره شد.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await saveAdminSiteSettings(apiClient, nextSettings);
+      await loadLiveData();
+      notify('اطلاعات مجموعه در سرور ذخیره شد.');
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'ذخیره تنظیمات ناموفق بود.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  if (liveMode && configError) {
+    return (
+      <main className="admin-auth-screen" id="main-content" tabIndex="-1">
+        <section className="surface admin-auth-card" role="alert">
+          <h1>{t('خطای پیکربندی پنل مدیریت')}</h1>
+          <p className="field-error">{configError}</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (liveMode && authStatus === 'checking') {
+    return (
+      <main className="admin-auth-screen" id="main-content" tabIndex="-1">
+        <section className="surface admin-auth-card" role="status">
+          <p>{t('در حال بررسی نشست مدیریت…')}</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (liveMode && authStatus !== 'authenticated') {
+    return (
+      <LoginView
+        onLogin={handleLogin}
+        notice={authNotice}
+        busy={authBusy}
+        error={authError}
+      />
+    );
+  }
+
   const displayItem = modal?.item;
   const displayCollection = modal?.type === 'galleryItems' ? data.collections.find(c => c.id === displayItem?.collectionId) : null;
-  return <div className={page === 'collections' ? 'gallery-theme' : page === 'menu' ? 'menu-theme' : undefined}><Shell page={page} go={go} data={data} openRecord={details}>
-    {page === 'dashboard' && <Dashboard data={data} go={go} openRecord={details} edit={edit} />}
-    {['menu', 'events'].includes(page) && <Management key={page} type={page} data={data} edit={edit} remove={remove} patch={patch} details={details} move={move} manageCategories={() => setModal({
-        mode: 'categories',
-        categoryType: page === 'events' ? 'eventCategories' : 'categories'
-      })} />}
-    {page === 'collections' && <Gallery data={data} edit={edit} remove={remove} patch={patch} details={details} move={move} />}
-    {page === 'content' && <Content items={data.content} edit={edit} />}
-    {page === 'settings' && <Settings settings={data.settings} save={settings => {
-        setData(d => ({
-          ...d,
-          settings
-        }));
-        notify('اطلاعات مجموعه در پیش‌نمایش ذخیره شد.');
-      }} />}
-  </Shell>
-  {modal?.mode === 'edit' && <RecordEditor key={`${modal.type}-${modal.item?.id || modal.defaults?.collectionId || 'new'}`} type={modal.type} item={modal.item} defaults={modal.defaults} categories={modal.type === 'eventCategories' ? data.eventCategories : data.categories} eventCategories={data.eventCategories} collections={data.collections} onSave={save} onClose={() => setModal(null)} />}
-  {modal?.mode === 'delete' && <Modal title={t("حذف از پیش‌نمایش")} small onClose={() => setModal(null)}><div className="delete-content"><span className="delete-icon"><Icon name="trash" size={28} /></span><p>{t("حذف «{0}»؟", [displayItem.name || displayItem.title])}</p><small>{t("این تغییر فقط در همین نشست است و روی سایت اصلی اثری ندارد.")}</small><div className="form-actions"><button className="danger-button" onClick={() => {
-            setData(d => ({
-              ...d,
-              [modal.type]: d[modal.type].filter(x => x.id !== displayItem.id)
-            }));
-            setModal(null);
-            notify('از پیش‌نمایش حذف شد.');
-          }}>{t("حذف مورد")}</button><button className="secondary-button" onClick={() => setModal(null)}>{t("انصراف")}</button></div></div></Modal>}
-  {modal?.mode === 'details' && <Modal title={displayItem.name || displayItem.title} onClose={() => setModal(null)}><div className="detail-content">{displayItem.image && <img className="detail-image" src={asset(displayItem.image)} alt={displayItem.alt || displayItem.name || displayItem.title} />}<p>{displayItem.description || displayItem.text || t("توضیحی برای این آیتم در منبع ثبت نشده است.")}</p>{modal.type === 'galleryItems' && displayCollection && <dl><div><dt>{t("بخش")}</dt><dd>{displayCollection.audience === 'women' ? t("زنانه") : t("مردانه")}</dd></div><div><dt>{t("مجموعه")}</dt><dd>{displayCollection.name}</dd></div></dl>}{modal.type === 'menu' && <dl><div><dt>{t("دسته‌بندی")}</dt><dd>{data.categories.find(c => c.id === displayItem.category)?.name}</dd></div><div><dt>{t("قیمت منبع")}</dt><dd><bdi>{displayItem.price}</bdi></dd></div><div><dt>{t("دسترسی نمایشی")}</dt><dd>{displayItem.available ? t("در دسترس") : t("ناموجود")}</dd></div></dl>}{modal.type === 'events' && <dl><div><dt>{t("تاریخ منبع")}</dt><dd>{displayItem.dateLabel}</dd></div><div><dt>{t("ساعت")}</dt><dd><bdi>{displayItem.time}</bdi></dd></div><div><dt>{t("تاریخ دقیق")}</dt><dd>{displayItem.date || t("سال در منبع مشخص نشده")}</dd></div></dl>}{displayItem.status && <p className="badge">{statusLabel(displayItem.status)}</p>}<p className="form-note">{t("اطلاعات این پنجره از پیش‌نمایش محلی است.")}</p><button className="primary-button" onClick={() => edit(modal.type, displayItem)}>{t("ویرایش")} <Icon name="edit" size={17} /></button></div></Modal>}
-  {modal?.mode === 'categories' && <CategoryManager categoryType={modal.categoryType || 'categories'} categories={data[modal.categoryType || 'categories']} records={data[modal.categoryType === 'eventCategories' ? 'events' : 'menu']} error={modal.error} edit={edit} remove={remove} move={move} onClose={() => setModal(null)} />}
-  <div className={`toast ${toast ? 'visible' : ''}`} role="status" aria-live="polite">{toast && <><Icon name="check" size={19} />{t(toast)}<button aria-label={t("بستن پیام")} onClick={() => setToast('')}><Icon name="close" size={16} /></button></>}</div>
-  </div>;
+
+  return (
+    <div className={page === 'collections' ? 'gallery-theme' : page === 'menu' ? 'menu-theme' : undefined}>
+      <Shell
+        page={page}
+        go={go}
+        data={data}
+        openRecord={details}
+        authUser={authUser}
+        isLiveMode={liveMode}
+        onLogout={liveMode ? handleLogout : null}
+      >
+        {liveMode && loadingData && (
+          <div className="surface admin-status-banner" role="status">
+            <p>{t('در حال بارگذاری اطلاعات زنده از سرور…')}</p>
+          </div>
+        )}
+        {liveMode && loadError && (
+          <div className="surface admin-status-banner admin-status-error" role="alert">
+            <p>{loadError}</p>
+            <button type="button" className="secondary-button" onClick={loadLiveData}>
+              {t('تلاش مجدد')}
+            </button>
+          </div>
+        )}
+        {(!liveMode || (!loadingData && !loadError)) && (
+          <>
+            {page === 'dashboard' && <Dashboard data={data} go={go} openRecord={details} edit={edit} />}
+            {['menu', 'events'].includes(page) && (
+              <Management
+                key={page}
+                type={page}
+                data={data}
+                edit={edit}
+                remove={remove}
+                patch={patch}
+                details={details}
+                move={move}
+                manageCategories={() => setModal({
+                  mode: 'categories',
+                  categoryType: page === 'events' ? 'eventCategories' : 'categories'
+                })}
+              />
+            )}
+            {page === 'collections' && <Gallery data={data} edit={edit} remove={remove} patch={patch} details={details} move={move} />}
+            {page === 'content' && <Content items={data.content} edit={edit} />}
+            {page === 'settings' && (
+              <Settings
+                settings={data.settings}
+                save={handleSaveSettings}
+                isLiveMode={liveMode}
+                saving={submitting}
+              />
+            )}
+          </>
+        )}
+      </Shell>
+
+      {modal?.mode === 'edit' && (
+        <RecordEditor
+          key={`${modal.type}-${modal.item?.id || modal.defaults?.collectionId || 'new'}`}
+          type={modal.type}
+          item={modal.item}
+          defaults={modal.defaults}
+          categories={modal.type === 'eventCategories' ? data.eventCategories : data.categories}
+          eventCategories={data.eventCategories}
+          collections={data.collections}
+          onSave={save}
+          onClose={() => setModal(null)}
+          isLiveMode={liveMode}
+          submitting={submitting}
+          serverError={modalError}
+        />
+      )}
+
+      {modal?.mode === 'delete' && (
+        <Modal title={liveMode ? t("بایگانی / حذف مورد") : t("حذف از پیش‌نمایش")} small onClose={() => setModal(null)}>
+          <div className="delete-content">
+            <span className="delete-icon"><Icon name="trash" size={28} /></span>
+            <p>{liveMode ? t("بایگانی یا حذف «{0}»؟", [displayItem.name || displayItem.title]) : t("حذف «{0}»؟", [displayItem.name || displayItem.title])}</p>
+            <small>{liveMode ? t("مطابق سیاست حفظ سابقه، آیتم‌های منو، رویدادها و مجموعه‌ها به جای حذف فیزیکی بایگانی یا پنهان می‌شوند.") : t("این تغییر فقط در همین نشست است و روی سایت اصلی اثری ندارد.")}</small>
+            {modalError && <p className="field-error" role="alert">{modalError}</p>}
+            <div className="form-actions">
+              <button className="danger-button" disabled={submitting} onClick={confirmDeleteOrArchive}>
+                {submitting ? t("در حال انجام…") : liveMode ? t("تأیید بایگانی / حذف") : t("حذف مورد")}
+              </button>
+              <button className="secondary-button" disabled={submitting} onClick={() => setModal(null)}>
+                {t("انصراف")}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {modal?.mode === 'details' && (
+        <Modal title={displayItem.name || displayItem.title} onClose={() => setModal(null)}>
+          <div className="detail-content">
+            {displayItem.image && <img className="detail-image" src={asset(displayItem.image)} alt={displayItem.alt || displayItem.name || displayItem.title} />}
+            <p>{displayItem.description || displayItem.text || t("توضیحی برای این آیتم در منبع ثبت نشده است.")}</p>
+            {modal.type === 'galleryItems' && displayCollection && (
+              <dl>
+                <div><dt>{t("بخش")}</dt><dd>{displayCollection.audience === 'women' ? t("زنانه") : t("مردانه")}</dd></div>
+                <div><dt>{t("مجموعه")}</dt><dd>{displayCollection.name}</dd></div>
+              </dl>
+            )}
+            {modal.type === 'menu' && (
+              <dl>
+                <div><dt>{t("دسته‌بندی")}</dt><dd>{data.categories.find(c => String(c.id) === String(displayItem.category))?.name}</dd></div>
+                <div><dt>{liveMode ? t("قیمت (تومان)") : t("قیمت منبع")}</dt><dd><bdi>{displayItem.price}</bdi></dd></div>
+                <div><dt>{t("دسترسی نمایشی")}</dt><dd>{displayItem.available ? t("در دسترس") : t("ناموجود")}</dd></div>
+              </dl>
+            )}
+            {modal.type === 'events' && (
+              <dl>
+                <div><dt>{t("تاریخ منبع")}</dt><dd>{displayItem.dateLabel}</dd></div>
+                <div><dt>{t("ساعت")}</dt><dd><bdi>{displayItem.time}</bdi></dd></div>
+                <div><dt>{t("تاریخ دقیق")}</dt><dd>{displayItem.jalaliDate || displayItem.date || t("سال در منبع مشخص نشده")}</dd></div>
+              </dl>
+            )}
+            {displayItem.status && <p className="badge">{statusLabel(displayItem.status)}</p>}
+            <p className="form-note">{liveMode ? t("اطلاعات زنده از سرور سینادیا.") : t("اطلاعات این پنجره از پیش‌نمایش محلی است.")}</p>
+            <button className="primary-button" onClick={() => edit(modal.type, displayItem)}>
+              {t("ویرایش")} <Icon name="edit" size={17} />
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {modal?.mode === 'categories' && (
+        <CategoryManager
+          categoryType={modal.categoryType || 'categories'}
+          categories={data[modal.categoryType || 'categories']}
+          records={data[modal.categoryType === 'eventCategories' ? 'events' : 'menu']}
+          error={modal.error}
+          edit={edit}
+          remove={remove}
+          move={move}
+          onClose={() => setModal(null)}
+        />
+      )}
+
+      <div className={`toast ${toast ? 'visible' : ''}`} role="status" aria-live="polite">
+        {toast && <><Icon name="check" size={19} />{t(toast)}<button aria-label={t("بستن پیام")} onClick={() => setToast('')}><Icon name="close" size={16} /></button></>}
+      </div>
+    </div>
+  );
 }
