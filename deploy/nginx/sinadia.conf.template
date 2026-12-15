@@ -160,8 +160,8 @@ server {
     location / {
         root /var/www/sinadia/public;
         index index.html;
-        # Intentional HTTP 404 for unknown paths (never returns index.html for missing assets).
-        try_files $uri $uri/ =404;
+        # Public React BrowserRouter SPA fallback (hashed /assets/* remains strict =404 above).
+        try_files $uri $uri/ /index.html;
         include /etc/nginx/snippets/sinadia-security-headers.conf;
         add_header Cache-Control "no-cache" always;
     }

@@ -886,10 +886,16 @@ class IdentityAndAuthTests(TestCase):
         active_proxy = "\n".join(line for line in proxy.splitlines() if not line.lstrip().startswith("#"))
 
         # 1. Root-based Admin SPA layout (zero alias directives anywhere in site template)
+        #    and Public SPA fallback on / while keeping /assets/ and /admin/assets/ strict =404.
         self.assertNotIn("alias ", active_conf)
         self.assertIn("root /var/www/sinadia/admin-site;", active_conf)
         self.assertIn("try_files $uri $uri/ /admin/index.html;", active_conf)
         self.assertIn("location /admin/assets/", active_conf)
+        self.assertIn("location /assets/", active_conf)
+        self.assertIn("try_files $uri $uri/ /index.html;", active_conf)
+        self.assertNotIn("try_files $uri $uri/ =404;", active_conf)
+        self.assertIn("location /api/ {", active_conf)
+        self.assertIn("proxy_pass http://127.0.0.1:8000;", active_conf)
 
         # 2. No ^~ prefix blocks on static/admin/media that would bypass dotfile regex
         for unsafe_prefix in ("location ^~ /admin", "location ^~ /assets", "location ^~ /media"):
@@ -994,13 +1000,28 @@ class IdentityAndAuthTests(TestCase):
         raise AssertionError("No usable bash binary found to execute Phase 7.2 shell safety tests")
 
     @staticmethod
-    def _to_posix_path(p: Path) -> str:
-        raw = str(p.resolve())
+    def _to_posix_path(p: Path | str) -> str:
+        # Preserve lexical path and symlink components; never dereference symlinks
+        # with Path.resolve() or os.path.realpath().
+        raw = os.fspath(p)
+        if not os.path.isabs(raw):
+            raw = os.path.join(os.getcwd(), raw)
         if os.name == "nt" and len(raw) >= 2 and raw[1] == ":":
             drive = raw[0].lower()
             rest = raw[2:].replace("\\", "/")
             return f"/{drive}{rest}"
         return raw
+
+    @staticmethod
+    def _sandbox_tmp_parent(repo_root: Path) -> Path:
+        # On POSIX (e.g., GitHub Actions ubuntu-latest where repo_root is under /home/runner),
+        # use /tmp so test sandboxes live outside home directories. On Windows, keep inside
+        # the workspace drive where free space is guaranteed.
+        if os.name != "nt" and Path("/tmp").is_dir():
+            return Path("/tmp")
+        tmp_base = repo_root / ".tmp-playwright-results"
+        tmp_base.mkdir(parents=True, exist_ok=True)
+        return tmp_base
 
     def _run_bash(self, args: list[str], env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
         merged_env = os.environ.copy()
@@ -1040,8 +1061,7 @@ class IdentityAndAuthTests(TestCase):
             self.assertNotEqual(res.returncode, 0, f"Expected failure for malicious override {bad_env}")
             self.assertIn("ERROR:", res.stderr)
 
-        tmp_base = repo_root / ".tmp-playwright-results"
-        tmp_base.mkdir(parents=True, exist_ok=True)
+        tmp_base = self._sandbox_tmp_parent(repo_root)
         with tempfile.TemporaryDirectory(prefix="sinadia-prep-test-", dir=tmp_base) as tmp_str:
             tmp_root = Path(tmp_str)
             outside = tmp_root / "outside-target"
@@ -1055,6 +1075,8 @@ class IdentityAndAuthTests(TestCase):
             (sym_parent_sandbox / "etc" / "sinadia").mkdir(parents=True)
             env_file_1 = sym_parent_sandbox / "etc" / "sinadia" / "backend.env"
             env_file_1.write_text("DJANGO_SECRET_KEY=NEVER_PRINT_THIS\n", encoding="utf-8")
+            if os.name != "nt":
+                os.chmod(env_file_1, 0o600)
             mk_sym = self._run_bash(
                 [
                     "-c",
@@ -1125,7 +1147,7 @@ class IdentityAndAuthTests(TestCase):
         repo_root = Path(__file__).resolve().parents[3]
         build_sh = self._to_posix_path(repo_root / "deploy" / "scripts" / "build_production_frontend.sh")
 
-        # 1. System directories, repo root, parent directory, and HOME must be rejected immediately.
+        # 1. System directories, repo root, parent directory, /root/*, and /home/* must be rejected immediately.
         unsafe_static_paths = [
             "/",
             "/etc",
@@ -1134,6 +1156,9 @@ class IdentityAndAuthTests(TestCase):
             "/var/lib",
             "/var/www",
             "/home/victim",
+            "/root",
+            "/root/evil",
+            "/root/.tmp-prod-www",
             self._to_posix_path(repo_root),
             self._to_posix_path(repo_root.parent),
         ]
@@ -1141,11 +1166,14 @@ class IdentityAndAuthTests(TestCase):
             res = self._run_bash([build_sh, bad_path])
             self.assertNotEqual(res.returncode, 0, f"Expected rejection for unsafe OUTPUT_ROOT={bad_path}")
             self.assertIn("ERROR:", res.stderr)
+            if bad_path == "/home/victim":
+                self.assertIn("refusing home directory output_root", res.stderr.lower())
+            elif bad_path.startswith("/root/"):
+                self.assertIn("refusing root home directory output_root", res.stderr.lower())
 
-        # 2. Outside directory, symlinked OUTPUT_ROOT, and symlinked public/ child must all fail
+        # 2. Outside directory, symlinked OUTPUT_ROOT, and symlinked generated children must all fail
         #    WITHOUT deleting or modifying sentinel files outside the approved area.
-        tmp_base = repo_root / ".tmp-playwright-results"
-        tmp_base.mkdir(parents=True, exist_ok=True)
+        tmp_base = self._sandbox_tmp_parent(repo_root)
         approved_local_root = repo_root / ".tmp-prod-www"
         approved_local_root.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="sinadia-build-outside-", dir=tmp_base) as outside_str:
@@ -1158,7 +1186,7 @@ class IdentityAndAuthTests(TestCase):
             # 2a. Arbitrary directory outside approved roots
             res_outside = self._run_bash([build_sh, self._to_posix_path(outside_dir)])
             self.assertNotEqual(res_outside.returncode, 0)
-            self.assertIn("ERROR:", res_outside.stderr)
+            self.assertIn("outside approved build-output roots", res_outside.stderr.lower())
             self.assertTrue(sentinel.is_file())
             self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
 
@@ -1172,30 +1200,48 @@ class IdentityAndAuthTests(TestCase):
                     ["-c", f'ln -s "{self._to_posix_path(outside_dir)}" "{self._to_posix_path(sym_root)}"']
                 )
                 self.assertEqual(mk1.returncode, 0, mk1.stderr)
-                res_sym_root = self._run_bash([build_sh, self._to_posix_path(sym_root)])
+                posix_sym_root = self._to_posix_path(sym_root)
+                # Prove _to_posix_path preserves lexical symlink path without dereferencing.
+                self.assertTrue(posix_sym_root.endswith("/test-symlink-escape"))
+                self.assertNotEqual(posix_sym_root, self._to_posix_path(outside_dir))
+                res_sym_root = self._run_bash([build_sh, posix_sym_root])
                 self.assertNotEqual(res_sym_root.returncode, 0)
-                self.assertIn("ERROR:", res_sym_root.stderr)
+                self.assertIn("refusing symlink path component", res_sym_root.stderr.lower())
                 self.assertTrue(sentinel.is_file())
                 self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
             finally:
                 self._run_bash(["-c", f'rm -f "{self._to_posix_path(sym_root)}"'])
 
-            # 2c. Symlinked public/ child inside approved local output root pointing outside
-            child_test_dir = approved_local_root / "test-symlink-child"
-            child_test_dir.mkdir(parents=True, exist_ok=True)
-            sym_child = child_test_dir / "public"
-            try:
-                mk2 = self._run_bash(
-                    ["-c", f'ln -s "{self._to_posix_path(outside_public)}" "{self._to_posix_path(sym_child)}"']
-                )
-                self.assertEqual(mk2.returncode, 0, mk2.stderr)
-                res_sym_child = self._run_bash([build_sh, self._to_posix_path(child_test_dir)])
-                self.assertNotEqual(res_sym_child.returncode, 0)
-                self.assertIn("symlink", res_sym_child.stderr.lower())
-                self.assertTrue(sentinel.is_file())
-                self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
-            finally:
-                self._run_bash(["-c", f'rm -rf "{self._to_posix_path(child_test_dir)}"'])
+            # 2c. Symlinked generated children (public/, admin-site/, admin-site/admin/) inside
+            #     separate temporary directories directly under approved_local_root, pointing to
+            #     outside targets under _sandbox_tmp_parent(repo_root), must be rejected by raw
+            #     symlink-component validation BEFORE canonicalization or cleanup.
+            child_symlink_cases = (
+                ("sinadia-case2c-public-", ("public",)),
+                ("sinadia-case2c-admin-site-", ("admin-site",)),
+                ("sinadia-case2c-admin-nested-", ("admin-site", "admin")),
+            )
+            for prefix, rel_parts in child_symlink_cases:
+                with tempfile.TemporaryDirectory(prefix=prefix, dir=approved_local_root) as case_dir_str:
+                    case_dir = Path(case_dir_str)
+                    sym_path = case_dir.joinpath(*rel_parts)
+                    sym_path.parent.mkdir(parents=True, exist_ok=True)
+                    try:
+                        mk_child = self._run_bash(
+                            ["-c", f'ln -s "{self._to_posix_path(outside_public)}" "{self._to_posix_path(sym_path)}"']
+                        )
+                        self.assertEqual(mk_child.returncode, 0, mk_child.stderr)
+                        res_child = self._run_bash([build_sh, self._to_posix_path(case_dir)])
+                        self.assertNotEqual(res_child.returncode, 0)
+                        stderr_child = res_child.stderr.lower()
+                        self.assertIn("refusing symlink path component", stderr_child)
+                        self.assertNotIn("refusing home directory", stderr_child)
+                        self.assertNotIn("refusing home output_root", stderr_child)
+                        self.assertNotIn("outside approved build-output roots", stderr_child)
+                        self.assertTrue(sentinel.is_file())
+                        self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
+                    finally:
+                        self._run_bash(["-c", f'rm -f "{self._to_posix_path(sym_path)}"'])
 
             # 2d. Symlinked parent inside approved local root pointing outside, with descendant path as OUTPUT_ROOT
             sym_parent_out = approved_local_root / "test-symlink-parent-outside"
@@ -1210,11 +1256,11 @@ class IdentityAndAuthTests(TestCase):
                     ["-c", f'ln -s "{self._to_posix_path(outside_dir)}" "{self._to_posix_path(sym_parent_out)}"']
                 )
                 self.assertEqual(mk3.returncode, 0, mk3.stderr)
-                res_sym_parent_out = self._run_bash(
-                    [build_sh, f"{self._to_posix_path(sym_parent_out)}/nested-child"]
-                )
+                posix_sym_parent_out_desc = self._to_posix_path(sym_parent_out / "nested-child")
+                self.assertTrue(posix_sym_parent_out_desc.endswith("/test-symlink-parent-outside/nested-child"))
+                res_sym_parent_out = self._run_bash([build_sh, posix_sym_parent_out_desc])
                 self.assertNotEqual(res_sym_parent_out.returncode, 0)
-                self.assertIn("symlink", res_sym_parent_out.stderr.lower())
+                self.assertIn("refusing symlink path component", res_sym_parent_out.stderr.lower())
                 self.assertTrue(sentinel.is_file())
                 self.assertEqual(sentinel.read_text(encoding="utf-8"), "DO_NOT_DELETE")
 
@@ -1223,11 +1269,11 @@ class IdentityAndAuthTests(TestCase):
                     ["-c", f'ln -s "{self._to_posix_path(inside_target)}" "{self._to_posix_path(sym_parent_in)}"']
                 )
                 self.assertEqual(mk4.returncode, 0, mk4.stderr)
-                res_sym_parent_in = self._run_bash(
-                    [build_sh, f"{self._to_posix_path(sym_parent_in)}/nested-child"]
-                )
+                posix_sym_parent_in_desc = self._to_posix_path(sym_parent_in / "nested-child")
+                self.assertTrue(posix_sym_parent_in_desc.endswith("/test-symlink-parent-inside/nested-child"))
+                res_sym_parent_in = self._run_bash([build_sh, posix_sym_parent_in_desc])
                 self.assertNotEqual(res_sym_parent_in.returncode, 0)
-                self.assertIn("symlink", res_sym_parent_in.stderr.lower())
+                self.assertIn("refusing symlink path component", res_sym_parent_in.stderr.lower())
                 self.assertTrue(inside_sentinel.is_file())
                 self.assertEqual(inside_sentinel.read_text(encoding="utf-8"), "INSIDE_INTACT")
             finally:
@@ -1238,6 +1284,41 @@ class IdentityAndAuthTests(TestCase):
                         f'&& rm -rf "{self._to_posix_path(inside_target)}"',
                     ]
                 )
+
+            # 2f. Narrow HOME exception: when REPO_ROOT itself resides inside HOME, ONLY
+            #     ${REPO_ROOT}/.tmp-prod-www[/...] passes all path/HOME/allowlist guards
+            #     (stopping later at missing node_modules in this isolated fake repo);
+            #     sibling prefixes, parent dirs, and unrelated HOME paths are still rejected.
+            with tempfile.TemporaryDirectory(prefix="sinadia-home-exc-", dir=tmp_base) as home_sim_str:
+                fake_home = Path(home_sim_str)
+                fake_repo = fake_home / "work" / "repo"
+                fake_script = fake_repo / "deploy" / "scripts" / "build_production_frontend.sh"
+                fake_script.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(repo_root / "deploy" / "scripts" / "build_production_frontend.sh", fake_script)
+                fake_env = {"HOME": self._to_posix_path(fake_home)}
+                fake_build_sh = self._to_posix_path(fake_script)
+
+                # Approved local root inside HOME-hosted repo must pass all path guards.
+                res_ok_guard = self._run_bash(
+                    [fake_build_sh, self._to_posix_path(fake_repo / ".tmp-prod-www")],
+                    env=fake_env,
+                )
+                self.assertNotEqual(res_ok_guard.returncode, 0)
+                self.assertIn("root node_modules missing", res_ok_guard.stderr.lower())
+
+                # Sibling prefix (.tmp-prod-www-evil), unrelated HOME dir, and repo root must be rejected by HOME guard.
+                for rejected_home_path in (
+                    fake_repo / ".tmp-prod-www-evil",
+                    fake_home / "unrelated-dir",
+                    fake_repo,
+                ):
+                    res_rej_home = self._run_bash(
+                        [fake_build_sh, self._to_posix_path(rejected_home_path)],
+                        env=fake_env,
+                    )
+                    self.assertNotEqual(res_rej_home.returncode, 0)
+                    self.assertIn("refusing home output_root outside", res_rej_home.stderr.lower())
+                    self.assertNotIn("root node_modules missing", res_rej_home.stderr.lower())
 
     def test_phase_7_2_validate_nginx_ubuntu_distinguishes_tls_rejection_from_http_444_and_tcp_errors(self):
         repo_root = Path(__file__).resolve().parents[3]

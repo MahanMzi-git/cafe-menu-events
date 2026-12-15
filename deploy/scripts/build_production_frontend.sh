@@ -49,27 +49,54 @@ assert_no_symlink_components() {
   done
 }
 
+RAW_OUTPUT_NORM="${RAW_OUTPUT_ROOT%/}"
 assert_no_symlink_components "${RAW_OUTPUT_ROOT}"
+assert_no_symlink_components "${RAW_OUTPUT_NORM}/public"
+assert_no_symlink_components "${RAW_OUTPUT_NORM}/admin-site"
+assert_no_symlink_components "${RAW_OUTPUT_NORM}/admin-site/admin"
 
 OUTPUT_ROOT="$(realpath -m -- "${RAW_OUTPUT_ROOT}")"
 
-# Reject filesystem roots, system directories, HOME, REPO_ROOT, and ancestors of REPO_ROOT.
+# Reject filesystem roots, system directories, /root/*, /home/* (except the
+# narrow approved local root when REPO_ROOT itself resides inside the current
+# user's HOME), HOME, REPO_ROOT, and ancestors of REPO_ROOT.
 case "${OUTPUT_ROOT}" in
   ""|"/"|"/bin"|"/boot"|"/dev"|"/etc"|"/home"|"/lib"|"/lib64"|"/opt"|"/proc"|"/root"|"/run"|"/sbin"|"/srv"|"/sys"|"/tmp"|"/usr"|"/var"|"/var/lib"|"/var/www")
     echo "ERROR: refusing unsafe system OUTPUT_ROOT: ${OUTPUT_ROOT}" >&2
     exit 1
     ;;
-  "/home/"*|"/root/"*)
-    echo "ERROR: refusing home directory OUTPUT_ROOT: ${OUTPUT_ROOT}" >&2
+  "/root/"*)
+    echo "ERROR: refusing root home directory OUTPUT_ROOT: ${OUTPUT_ROOT}" >&2
     exit 1
     ;;
 esac
 
+HOME_CANON=""
 if [[ -n "${HOME:-}" ]]; then
   HOME_CANON="$(realpath -m -- "${HOME}")"
+fi
+
+# Invariant: /home/* and ${HOME}/* are rejected unless HOME is set, REPO_ROOT
+# itself is strictly inside HOME_CANON, and OUTPUT_ROOT is ${APPROVED_LOCAL_ROOT}
+# or a descendant of it (${REPO_ROOT}/.tmp-prod-www[/...]).
+is_approved_home_local_root() {
+  [[ -n "${HOME_CANON}" ]] \
+    && [[ "${REPO_ROOT_CANON}" == "${HOME_CANON}/"* ]] \
+    && [[ "${OUTPUT_ROOT}" == "${APPROVED_LOCAL_ROOT}" || "${OUTPUT_ROOT}" == "${APPROVED_LOCAL_ROOT}/"* ]]
+}
+
+case "${OUTPUT_ROOT}" in
+  "/home/"*)
+    if ! is_approved_home_local_root; then
+      echo "ERROR: refusing home directory OUTPUT_ROOT: ${OUTPUT_ROOT}" >&2
+      exit 1
+    fi
+    ;;
+esac
+
+if [[ -n "${HOME_CANON}" ]]; then
   if [[ "${OUTPUT_ROOT}" == "${HOME_CANON}" || "${OUTPUT_ROOT}" == "${HOME_CANON}/"* ]]; then
-    # Allow only if REPO_ROOT itself is inside HOME and OUTPUT_ROOT is inside APPROVED_LOCAL_ROOT.
-    if [[ "${OUTPUT_ROOT}" != "${APPROVED_LOCAL_ROOT}" && "${OUTPUT_ROOT}" != "${APPROVED_LOCAL_ROOT}/"* ]]; then
+    if ! is_approved_home_local_root; then
       echo "ERROR: refusing HOME OUTPUT_ROOT outside ${APPROVED_LOCAL_ROOT}: ${OUTPUT_ROOT}" >&2
       exit 1
     fi

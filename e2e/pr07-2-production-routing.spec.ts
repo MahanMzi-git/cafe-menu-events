@@ -169,7 +169,14 @@ test.beforeAll(async () => {
       return;
     }
 
-    // 4. Public /assets/* -> =404
+    // 4. Strict /media/ allowlist (non-matching paths return 404, never index.html)
+    if (pathname.startsWith('/media/')) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+      return;
+    }
+
+    // 5. Public /assets/* -> strict =404 (never falls back to index.html)
     if (pathname.startsWith('/assets/')) {
       const target = safeResolve(PUBLIC_ROOT, pathname);
       if (target && fs.existsSync(target) && fs.statSync(target).isFile()) {
@@ -181,15 +188,14 @@ test.beforeAll(async () => {
       return;
     }
 
-    // 5. Public root & explicit .html pages -> =404 for unknown paths
+    // 6. Public SPA root & client-side routes -> try_files $uri $uri/ /index.html
     const rel = pathname === '/' ? 'index.html' : pathname;
     const target = safeResolve(PUBLIC_ROOT, rel);
     if (target && fs.existsSync(target) && fs.statSync(target).isFile()) {
       sendFile(res, target, 'no-cache');
       return;
     }
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Not Found');
+    sendFile(res, path.join(PUBLIC_ROOT, 'index.html'), 'no-cache');
   });
 
   await new Promise<void>((resolve) => {
@@ -213,9 +219,10 @@ test.afterAll(async () => {
 });
 
 test.describe('PR07 Phase 7.2 — Single-Origin Production Routing & Browser Verification', () => {
-  test('Public homepage, explicit .html routes, hashed assets, 404s, and zero cross-origin API calls', async ({ page, request }) => {
+  test('Public homepage, SPA deep-links + refresh, hashed assets, strict /assets/ 404, API/media isolation, and zero cross-origin calls', async ({ page, request }) => {
     const crossOriginRequests: string[] = [];
     const failedAssets: string[] = [];
+    const loadedPublicAssets: string[] = [];
     page.on('request', (req) => {
       const url = req.url();
       if (/^https?:\/\//i.test(url) && !url.startsWith(origin)) {
@@ -223,8 +230,12 @@ test.describe('PR07 Phase 7.2 — Single-Origin Production Routing & Browser Ver
       }
     });
     page.on('response', (res) => {
-      if (res.url().includes('/assets/') && res.status() >= 400) {
-        failedAssets.push(`${res.status()} ${res.url()}`);
+      if (res.url().includes('/assets/')) {
+        if (res.status() >= 400) {
+          failedAssets.push(`${res.status()} ${res.url()}`);
+        } else if (res.status() === 200) {
+          loadedPublicAssets.push(res.url());
+        }
       }
     });
 
@@ -232,17 +243,34 @@ test.describe('PR07 Phase 7.2 — Single-Origin Production Routing & Browser Ver
     await expect(page).toHaveTitle(/خانه سینادیا/);
     expect(failedAssets).toEqual([]);
     expect(crossOriginRequests).toEqual([]);
+    expect(loadedPublicAssets.some((u) => /\/assets\/main-.*\.js$/.test(u))).toBeTruthy();
+    expect(loadedPublicAssets.some((u) => /\/assets\/main-.*\.css$/.test(u))).toBeTruthy();
 
-    for (const htmlRoute of ['/menu.html', '/events.html', '/shop.html']) {
-      const resp = await page.goto(`${origin}${htmlRoute}`, { waitUntil: 'domcontentloaded' });
-      expect(resp?.status()).toBe(200);
+    // Real router routes (.html entries) AND client-side SPA paths without physical files load & survive refresh
+    for (const spaRoute of ['/menu.html', '/events.html', '/shop.html', '/menu', '/events']) {
+      const resp = await page.goto(`${origin}${spaRoute}`, { waitUntil: 'networkidle' });
+      expect(resp?.status(), `Direct visit failed for ${spaRoute}`).toBe(200);
+      await expect(page).toHaveTitle(/سینادیا/);
+      const reloadResp = await page.reload({ waitUntil: 'networkidle' });
+      expect(reloadResp?.status(), `Refresh failed for ${spaRoute}`).toBe(200);
+      await expect(page).toHaveTitle(/سینادیا/);
     }
 
-    // Missing public hashed asset & unknown path return real HTTP 404
+    // Missing public hashed asset returns real HTTP 404 (never falls back to index.html)
     const missingAsset = await request.get(`${origin}/assets/does-not-exist.js`);
     expect(missingAsset.status()).toBe(404);
-    const unknownPath = await request.get(`${origin}/nonexistent-page`);
-    expect(unknownPath.status()).toBe(404);
+    expect((await missingAsset.text()).toLowerCase()).not.toContain('<!doctype html>');
+
+    // Unknown API path returns JSON 404 without SPA fallback
+    const unknownApi = await request.get(`${origin}/api/v1/nonexistent-endpoint/`);
+    expect(unknownApi.status()).toBe(404);
+    expect(unknownApi.headers()['content-type']).toContain('application/json');
+
+    // Non-allowlisted /media/ paths return 404 without SPA fallback
+    for (const badMedia of ['/media/uploads/2026/12/evil.svg', '/media/quarantine/test.jpg']) {
+      const r = await request.get(`${origin}${badMedia}`);
+      expect(r.status(), `Expected 404 for ${badMedia}`).toBe(404);
+    }
   });
 
   test('Admin SPA /admin redirect, /admin/ homepage, nested route + refresh, hashed assets, missing asset 404, and same-origin API', async ({ page, request }) => {
