@@ -1,6 +1,6 @@
 // @ts-nocheck
-import { act, createElement } from '../admin-panel/node_modules/react/index.js';
-import { createRoot } from '../admin-panel/node_modules/react-dom/client.js';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AdminApiError,
