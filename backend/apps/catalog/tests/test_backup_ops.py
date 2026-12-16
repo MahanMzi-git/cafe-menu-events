@@ -259,6 +259,7 @@ class Phase73BackupAndRestoreTests(TransactionTestCase):
             r8_env = {
                 **self._pg_env(),
                 "SINADIA_MAINTENANCE_LOCK_FILE": self._to_posix(real_lock),
+                "SINADIA_LOCK_SANDBOX_ROOT": self._to_posix(sb_ok),
             }
 
             # 3a. Direct execution without FD 9
@@ -582,6 +583,7 @@ class Phase73BackupAndRestoreTests(TransactionTestCase):
                 "SINADIA_BACKUP_DB_HOST": base_env["PGHOST"],
                 "SINADIA_BACKUP_PG_ROLE": backup_role,
                 "SINADIA_BACKUP_MIN_FREE_BYTES": "1048576",
+                "SINADIA_LOCK_SANDBOX_ROOT": self._to_posix(tmp_root),
             }
             # R5: Set PGUSER=sinadia_ci (admin) AND PGPASSWORD=backup_test_pass;
             # backup_sinadia.sh MUST ignore PGUSER and authenticate as dedicated backup_role!
@@ -754,14 +756,18 @@ class Phase73BackupAndRestoreTests(TransactionTestCase):
                 lock_sh = self._to_posix(repo_root / "deploy/scripts/maintenance_lock.sh")
                 quarantine_dir = tmp_root / "quarantine"
                 quarantine_dir.mkdir()
+                r7_lock_env = {
+                    "SINADIA_MAINTENANCE_LOCK_FILE": str(lock_file),
+                    "SINADIA_LOCK_SANDBOX_ROOT": self._to_posix(tmp_root),
+                }
                 holder = subprocess.Popen(
                     [self._resolve_bash(), lock_sh, "sleep", "5"],
-                    env={**os.environ, "SINADIA_MAINTENANCE_LOCK_FILE": str(lock_file)},
+                    env={**os.environ, **r7_lock_env},
                 )
                 try:
                     time.sleep(0.4)
                     self.assertEqual(
-                        self._run_bash([lock_sh, "true"], env={"SINADIA_MAINTENANCE_LOCK_FILE": str(lock_file)}).returncode,
+                        self._run_bash([lock_sh, "true"], env=r7_lock_env).returncode,
                         75,
                     )
                     with self.assertRaises(MediaCleanupSafetyError):
