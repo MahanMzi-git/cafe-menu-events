@@ -1,0 +1,74 @@
+ENV_PYTHON=Python 3.14.7
+ENV_POSTGRES=psql (PostgreSQL) 18.6
+ENV_BASH=GNU bash, version 5.3.15(1)-release (x86_64-pc-cygwin)
+CMD=python manage.py test apps.catalog.tests.test_backup_ops --verbosity=2
+EXIT_CODE=1
+ELAPSED_SEC=46.49
+---
+Creating test database for alias 'default' ('test_sinadia_ci_test')...
+System.Management.Automation.RemoteException
+Found 6 test(s).
+Operations to perform:
+  Synchronize unmigrated apps: health, rest_framework, staticfiles
+  Apply all migrations: accounts, auth, catalog, contenttypes, sessions
+Synchronizing apps without migrations:
+  Creating tables...
+    Running deferred SQL...
+Running migrations:
+  Applying contenttypes.0001_initial... OK
+  Applying contenttypes.0002_remove_content_type_name... OK
+  Applying auth.0001_initial... OK
+  Applying auth.0002_alter_permission_name_max_length... OK
+  Applying auth.0003_alter_user_email_max_length... OK
+  Applying auth.0004_alter_user_username_opts... OK
+  Applying auth.0005_alter_user_last_login_null... OK
+  Applying auth.0006_require_contenttypes_0002... OK
+  Applying auth.0007_alter_validators_add_error_messages... OK
+  Applying auth.0008_alter_user_username_max_length... OK
+  Applying auth.0009_alter_user_last_name_max_length... OK
+  Applying auth.0010_alter_group_name_max_length... OK
+  Applying auth.0011_update_proxy_permissions... OK
+  Applying auth.0012_alter_user_first_name_max_length... OK
+  Applying accounts.0001_initial... OK
+  Applying catalog.0001_initial... OK
+  Applying catalog.0002_strict_prices_and_event_clock_constraints... OK
+  Applying catalog.0003_stabilize_constraints_normalization_and_visibility... OK
+test_phase_7_3_r1_ubuntu_var_lock_symlink_and_r8_lock_enforcement (apps.catalog.tests.test_backup_ops.Phase73BackupAndRestoreTests.test_phase_7_3_r1_ubuntu_var_lock_symlink_and_r8_lock_enforcement)
+R1: /var/lock -> /run/lock accepted, unexpected symlinks rejected; R8: spoofed/missing FD 9 rejected. ... ok
+test_phase_7_3_r4_rejects_unsafe_preexisting_roles_and_memberships (apps.catalog.tests.test_backup_ops.Phase73BackupAndRestoreTests.test_phase_7_3_r4_rejects_unsafe_preexisting_roles_and_memberships)
+R4: Unsafe pre-existing roles, ADMIN/INHERIT/SET membership options, and nested memberships must fail. ... ok
+test_phase_7_3_r6_verify_worker_cgroup_empty_drop_gate_unit_matrix (apps.catalog.tests.test_backup_ops.Phase73BackupAndRestoreTests.test_phase_7_3_r6_verify_worker_cgroup_empty_drop_gate_unit_matrix)
+R6 unit test of production verify_worker_cgroup_empty() DROP gate across all failure & success states. ... ok
+test_phase_7_3_r8_platform_classification_matrix (apps.catalog.tests.test_backup_ops.Phase73BackupAndRestoreTests.test_phase_7_3_r8_platform_classification_matrix)
+R8: Deterministic uname-mocked classification for CYGWIN, MSYS, MinGW, Linux, and unknown OS. ... FAIL
+test_phase_7_3_real_pg18_backup_mutation_restore_r2_r5_r7_and_retention (apps.catalog.tests.test_backup_ops.Phase73BackupAndRestoreTests.test_phase_7_3_real_pg18_backup_mutation_restore_r2_r5_r7_and_retention)
+Real PG18 E2E: R3/R4 provision -> R5 dedicated backup role -> mutate -> isolated restore -> R2 provenance -> retention -> R7 lock. ... ok
+test_phase_7_3_shell_scripts_syntax_and_systemd_unit_contracts (apps.catalog.tests.test_backup_ops.Phase73BackupAndRestoreTests.test_phase_7_3_shell_scripts_syntax_and_systemd_unit_contracts) ... ok
+System.Management.Automation.RemoteException
+======================================================================
+FAIL: test_phase_7_3_r8_platform_classification_matrix (apps.catalog.tests.test_backup_ops.Phase73BackupAndRestoreTests.test_phase_7_3_r8_platform_classification_matrix)
+R8: Deterministic uname-mocked classification for CYGWIN, MSYS, MinGW, Linux, and unknown OS.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "D:\sinadia-worktrees\cafe-menu-events-pr07\backend\apps\catalog\tests\test_backup_ops.py", line 859, in test_phase_7_3_r8_platform_classification_matrix
+    self.assertTrue(
+    ~~~~~~~~~~~~~~~^
+        "fcntl" in res_cyg.stderr.lower()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        or "does not hold an exclusive flock" in res_cyg.stderr.lower(),
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+        f"Expected POSIX fcntl/exclusive-flock failure for CYGWIN_NT-*, got: {res_cyg.stderr}",
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+AssertionError: False is not true : Expected POSIX fcntl/exclusive-flock failure for CYGWIN_NT-*, got: ERROR: maintenance lock FD 9 is not open: [WinError 6] The handle is invalid
+System.Management.Automation.RemoteException
+System.Management.Automation.RemoteException
+----------------------------------------------------------------------
+Ran 6 tests in 43.394s
+System.Management.Automation.RemoteException
+FAILED (failures=1)
+Destroying test database for alias 'default' ('test_sinadia_ci_test')...
+System.Management.Automation.RemoteException
+  Applying sessions.0001_initial... OK
+System check identified no issues (0 silenced).

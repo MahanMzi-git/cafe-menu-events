@@ -1,0 +1,31 @@
+[Unit]
+Description=Sinadia Art Gallery Local PostgreSQL 18 and Media Backup
+After=network-online.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+User=sinadia-backup
+Group=sinadia-backup
+SupplementaryGroups=www-data sinadia-maint
+UMask=0077
+TimeoutStartSec=600
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sinadia-backup
+
+# Strict filesystem and privilege hardening
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadOnlyPaths=/var/lib/sinadia/media/uploads
+ReadWritePaths=/var/backups/sinadia /var/lock/sinadia/maintenance.lock
+
+ExecStart=/opt/sinadia/app/deploy/scripts/maintenance_lock.sh /opt/sinadia/app/deploy/scripts/backup_sinadia.sh --prune --keep-count 7

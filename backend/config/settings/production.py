@@ -70,6 +70,10 @@ if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS or any("://" in host for host in AL
     raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must contain explicit hostnames")
 
 MEDIA_ROOT = required_external_media_root("DJANGO_MEDIA_ROOT")
+MAINTENANCE_LOCK_FILE = env_path_or_default(  # noqa: F405
+    "DJANGO_MAINTENANCE_LOCK_FILE",
+    Path("/var/lock/sinadia/maintenance.lock"),
+)
 # Preserve kernel-inherited setgid (2750 sinadia:www-data) on dynamic YYYY/MM dirs
 # while enforcing 0640 (rw-r-----) on uploaded image files for Nginx www-data read access.
 FILE_UPLOAD_PERMISSIONS = 0o640

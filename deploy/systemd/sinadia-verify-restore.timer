@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Sinadia Automated Restore Verification Timer (04:00)
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+Persistent=true
+Unit=sinadia-verify-restore.service
+
+[Install]
+WantedBy=timers.target
