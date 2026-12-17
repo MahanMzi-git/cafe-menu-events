@@ -32,6 +32,9 @@ fi
 
 SINADIA_USER="${SINADIA_USER:-sinadia}"
 SINADIA_GROUP="${SINADIA_GROUP:-sinadia}"
+SINADIA_BACKUP_USER="${SINADIA_BACKUP_USER:-sinadia-backup}"
+SINADIA_BACKUP_GROUP="${SINADIA_BACKUP_GROUP:-sinadia-backup}"
+SINADIA_MAINT_GROUP="${SINADIA_MAINT_GROUP:-sinadia-maint}"
 NGINX_GROUP="${NGINX_GROUP:-www-data}"
 
 reject_forbidden_path() {
@@ -90,6 +93,45 @@ assert_no_symlink_components() {
   done
 }
 
+# R1: Allow ONLY the canonical Ubuntu 24.04 /var/lock -> /run/lock system symlink
+# (or <TEST_SANDBOX>/var/lock -> <TEST_SANDBOX>/run/lock in sandboxed tests);
+# reject every other symlink component.
+normalize_lock_path_allow_ubuntu_var_lock() {
+  local raw="$1"
+  assert_clean_abs_path "lock path" "${raw}"
+  if [[ -n "${TEST_SANDBOX}" ]]; then
+    local sb_var_lock="${TEST_SANDBOX}/var/lock"
+    local sb_run_lock="${TEST_SANDBOX}/run/lock"
+    if [[ "${raw}" == "${sb_var_lock}" || "${raw}" == "${sb_var_lock}/"* ]]; then
+      if [[ -L "${sb_var_lock}" ]]; then
+        local resolved_sb=""
+        resolved_sb="$(realpath -e -- "${sb_var_lock}" 2>/dev/null || true)"
+        local expected_sb=""
+        expected_sb="$(realpath -m -- "${sb_run_lock}" 2>/dev/null || true)"
+        if [[ -z "${resolved_sb}" || "${resolved_sb}" != "${expected_sb}" ]]; then
+          echo "ERROR: refusing unexpected sandbox /var/lock symlink target: '${sb_var_lock}' -> '${resolved_sb}'" >&2
+          exit 1
+        fi
+        raw="${sb_run_lock}${raw#"${sb_var_lock}"}"
+      fi
+    fi
+  else
+    if [[ "${raw}" == "/var/lock" || "${raw}" == "/var/lock/"* ]]; then
+      if [[ -L "/var/lock" ]]; then
+        local resolved_sys=""
+        resolved_sys="$(realpath -e -- /var/lock 2>/dev/null || true)"
+        if [[ "${resolved_sys}" != "/run/lock" ]]; then
+          echo "ERROR: refusing unexpected /var/lock symlink target: '/var/lock' -> '${resolved_sys}' (expected '/run/lock')" >&2
+          exit 1
+        fi
+        raw="/run/lock${raw#/var/lock}"
+      fi
+    fi
+  fi
+  assert_no_symlink_components "${raw}"
+  printf '%s' "${raw}"
+}
+
 assert_dir_or_absent() {
   local dir_path="$1"
   assert_no_symlink_components "${dir_path}"
@@ -110,18 +152,27 @@ if [[ -n "${TEST_SANDBOX}" ]]; then
   ALLOWED_STATE_ROOT="${TEST_SANDBOX}/var/lib/sinadia"
   ALLOWED_WWW_ROOT="${TEST_SANDBOX}/var/www/sinadia"
   ALLOWED_CERTBOT_ROOT="${TEST_SANDBOX}/var/www/certbot"
+  ALLOWED_BACKUP_ROOT="${TEST_SANDBOX}/var/backups/sinadia"
+  ALLOWED_LOCK_DIR="${TEST_SANDBOX}/var/lock/sinadia"
   ALLOWED_ENV_FILE="${TEST_SANDBOX}/etc/sinadia/backend.env"
+  ALLOWED_VERIFY_ENV_FILE="${TEST_SANDBOX}/etc/sinadia/verify-db.env"
 else
   ALLOWED_STATE_ROOT="/var/lib/sinadia"
   ALLOWED_WWW_ROOT="/var/www/sinadia"
   ALLOWED_CERTBOT_ROOT="/var/www/certbot"
+  ALLOWED_BACKUP_ROOT="/var/backups/sinadia"
+  ALLOWED_LOCK_DIR="/var/lock/sinadia"
   ALLOWED_ENV_FILE="/etc/sinadia/backend.env"
+  ALLOWED_VERIFY_ENV_FILE="/etc/sinadia/verify-db.env"
 fi
 
 STATE_ROOT="${SINADIA_STATE_ROOT:-${ALLOWED_STATE_ROOT}}"
 WWW_ROOT="${SINADIA_WWW_ROOT:-${ALLOWED_WWW_ROOT}}"
 CERTBOT_ROOT="${SINADIA_CERTBOT_ROOT:-${ALLOWED_CERTBOT_ROOT}}"
+BACKUP_ROOT="${SINADIA_BACKUP_ROOT:-${ALLOWED_BACKUP_ROOT}}"
+LOCK_DIR="${SINADIA_LOCK_DIR:-${ALLOWED_LOCK_DIR}}"
 ENV_FILE="${SINADIA_ENV_FILE:-${ALLOWED_ENV_FILE}}"
+VERIFY_ENV_FILE="${SINADIA_VERIFY_ENV_FILE:-${ALLOWED_VERIFY_ENV_FILE}}"
 
 # Enforce strict canonical allowlist BEFORE any root/user checks or filesystem mutations.
 enforce_allowlisted_path() {
@@ -139,11 +190,18 @@ enforce_allowlisted_path() {
 enforce_allowlisted_path "SINADIA_STATE_ROOT" "${STATE_ROOT}" "${ALLOWED_STATE_ROOT}"
 enforce_allowlisted_path "SINADIA_WWW_ROOT" "${WWW_ROOT}" "${ALLOWED_WWW_ROOT}"
 enforce_allowlisted_path "SINADIA_CERTBOT_ROOT" "${CERTBOT_ROOT}" "${ALLOWED_CERTBOT_ROOT}"
+enforce_allowlisted_path "SINADIA_BACKUP_ROOT" "${BACKUP_ROOT}" "${ALLOWED_BACKUP_ROOT}"
+enforce_allowlisted_path "SINADIA_LOCK_DIR" "${LOCK_DIR}" "${ALLOWED_LOCK_DIR}"
 enforce_allowlisted_path "SINADIA_ENV_FILE" "${ENV_FILE}" "${ALLOWED_ENV_FILE}"
+enforce_allowlisted_path "SINADIA_VERIFY_ENV_FILE" "${VERIFY_ENV_FILE}" "${ALLOWED_VERIFY_ENV_FILE}"
 
 MEDIA_ROOT="${STATE_ROOT}/media"
 UPLOADS_ROOT="${MEDIA_ROOT}/uploads"
 QUARANTINE_ROOT="${STATE_ROOT}/quarantine"
+BACKUP_RELEASES_ROOT="${BACKUP_ROOT}/releases"
+BACKUP_STAGING_ROOT="${BACKUP_ROOT}/staging"
+LOCK_DIR="$(normalize_lock_path_allow_ubuntu_var_lock "${LOCK_DIR}")"
+LOCK_FILE="$(normalize_lock_path_allow_ubuntu_var_lock "${LOCK_DIR}/maintenance.lock")"
 
 if [[ -z "${TEST_SANDBOX}" ]]; then
   if [[ "${EUID}" -ne 0 ]]; then
@@ -152,6 +210,9 @@ if [[ -z "${TEST_SANDBOX}" ]]; then
   fi
   id -u "${SINADIA_USER}" >/dev/null 2>&1 || { echo "ERROR: user '${SINADIA_USER}' does not exist" >&2; exit 1; }
   getent group "${SINADIA_GROUP}" >/dev/null 2>&1 || { echo "ERROR: group '${SINADIA_GROUP}' does not exist" >&2; exit 1; }
+  id -u "${SINADIA_BACKUP_USER}" >/dev/null 2>&1 || { echo "ERROR: user '${SINADIA_BACKUP_USER}' does not exist" >&2; exit 1; }
+  getent group "${SINADIA_BACKUP_GROUP}" >/dev/null 2>&1 || { echo "ERROR: group '${SINADIA_BACKUP_GROUP}' does not exist" >&2; exit 1; }
+  getent group "${SINADIA_MAINT_GROUP}" >/dev/null 2>&1 || { echo "ERROR: group '${SINADIA_MAINT_GROUP}' does not exist" >&2; exit 1; }
   getent group "${NGINX_GROUP}" >/dev/null 2>&1 || { echo "ERROR: group '${NGINX_GROUP}' does not exist" >&2; exit 1; }
 fi
 
@@ -161,6 +222,10 @@ for target_dir in \
   "${MEDIA_ROOT}" \
   "${UPLOADS_ROOT}" \
   "${QUARANTINE_ROOT}" \
+  "${BACKUP_ROOT}" \
+  "${BACKUP_RELEASES_ROOT}" \
+  "${BACKUP_STAGING_ROOT}" \
+  "${LOCK_DIR}" \
   "${WWW_ROOT}" \
   "${WWW_ROOT}/public" \
   "${WWW_ROOT}/admin-site" \
@@ -168,6 +233,12 @@ for target_dir in \
   "${CERTBOT_ROOT}"; do
   assert_dir_or_absent "${target_dir}"
 done
+
+assert_no_symlink_components "${LOCK_FILE}"
+if [[ -e "${LOCK_FILE}" && ( ! -f "${LOCK_FILE}" || -L "${LOCK_FILE}" ) ]]; then
+  echo "ERROR: maintenance lock path exists and is not a regular file: ${LOCK_FILE}" >&2
+  exit 1
+fi
 
 # Reject any symlink inside existing uploads tree BEFORE any chown/chmod.
 if [[ -d "${UPLOADS_ROOT}" ]]; then
@@ -228,7 +299,49 @@ fi
 # 3. External quarantine: strictly private to sinadia:sinadia (0700) — unreadable by www-data.
 ensure_dir "${QUARANTINE_ROOT}" "${SINADIA_USER}:${SINADIA_GROUP}" "0700"
 
-# 4. Static web roots & ACME challenge directory (approved root-owned paths only).
+# 4. Private backup storage: strictly isolated to sinadia-backup:sinadia-backup (0700) —
+#    inaccessible to Gunicorn (sinadia) and Nginx (www-data).
+ensure_dir "${BACKUP_ROOT}" "${SINADIA_BACKUP_USER}:${SINADIA_BACKUP_GROUP}" "0700"
+ensure_dir "${BACKUP_RELEASES_ROOT}" "${SINADIA_BACKUP_USER}:${SINADIA_BACKUP_GROUP}" "0700"
+ensure_dir "${BACKUP_STAGING_ROOT}" "${SINADIA_BACKUP_USER}:${SINADIA_BACKUP_GROUP}" "0700"
+
+# 5. Protected maintenance lock directory (0750 root:sinadia-maint) and pre-created lock inode
+#    (0660 root:sinadia-maint) so neither sinadia nor sinadia-backup can unlink or replace it.
+ensure_dir "${LOCK_DIR}" "root:${SINADIA_MAINT_GROUP}" "0750"
+assert_no_symlink_components "${LOCK_FILE}"
+if [[ ! -f "${LOCK_FILE}" ]]; then
+  if [[ -z "${TEST_SANDBOX}" ]]; then
+    install -o root -g "${SINADIA_MAINT_GROUP}" -m 0660 /dev/null "${LOCK_FILE}"
+  else
+    : > "${LOCK_FILE}"
+    chmod 0660 "${LOCK_FILE}"
+  fi
+else
+  if [[ -z "${TEST_SANDBOX}" ]]; then
+    chown -h "root:${SINADIA_MAINT_GROUP}" "${LOCK_FILE}"
+  fi
+  chmod 0660 "${LOCK_FILE}"
+fi
+
+# Validate verify-db.env if present (contains DB-only credentials for restore verification, never DJANGO_SECRET_KEY).
+if [[ -e "${VERIFY_ENV_FILE}" || -L "${VERIFY_ENV_FILE}" ]]; then
+  assert_no_symlink_components "${VERIFY_ENV_FILE}"
+  if [[ ! -f "${VERIFY_ENV_FILE}" || -L "${VERIFY_ENV_FILE}" ]]; then
+    echo "ERROR: verify-db env file is not a regular file: ${VERIFY_ENV_FILE}" >&2
+    exit 1
+  fi
+  verify_env_mode="$(stat -c '%a' "${VERIFY_ENV_FILE}")"
+  if [[ "${verify_env_mode}" != "640" && "${verify_env_mode}" != "600" ]]; then
+    if [[ -n "${TEST_SANDBOX}" && "${SINADIA_TEST_ALLOW_NTFS_MODE:-0}" == "1" ]]; then
+      :
+    else
+      echo "ERROR: ${VERIFY_ENV_FILE} must have mode 0640 or 0600 (found ${verify_env_mode})" >&2
+      exit 1
+    fi
+  fi
+fi
+
+# 6. Static web roots & ACME challenge directory (approved root-owned paths only).
 ensure_dir "${WWW_ROOT}" "root:${NGINX_GROUP}" "0755"
 ensure_dir "${WWW_ROOT}/public" "root:${NGINX_GROUP}" "0755"
 ensure_dir "${WWW_ROOT}/admin-site" "root:${NGINX_GROUP}" "0755"

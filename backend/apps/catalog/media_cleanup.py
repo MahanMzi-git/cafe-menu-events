@@ -20,8 +20,10 @@ Safety invariants:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone as dt_timezone
+import errno
 import hashlib
 import json
 import os
@@ -30,6 +32,11 @@ import shutil
 import stat
 from urllib.parse import urlsplit
 import uuid
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows local test environment
+    fcntl = None  # type: ignore[assignment]
 
 from django.conf import settings
 from django.db import DatabaseError
@@ -459,6 +466,186 @@ def _prune_empty_dirs(root: Path) -> None:
             pass
 
 
+def _resolve_safe_maintenance_lock_path(raw_lock: Path | str) -> Path:
+    """Validate maintenance lock path with R1 Ubuntu /var/lock -> /run/lock compatibility.
+
+    Permits ONLY the canonical Ubuntu system symlink `/var/lock` -> `/run/lock`
+    (or `<sandbox>/var/lock` -> `<sandbox>/run/lock` when DJANGO_MAINTENANCE_LOCK_SANDBOX_ROOT
+    is set for isolated tests), and rejects every other symlink component.
+    """
+
+    lock_str = os.fspath(raw_lock).strip()
+    if not lock_str:
+        raise MediaCleanupConfigError("Maintenance lock path cannot be empty.")
+
+    lock_path = Path(lock_str)
+    if not lock_path.is_absolute():
+        raise MediaCleanupConfigError(f"Maintenance lock path must be absolute: {lock_str}")
+    if ".." in lock_path.parts:
+        raise MediaCleanupSafetyError(f"Maintenance lock path must not contain '..': {lock_str}")
+
+    sandbox_root = os.environ.get("DJANGO_MAINTENANCE_LOCK_SANDBOX_ROOT", "").strip()
+    normalized = lock_path
+    if os.name != "nt":
+        if sandbox_root:
+            sb_var_lock = Path(sandbox_root) / "var" / "lock"
+            sb_run_lock = Path(sandbox_root) / "run" / "lock"
+            if lock_path == sb_var_lock or sb_var_lock in lock_path.parents:
+                if sb_var_lock.is_symlink():
+                    if sb_var_lock.resolve(strict=True) != sb_run_lock.resolve(strict=False):
+                        raise MediaCleanupSafetyError(
+                            f"Refusing unexpected sandbox /var/lock symlink target: {sb_var_lock}"
+                        )
+                    normalized = sb_run_lock / lock_path.relative_to(sb_var_lock)
+        else:
+            sys_var_lock = Path("/var/lock")
+            sys_run_lock = Path("/run/lock")
+            if lock_path == sys_var_lock or sys_var_lock in lock_path.parents:
+                if sys_var_lock.is_symlink():
+                    if sys_var_lock.resolve(strict=True) != sys_run_lock:
+                        raise MediaCleanupSafetyError(
+                            f"Refusing unexpected /var/lock symlink target: {sys_var_lock}"
+                        )
+                    normalized = sys_run_lock / lock_path.relative_to(sys_var_lock)
+
+    # Walk every component of the normalized path and reject ANY symlink.
+    current = Path(normalized.anchor)
+    for part in normalized.parts[1:]:
+        current = current / part
+        if current.is_symlink():
+            raise MediaCleanupSafetyError(f"Refusing symlink component in maintenance lock path: {current}")
+    return normalized
+
+
+@contextmanager
+def _maintenance_lock_context(*, apply: bool, lock_file: Path | str | None = None):
+    """Acquire shared exclusive POSIX flock(2) on the pre-provisioned maintenance lock during apply=True."""
+
+    if not apply:
+        yield
+        return
+
+    raw_lock = (
+        lock_file
+        or getattr(settings, "MAINTENANCE_LOCK_FILE", None)
+        or os.environ.get("DJANGO_MAINTENANCE_LOCK_FILE")
+    )
+    if not raw_lock:
+        yield
+        return
+
+    lock_path = _resolve_safe_maintenance_lock_path(raw_lock)
+
+    if fcntl is None:  # pragma: no cover - Windows local environment
+        if not lock_path.is_file():
+            raise MediaCleanupSafetyError(f"Pre-provisioned maintenance lock file missing: {lock_path}")
+        yield
+        return
+
+    lock_dir = lock_path.parent
+    try:
+        dir_st = os.stat(str(lock_dir), follow_symlinks=False)
+    except OSError as exc:
+        raise MediaCleanupSafetyError(f"Maintenance lock directory missing or unreadable: {lock_dir}") from exc
+    if not stat.S_ISDIR(dir_st.st_mode):
+        raise MediaCleanupSafetyError(f"Maintenance lock parent is not a directory: {lock_dir}")
+    dir_mode = stat.S_IMODE(dir_st.st_mode)
+    if dir_mode != 0o750:
+        raise MediaCleanupSafetyError(
+            f"Maintenance lock directory '{lock_dir}' must have mode 0750 (found {oct(dir_mode)})"
+        )
+
+    # R1: Unconditionally enforce root:sinadia-maint ownership in production (no opt-in env var).
+    # Sandbox tests may explicitly configure DJANGO_MAINTENANCE_LOCK_SANDBOX_ROOT + test owner/group.
+    import grp
+    import pwd
+
+    sandbox_root = os.environ.get("DJANGO_MAINTENANCE_LOCK_SANDBOX_ROOT", "").strip()
+    if sandbox_root:
+        expected_owner = os.environ.get("DJANGO_TEST_LOCK_OWNER", "").strip() or pwd.getpwuid(os.getuid()).pw_name
+        expected_group = os.environ.get("DJANGO_TEST_LOCK_GROUP", "").strip() or grp.getgrgid(os.getgid()).gr_name
+    else:
+        expected_owner = "root"
+        expected_group = os.environ.get("SINADIA_MAINT_GROUP", "sinadia-maint").strip() or "sinadia-maint"
+
+    try:
+        dir_owner_name = pwd.getpwuid(dir_st.st_uid).pw_name
+        dir_group_name = grp.getgrgid(dir_st.st_gid).gr_name
+    except KeyError as exc:
+        raise MediaCleanupSafetyError(f"Unable to resolve maintenance lock directory ownership: {exc}") from exc
+    if dir_group_name == "www-data":
+        raise MediaCleanupSafetyError("Maintenance lock directory must never belong to group www-data")
+    if dir_owner_name != expected_owner or dir_group_name != expected_group:
+        raise MediaCleanupSafetyError(
+            f"Maintenance lock directory '{lock_dir}' ownership must be {expected_owner}:{expected_group} "
+            f"(found {dir_owner_name}:{dir_group_name})"
+        )
+
+    open_flags = os.O_RDWR | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(str(lock_path), open_flags)
+    except OSError as exc:
+        raise MediaCleanupSafetyError(
+            f"Unable to open pre-provisioned maintenance lock file '{lock_path}': {exc}"
+        ) from exc
+
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise MediaCleanupSafetyError(f"Maintenance lock path is not a regular file: {lock_path}")
+        if st.st_nlink != 1:
+            raise MediaCleanupSafetyError(
+                f"Refusing hard-linked maintenance lock file '{lock_path}' (nlink={st.st_nlink})"
+            )
+        file_mode = stat.S_IMODE(st.st_mode)
+        if file_mode != 0o660:
+            raise MediaCleanupSafetyError(
+                f"Maintenance lock file '{lock_path}' must have mode 0660 (found {oct(file_mode)})"
+            )
+        try:
+            file_owner_name = pwd.getpwuid(st.st_uid).pw_name
+            file_group_name = grp.getgrgid(st.st_gid).gr_name
+        except KeyError as exc:
+            raise MediaCleanupSafetyError(f"Unable to resolve maintenance lock file ownership: {exc}") from exc
+        if file_group_name == "www-data":
+            raise MediaCleanupSafetyError("Maintenance lock file must never belong to group www-data")
+        if file_owner_name != expected_owner or file_group_name != expected_group:
+            raise MediaCleanupSafetyError(
+                f"Maintenance lock file '{lock_path}' ownership must be {expected_owner}:{expected_group} "
+                f"(found {file_owner_name}:{file_group_name})"
+            )
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK):
+                raise MediaCleanupSafetyError(
+                    f"Maintenance lock is currently held by another operation: {lock_path}"
+                ) from exc
+            raise MediaCleanupSafetyError(
+                f"Failed to acquire maintenance lock '{lock_path}': {exc}"
+            ) from exc
+        # Post-lock inode verification: detect any unlink/replacement race before yielding.
+        try:
+            path_st = os.stat(str(lock_path), follow_symlinks=False)
+        except OSError as exc:
+            raise MediaCleanupSafetyError(
+                f"Maintenance lock path disappeared after lock acquisition: {lock_path}"
+            ) from exc
+        if (path_st.st_dev, path_st.st_ino) != (st.st_dev, st.st_ino):
+            raise MediaCleanupSafetyError(
+                f"Maintenance lock inode was replaced during acquisition: {lock_path}"
+            )
+        try:
+            yield
+        finally:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+            except OSError:
+                pass
+    finally:
+        os.close(fd)
+
+
 def run_quarantine_cleanup(
     *,
     apply: bool = False,
@@ -470,8 +657,36 @@ def run_quarantine_cleanup(
     media_root: Path | str | None = None,
     media_url: str | None = None,
     now: datetime | None = None,
+    maintenance_lock_file: Path | str | None = None,
 ) -> CleanupAuditReport:
     """Scan abandoned uploads and optionally move verified >=72h files into external quarantine."""
+
+    with _maintenance_lock_context(apply=apply, lock_file=maintenance_lock_file):
+        return _run_quarantine_cleanup_locked(
+            apply=apply,
+            require_quarantine=require_quarantine,
+            quarantine_dir=quarantine_dir,
+            min_age_hours=min_age_hours,
+            max_files=max_files,
+            allow_large_batch=allow_large_batch,
+            media_root=media_root,
+            media_url=media_url,
+            now=now,
+        )
+
+
+def _run_quarantine_cleanup_locked(
+    *,
+    apply: bool = False,
+    require_quarantine: bool = False,
+    quarantine_dir: Path | str | None = None,
+    min_age_hours: int = MIN_UNUSED_HOURS,
+    max_files: int = DEFAULT_MAX_FILES,
+    allow_large_batch: bool = False,
+    media_root: Path | str | None = None,
+    media_url: str | None = None,
+    now: datetime | None = None,
+) -> CleanupAuditReport:
 
     if min_age_hours < MIN_UNUSED_HOURS:
         raise MediaCleanupConfigError(
@@ -635,8 +850,34 @@ def run_purge_quarantine(
     media_root: Path | str | None = None,
     media_url: str | None = None,
     now: datetime | None = None,
+    maintenance_lock_file: Path | str | None = None,
 ) -> CleanupAuditReport:
     """Permanently delete quarantined files aged >=72h after a second complete 5-model DB check."""
+
+    with _maintenance_lock_context(apply=apply, lock_file=maintenance_lock_file):
+        return _run_purge_quarantine_locked(
+            apply=apply,
+            quarantine_dir=quarantine_dir,
+            quarantine_age_hours=quarantine_age_hours,
+            max_files=max_files,
+            allow_large_batch=allow_large_batch,
+            media_root=media_root,
+            media_url=media_url,
+            now=now,
+        )
+
+
+def _run_purge_quarantine_locked(
+    *,
+    apply: bool = False,
+    quarantine_dir: Path | str | None = None,
+    quarantine_age_hours: int = MIN_QUARANTINE_HOURS,
+    max_files: int = DEFAULT_MAX_FILES,
+    allow_large_batch: bool = False,
+    media_root: Path | str | None = None,
+    media_url: str | None = None,
+    now: datetime | None = None,
+) -> CleanupAuditReport:
 
     if quarantine_age_hours < MIN_QUARANTINE_HOURS:
         raise MediaCleanupConfigError(

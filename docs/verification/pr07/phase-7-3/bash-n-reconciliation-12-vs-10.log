@@ -1,0 +1,18 @@
+BASH_VERSION=GNU bash, version 5.3.15(1)-release (x86_64-pc-cygwin)
+TOTAL_DEPLOY_SCRIPTS_IN_REPO=12
+
+CMD: bash -n deploy/scripts/backup_sinadia.sh | SCOPE=phase-7-3-added | EXIT=0
+CMD: bash -n deploy/scripts/build_production_frontend.sh | SCOPE=phase-7-2-untouched-tracked | EXIT=0
+CMD: bash -n deploy/scripts/lib_lock_verify.sh | SCOPE=phase-7-3-added | EXIT=0
+CMD: bash -n deploy/scripts/maintenance_lock.sh | SCOPE=phase-7-3-added | EXIT=0
+CMD: bash -n deploy/scripts/pg_verify_db_lifecycle.sh | SCOPE=phase-7-3-added | EXIT=0
+CMD: bash -n deploy/scripts/prepare_runtime_dirs.sh | SCOPE=phase-7-3-modified (M) | EXIT=0
+CMD: bash -n deploy/scripts/provision_postgres18_ubuntu.sh | SCOPE=phase-7-3-added | EXIT=0
+CMD: bash -n deploy/scripts/run_media_cleanup.sh | SCOPE=phase-7-3-added | EXIT=0
+CMD: bash -n deploy/scripts/run_verify_restore_orchestrator.sh | SCOPE=phase-7-3-added | EXIT=0
+CMD: bash -n deploy/scripts/validate_nginx_ubuntu.sh | SCOPE=phase-7-2-untouched-tracked | EXIT=0
+CMD: bash -n deploy/scripts/verify_restore.sh | SCOPE=phase-7-3-added | EXIT=0
+CMD: bash -n deploy/scripts/verify_ubuntu_systemd_containment.sh | SCOPE=phase-7-3-added | EXIT=0
+
+SUMMARY_PHASE_7_3_IN_SCOPE=10/10 PASS
+SUMMARY_ALL_DEPLOY_SCRIPTS=12/12 PASS (includes 2 untouched Phase 7.2 scripts from main)

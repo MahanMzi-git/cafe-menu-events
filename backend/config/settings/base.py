@@ -153,6 +153,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = env_path_or_default("DJANGO_MEDIA_ROOT", BASE_DIR / "media")
 MEDIA_QUARANTINE_ROOT = env_optional_path("DJANGO_MEDIA_QUARANTINE_ROOT")
+MAINTENANCE_LOCK_FILE = env_optional_path("DJANGO_MAINTENANCE_LOCK_FILE")
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

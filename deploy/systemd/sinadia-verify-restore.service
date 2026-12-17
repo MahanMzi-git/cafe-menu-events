@@ -1,0 +1,32 @@
+[Unit]
+Description=Sinadia Art Gallery Automated PostgreSQL 18 Restore Verification
+After=network-online.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=oneshot
+# Single-orchestrator supervisor holds FD 9 flock continuously and spawns the
+# unprivileged sinadia-backup worker inside a dedicated transient systemd cgroup
+# v2 scope (KillMode=control-group, BindsTo=sinadia-verify-restore.service).
+User=root
+Group=root
+UMask=0077
+TimeoutStartSec=600
+TimeoutStopSec=90
+KillSignal=SIGTERM
+KillMode=mixed
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=sinadia-verify-restore
+
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+ReadWritePaths=/var/backups/sinadia /var/lock/sinadia/maintenance.lock
+
+ExecStart=/opt/sinadia/app/deploy/scripts/maintenance_lock.sh /opt/sinadia/app/deploy/scripts/run_verify_restore_orchestrator.sh
