@@ -85,6 +85,7 @@ export function mapBackendToAdminData({
     alt: col.alt || '',
     imageWidth: col.image_width ?? null,
     imageHeight: col.image_height ?? null,
+    focalPosition: col.focal_position || '50% 50%',
     status: col.status,
     position: col.position,
   }));
@@ -160,7 +161,37 @@ export function parseIntegerToman(raw) {
   return Number.parseInt(cleaned, 10);
 }
 
-export async function saveAdminRecord(client, { type, item, record, currentFavorites }) {
+const FAVORITE_GROUPS = ['coffee', 'cold', 'tea'];
+
+function resolveFavoriteGroup(categoryPublicId) {
+  const normalized = String(categoryPublicId || '').trim().toLowerCase();
+  if (normalized === 'cold' || normalized === 'shakes' || normalized === 'syrups') return 'cold';
+  if (normalized === 'tea' || normalized === 'herbal') return 'tea';
+  return 'coffee';
+}
+
+export function isMenuItemFeatured(favorites, itemId) {
+  const numericId = Number(itemId);
+  return FAVORITE_GROUPS.some((group) =>
+    (favorites?.[group] || []).some((id) => Number(id) === numericId)
+  );
+}
+
+export function buildNextHomepageFavorites(currentFavorites, itemId, wantFeatured, categoryPublicId = '') {
+  const numericId = Number(itemId);
+  const next = {
+    coffee: (currentFavorites?.coffee || []).filter((id) => Number(id) !== numericId),
+    cold: (currentFavorites?.cold || []).filter((id) => Number(id) !== numericId),
+    tea: (currentFavorites?.tea || []).filter((id) => Number(id) !== numericId),
+  };
+  if (wantFeatured) {
+    const group = resolveFavoriteGroup(categoryPublicId);
+    next[group] = [...next[group], numericId];
+  }
+  return next;
+}
+
+export async function saveAdminRecord(client, { type, item, record, currentFavorites, categoryPublicId = '' }) {
   if (type === 'categories') {
     if (item) {
       return client.request(`/manage/menu-categories/${item.id}/`, {
@@ -203,21 +234,15 @@ export async function saveAdminRecord(client, { type, item, record, currentFavor
 
     if (currentFavorites) {
       const savedId = saved.id;
-      const wasFeatured = [
-        ...(currentFavorites.coffee || []),
-        ...(currentFavorites.cold || []),
-        ...(currentFavorites.tea || []),
-      ].includes(savedId);
+      const wasFeatured = isMenuItemFeatured(currentFavorites, savedId);
       const wantFeatured = Boolean(record.featured);
       if (wasFeatured !== wantFeatured) {
-        const nextFavs = {
-          coffee: (currentFavorites.coffee || []).filter((id) => id !== savedId),
-          cold: (currentFavorites.cold || []).filter((id) => id !== savedId),
-          tea: (currentFavorites.tea || []).filter((id) => id !== savedId),
-        };
-        if (wantFeatured) {
-          nextFavs.coffee = [...nextFavs.coffee, savedId];
-        }
+        const nextFavs = buildNextHomepageFavorites(
+          currentFavorites,
+          savedId,
+          wantFeatured,
+          categoryPublicId
+        );
         await client.request('/manage/homepage-favorites/', {
           method: 'PUT',
           body: nextFavs,
@@ -292,11 +317,31 @@ export async function saveAdminRecord(client, { type, item, record, currentFavor
   throw new Error(`Unsupported record type for Mode B: ${type}`);
 }
 
-export async function patchAdminRecord(client, { type, id, changes }) {
+export async function patchAdminRecord(
+  client,
+  { type, id, changes, currentFavorites = null, categoryPublicId = '' }
+) {
   if (type === 'menu') {
-    const body = {};
-    if ('available' in changes) body.is_available = Boolean(changes.available);
-    return client.request(`/manage/menu-items/${id}/`, { method: 'PATCH', body });
+    let result = null;
+    if ('available' in changes) {
+      result = await client.request(`/manage/menu-items/${id}/`, {
+        method: 'PATCH',
+        body: { is_available: Boolean(changes.available) },
+      });
+    }
+    if ('featured' in changes) {
+      const nextFavs = buildNextHomepageFavorites(
+        currentFavorites,
+        id,
+        Boolean(changes.featured),
+        categoryPublicId
+      );
+      result = await client.request('/manage/homepage-favorites/', {
+        method: 'PUT',
+        body: nextFavs,
+      });
+    }
+    return result;
   }
   if (type === 'events') {
     const body = {};

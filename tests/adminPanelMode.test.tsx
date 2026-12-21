@@ -11,6 +11,7 @@ import {
 } from '../admin-panel/src/services/api.js';
 import {
   archiveOrDeleteAdminRecord,
+  buildNextHomepageFavorites,
   fetchAllAdminData,
   mapBackendToAdminData,
   patchAdminRecord,
@@ -53,6 +54,7 @@ describe('Admin Panel Mode A / Mode B & Same-Origin Auth Client', () => {
       }
     }
     clearInMemoryCsrfToken();
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     window.localStorage.clear();
     window.sessionStorage.clear();
     container = document.createElement('div');
@@ -883,5 +885,1017 @@ describe('Admin Panel Mode A / Mode B & Same-Origin Auth Client', () => {
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({ image: 'data:image/png;base64,iVBORw0KGgo=' })
     );
+  });
+
+  // -------------------------------------------------------------------------
+  // WP-1A — Mode B Admin Panel Fixes & Regression Tests
+  // -------------------------------------------------------------------------
+
+  function createModeBFixtures() {
+    return {
+      menuCategories: [
+        { id: 1, public_id: 'coffee', name: 'قهوه', position: 0, item_count: 1 },
+        { id: 2, public_id: 'tea', name: 'چای', position: 1, item_count: 1 },
+      ],
+      menuItems: [
+        {
+          id: 10,
+          public_id: 'espresso',
+          category_id: 1,
+          name: 'اسپرسو',
+          description: 'قهوه تازه',
+          price_toman: 190000,
+          image: '',
+          is_available: true,
+          position: 0,
+        },
+        {
+          id: 11,
+          public_id: 'black-tea',
+          category_id: 2,
+          name: 'چای سیاه',
+          description: 'دم‌کشیده',
+          price_toman: 120000,
+          image: '',
+          is_available: true,
+          position: 1,
+        },
+      ],
+      favorites: { coffee: [10], cold: [], tea: [] },
+      eventCategories: [
+        { id: 3, public_id: 'music', name: 'موسیقی', position: 0, schedule_count: 1 },
+        { id: 4, public_id: 'art', name: 'هنر', position: 1, schedule_count: 1 },
+      ],
+      events: [
+        {
+          id: 20,
+          public_id: 'ev-music',
+          legacy_id: 'ev-music',
+          status: 'published',
+          is_publicly_visible: true,
+          is_stopped: false,
+          active_schedule: {
+            category_id: 3,
+            title: 'شب موسیقی زنده',
+            description: 'اجرای زنده',
+            display_date_label: 'جمعه',
+            start_on: '2026-12-25',
+            start_jalali: '1405-10-04',
+            start_time: '20:00:00',
+            recurrence: 'once',
+            date_confirmation_required: false,
+            image: '',
+            alt: '',
+          },
+        },
+        {
+          id: 21,
+          public_id: 'ev-art',
+          legacy_id: 'ev-art',
+          status: 'draft',
+          is_publicly_visible: false,
+          is_stopped: false,
+          active_schedule: {
+            category_id: 4,
+            title: 'کارگاه طراحی',
+            description: 'طراحی آزاد',
+            display_date_label: 'شنبه',
+            start_on: '2026-12-26',
+            start_jalali: '1405-10-05',
+            start_time: '17:00:00',
+            recurrence: 'once',
+            date_confirmation_required: false,
+            image: '',
+            alt: '',
+          },
+        },
+      ],
+      collections: [
+        {
+          id: 30,
+          public_id: 'women-rings',
+          name: 'انگشتر',
+          title: 'انگشترهای سینادیا',
+          audience: 'women',
+          category_key: 'rings',
+          description: 'مجموعه زنانه',
+          image: '/assets/jewelry/women-rings.webp',
+          alt: 'انگشتر',
+          image_width: 600,
+          image_height: 800,
+          focal_position: '50% 68%',
+          status: 'published',
+          position: 0,
+        },
+      ],
+      editorialBlocks: [{ block_key: 'about_home', title: 'درباره', text: 'متن خانه' }],
+      siteSettings: {
+        name: 'سینادیا',
+        phone: '02188887777',
+        address: 'تهران',
+        hours: '۹-۲۲',
+        instagram: 'sinadia',
+      },
+    };
+  }
+
+  function respondForManageGet(target, state) {
+    if (target.endsWith('/manage/menu-categories/')) return jsonResponse({ categories: state.menuCategories });
+    if (target.endsWith('/manage/menu-items/')) return jsonResponse({ items: state.menuItems });
+    if (target.endsWith('/manage/homepage-favorites/')) return jsonResponse({ favorites: state.favorites });
+    if (target.endsWith('/manage/event-categories/')) return jsonResponse({ categories: state.eventCategories });
+    if (target.endsWith('/manage/events/')) return jsonResponse({ events: state.events });
+    if (target.endsWith('/manage/gallery-collections/')) return jsonResponse({ collections: state.collections });
+    if (target.endsWith('/manage/editorial-blocks/')) return jsonResponse({ editorial_blocks: state.editorialBlocks });
+    if (target.endsWith('/manage/site-settings/')) return jsonResponse({ settings: state.siteSettings });
+    return jsonResponse({}, 200);
+  }
+
+  async function flushAsync(turns = 6) {
+    for (let i = 0; i < turns; i += 1) {
+      await Promise.resolve();
+    }
+  }
+
+  it('WP-1A.6: preserves mounted page, search state, scroll position, and keyboard focus during Mode B background refresh', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/menu';
+    const state = createModeBFixtures();
+    let manageRefreshCount = 0;
+    const deferredRefreshResolvers = [];
+
+    const fetchMock = vi.fn((url, init = {}) => {
+      const target = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.endsWith('/auth/csrf/')) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-wp1a6-1' }));
+      }
+      if (method === 'PATCH' && target.endsWith('/manage/menu-items/10/')) {
+        state.menuItems = state.menuItems.map((m) => (m.id === 10 ? { ...m, is_available: false } : m));
+        return Promise.resolve(jsonResponse(state.menuItems[0]));
+      }
+      if (method === 'GET' && target.includes('/manage/')) {
+        if (target.endsWith('/manage/menu-items/')) {
+          manageRefreshCount += 1;
+        }
+        if (manageRefreshCount >= 2) {
+          return new Promise((resolve) => {
+            deferredRefreshResolvers.push(() => resolve(respondForManageGet(target, state)));
+          });
+        }
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    const searchInput = container.querySelector('.list-search input');
+    expect(searchInput).toBeTruthy();
+    const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    act(() => {
+      inputSetter.call(searchInput, 'اسپرسو');
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(searchInput.value).toBe('اسپرسو');
+
+    const availBtn = container.querySelector('.availability');
+    expect(availBtn).toBeTruthy();
+    availBtn.focus();
+    expect(document.activeElement).toBe(availBtn);
+
+    let scrollPosition = 240;
+    Object.defineProperty(window, 'scrollY', {
+      configurable: true,
+      get: () => scrollPosition,
+    });
+    const scrollToSpy = vi.spyOn(window, 'scrollTo').mockImplementation((x, y) => {
+      scrollPosition = typeof x === 'object' ? (x.top ?? scrollPosition) : (y ?? scrollPosition);
+    });
+
+    await act(async () => {
+      availBtn.click();
+      await flushAsync();
+    });
+
+    // While background refresh is in flight, page stays mounted, focus and scroll stay intact
+    expect(container.querySelector('.list-search input')).toBe(searchInput);
+    expect(searchInput.value).toBe('اسپرسو');
+    expect(document.activeElement).toBe(availBtn);
+    expect(window.scrollY).toBe(240);
+    expect(container.querySelector('.admin-page-content')?.getAttribute('aria-busy')).toBe('true');
+
+    // Complete background refresh
+    await act(async () => {
+      while (deferredRefreshResolvers.length) {
+        deferredRefreshResolvers.shift()();
+      }
+      await flushAsync();
+    });
+
+    expect(container.querySelector('.list-search input')).toBe(searchInput);
+    expect(searchInput.value).toBe('اسپرسو');
+    expect(document.activeElement).toBe(availBtn);
+    expect(window.scrollY).toBe(240);
+    expect(scrollToSpy).not.toHaveBeenCalled();
+    expect(availBtn.textContent).toContain('ناموجود');
+    expect(container.querySelector('.admin-page-content')?.getAttribute('aria-busy')).toBeNull();
+
+    window.location.hash = '';
+    vi.unstubAllEnvs();
+  });
+
+  it('WP-1A.6: handles background refresh failure without unmounting and recovers cleanly on Retry', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/menu';
+    const state = createModeBFixtures();
+    let failNextRefresh = false;
+
+    const fetchMock = vi.fn((url, init = {}) => {
+      const target = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.endsWith('/auth/csrf/')) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-wp1a6-2' }));
+      }
+      if (method === 'PATCH' && target.endsWith('/manage/menu-items/10/')) {
+        state.menuItems = state.menuItems.map((m) => (m.id === 10 ? { ...m, is_available: false } : m));
+        failNextRefresh = true;
+        return Promise.resolve(jsonResponse(state.menuItems[0]));
+      }
+      if (method === 'GET' && target.includes('/manage/')) {
+        if (failNextRefresh && target.endsWith('/manage/menu-items/')) {
+          return Promise.resolve(jsonResponse({ detail: 'Temporary server outage' }, 500));
+        }
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    const searchInput = container.querySelector('.list-search input');
+    const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    act(() => {
+      inputSetter.call(searchInput, 'اسپرسو');
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const availBtn = container.querySelector('.availability');
+    await act(async () => {
+      availBtn.click();
+      await flushAsync();
+    });
+
+    // Refresh failed, yet page stayed mounted with search preserved and Retry banner visible
+    expect(container.querySelector('.list-search input')).toBe(searchInput);
+    expect(searchInput.value).toBe('اسپرسو');
+    const banner = container.querySelector('.admin-refresh-banner[role="alert"]');
+    expect(banner).toBeTruthy();
+    expect(banner.textContent).toContain('Temporary server outage');
+
+    // Retry succeeds and reconciles updated data in place without unmounting
+    failNextRefresh = false;
+    const retryBtn = banner.querySelector('button');
+    expect(retryBtn).toBeTruthy();
+    await act(async () => {
+      retryBtn.click();
+      await flushAsync();
+    });
+
+    expect(container.querySelector('.admin-refresh-banner')).toBeNull();
+    expect(container.querySelector('.list-search input')).toBe(searchInput);
+    expect(searchInput.value).toBe('اسپرسو');
+    expect(container.querySelector('.availability')?.textContent).toContain('ناموجود');
+
+    window.location.hash = '';
+    vi.unstubAllEnvs();
+  });
+
+  it('WP-1A.6: logout during an in-flight background refresh and after refresh failure aborts/clears state cleanly', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/menu';
+    const state = createModeBFixtures();
+    let holdRefresh = false;
+    let failRefresh = false;
+    const refreshSignals = [];
+    const deferredResolvers = [];
+
+    const fetchMock = vi.fn((url, init = {}) => {
+      const target = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.endsWith('/auth/csrf/')) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-wp1a6-3' }));
+      }
+      if (target.endsWith('/auth/login/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true }, csrfToken: 'csrf-wp1a6-3b' }));
+      }
+      if (target.endsWith('/auth/logout/')) {
+        return Promise.resolve(jsonResponse({ detail: 'Logged out.' }));
+      }
+      if (method === 'PATCH' && target.endsWith('/manage/menu-items/10/')) {
+        return Promise.resolve(jsonResponse(state.menuItems[0]));
+      }
+      if (method === 'GET' && target.includes('/manage/')) {
+        if (holdRefresh) {
+          refreshSignals.push(init.signal);
+          return new Promise((resolve) => {
+            deferredResolvers.push(() => resolve(respondForManageGet(target, state)));
+          });
+        }
+        if (failRefresh && target.endsWith('/manage/menu-items/')) {
+          return Promise.resolve(jsonResponse({ detail: 'Refresh failed before logout' }, 500));
+        }
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    // Scenario A: Logout DURING an in-flight background refresh
+    holdRefresh = true;
+    await act(async () => {
+      container.querySelector('.availability').click();
+      await flushAsync();
+    });
+    expect(deferredResolvers.length).toBeGreaterThan(0);
+
+    const logoutBtnA = container.querySelector('.logout-button');
+    await act(async () => {
+      logoutBtnA.click();
+      await flushAsync();
+    });
+
+    expect(refreshSignals.every((sig) => sig?.aborted)).toBe(true);
+    expect(container.textContent).toContain('ورود به پنل مدیریت سینادیا');
+
+    // Late resolution of aborted background refresh must not restore authenticated content
+    await act(async () => {
+      while (deferredResolvers.length) {
+        deferredResolvers.shift()();
+      }
+      await flushAsync();
+    });
+    expect(container.textContent).toContain('ورود به پنل مدیریت سینادیا');
+    expect(container.querySelector('.admin-refresh-banner')).toBeNull();
+
+    // Scenario B: Log back in, trigger refresh failure, then Logout AFTER failure
+    holdRefresh = false;
+    const userInput = container.querySelector('input[name="username"]');
+    const passInput = container.querySelector('input[name="password"]');
+    const inputSetter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    act(() => {
+      inputSetter.call(userInput, 'staff1');
+      userInput.dispatchEvent(new Event('input', { bubbles: true }));
+      inputSetter.call(passInput, 'StrongPass!2026');
+      passInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      container.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await flushAsync();
+    });
+
+    failRefresh = true;
+    await act(async () => {
+      container.querySelector('.availability').click();
+      await flushAsync();
+    });
+    expect(container.querySelector('.admin-refresh-banner')).toBeTruthy();
+
+    await act(async () => {
+      container.querySelector('.logout-button').click();
+      await flushAsync();
+    });
+    expect(container.textContent).toContain('ورود به پنل مدیریت سینادیا');
+    expect(container.querySelector('.admin-refresh-banner')).toBeNull();
+
+    window.location.hash = '';
+    vi.unstubAllEnvs();
+  });
+
+  it('WP-1A.6: session expiration (401/403) during background refresh clears state and shows expiry login notice', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/menu';
+    const state = createModeBFixtures();
+    let expireNextRefresh = false;
+
+    const fetchMock = vi.fn((url, init = {}) => {
+      const target = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.endsWith('/auth/csrf/')) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-wp1a6-4' }));
+      }
+      if (method === 'PATCH' && target.endsWith('/manage/menu-items/10/')) {
+        expireNextRefresh = true;
+        return Promise.resolve(jsonResponse(state.menuItems[0]));
+      }
+      if (method === 'GET' && target.includes('/manage/')) {
+        if (expireNextRefresh && target.endsWith('/manage/menu-items/')) {
+          return Promise.resolve(jsonResponse({ detail: 'Authentication credentials were not provided.' }, 403));
+        }
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    await act(async () => {
+      container.querySelector('.availability').click();
+      await flushAsync();
+    });
+
+    expect(container.textContent).toContain('ورود به پنل مدیریت سینادیا');
+    expect(container.textContent).toContain('نشست شما منقضی شده است');
+    expect(container.querySelector('.admin-refresh-banner')).toBeNull();
+
+    window.location.hash = '';
+    vi.unstubAllEnvs();
+  });
+
+  it('WP-1A.1: filters Menu and Events accurately by numeric category IDs in Mode B and preserves Mode A string filtering', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/menu';
+    const state = createModeBFixtures();
+
+    const fetchMock = vi.fn((url) => {
+      const target = String(url);
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.includes('/manage/')) {
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    const selectSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
+    const menuSelect = container.querySelector('select[aria-label="فیلتر دسته‌بندی"]');
+    expect(menuSelect).toBeTruthy();
+    expect(container.querySelectorAll('.record-row').length).toBe(2);
+
+    // Filter Menu by numeric category id 2 ("چای") passed as string "2"
+    act(() => {
+      selectSetter.call(menuSelect, '2');
+      menuSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(menuSelect.value).toBe('2');
+    const menuRows = container.querySelectorAll('.record-row');
+    expect(menuRows.length).toBe(1);
+    expect(menuRows[0].textContent).toContain('چای سیاه');
+
+    // Switch to Events and filter by numeric event category id 3 ("موسیقی") and "draft"
+    await act(async () => {
+      window.location.hash = '#/events';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await flushAsync();
+    });
+
+    const eventSelect = container.querySelector('select[aria-label="فیلتر دسته‌بندی"]');
+    expect(container.querySelectorAll('.record-row').length).toBe(2);
+
+    act(() => {
+      selectSetter.call(eventSelect, '3');
+      eventSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(eventSelect.value).toBe('3');
+    expect(container.querySelectorAll('.record-row').length).toBe(1);
+    expect(container.querySelector('.record-row')?.textContent).toContain('شب موسیقی زنده');
+
+    act(() => {
+      selectSetter.call(eventSelect, 'draft');
+      eventSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(eventSelect.value).toBe('draft');
+    expect(container.querySelectorAll('.record-row').length).toBe(1);
+    expect(container.querySelector('.record-row')?.textContent).toContain('کارگاه طراحی');
+
+    // Mode A string category filtering regression
+    act(() => {
+      root.unmount();
+    });
+    vi.unstubAllEnvs();
+    window.location.hash = '#/menu';
+    root = createRoot(container);
+    act(() => {
+      root.render(createElement(App));
+    });
+    const modeASelect = container.querySelector('select[aria-label="فیلتر دسته‌بندی"]');
+    act(() => {
+      selectSetter.call(modeASelect, 'coffee');
+      modeASelect.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(modeASelect.value).toBe('coffee');
+    expect(container.querySelectorAll('.record-row').length).toBeGreaterThan(0);
+
+    window.location.hash = '';
+  });
+
+  it('WP-1A.5: hides unsupported event reorder buttons in Mode B while preserving Mode B Menu and Mode A Events reorder', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/events';
+    const state = createModeBFixtures();
+
+    const fetchMock = vi.fn((url) => {
+      const target = String(url);
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.includes('/manage/')) {
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    // Mode B Events: no up/down reorder buttons, edit/delete still present
+    const eventReorderBtns = container.querySelectorAll(
+      'button[aria-label^="بالا بردن"], button[aria-label^="پایین بردن"]'
+    );
+    expect(eventReorderBtns.length).toBe(0);
+    expect(container.querySelectorAll('button[aria-label^="ویرایش"]').length).toBe(2);
+
+    // Mode B Menu: reorder buttons remain visible
+    await act(async () => {
+      window.location.hash = '#/menu';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await flushAsync();
+    });
+    const menuReorderBtns = container.querySelectorAll(
+      'button[aria-label^="بالا بردن"], button[aria-label^="پایین بردن"]'
+    );
+    expect(menuReorderBtns.length).toBe(4);
+
+    // Mode A Events: reorder buttons remain visible and functional
+    act(() => {
+      root.unmount();
+    });
+    vi.unstubAllEnvs();
+    window.location.hash = '#/events';
+    root = createRoot(container);
+    act(() => {
+      root.render(createElement(App));
+    });
+    const modeAEventReorderBtns = container.querySelectorAll(
+      'button[aria-label^="بالا بردن"], button[aria-label^="پایین بردن"]'
+    );
+    expect(modeAEventReorderBtns.length).toBeGreaterThan(0);
+
+    window.location.hash = '';
+  });
+
+  it('WP-1A.3: buildNextHomepageFavorites maps category groups, removes, and deduplicates without mutating input', () => {
+    const initial = { coffee: [10], cold: [12], tea: [] };
+
+    const addedTea = buildNextHomepageFavorites(initial, 11, true, 'tea');
+    expect(addedTea).toEqual({ coffee: [10], cold: [12], tea: [11] });
+    expect(initial).toEqual({ coffee: [10], cold: [12], tea: [] });
+
+    const addedHerbal = buildNextHomepageFavorites(addedTea, 13, true, 'herbal');
+    expect(addedHerbal).toEqual({ coffee: [10], cold: [12], tea: [11, 13] });
+
+    const addedCold = buildNextHomepageFavorites(initial, 14, true, 'shakes');
+    expect(addedCold).toEqual({ coffee: [10], cold: [12, 14], tea: [] });
+
+    const addedSyrup = buildNextHomepageFavorites(initial, 15, true, 'syrups');
+    expect(addedSyrup).toEqual({ coffee: [10], cold: [12, 15], tea: [] });
+
+    const addedFallback = buildNextHomepageFavorites(initial, 16, true, 'unknown-cat');
+    expect(addedFallback).toEqual({ coffee: [10, 16], cold: [12], tea: [] });
+
+    // Deduplicates and moves if item already existed in another group
+    const moved = buildNextHomepageFavorites({ coffee: [10], cold: [], tea: [] }, 10, true, 'cold');
+    expect(moved).toEqual({ coffee: [], cold: [10], tea: [] });
+
+    // Removes from whichever group contains it
+    const removed = buildNextHomepageFavorites({ coffee: [10], cold: [12], tea: [11] }, 12, false, 'cold');
+    expect(removed).toEqual({ coffee: [10], cold: [], tea: [11] });
+  });
+
+  it('WP-1A.3: Mode B star toggle persists via PUT /manage/homepage-favorites/, serializes rapid clicks, handles PUT error, and preserves Mode A', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/menu';
+    const state = createModeBFixtures();
+    const putBodies = [];
+    const menuPatchCalls = [];
+    let deferNextPut = false;
+    let failNextPut = false;
+    let resolveDeferredPut = null;
+
+    const fetchMock = vi.fn((url, init = {}) => {
+      const target = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.endsWith('/auth/csrf/')) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-wp1a3' }));
+      }
+      if (method === 'PATCH' && target.includes('/manage/menu-items/')) {
+        menuPatchCalls.push({ target, body: init.body });
+        return Promise.resolve(jsonResponse({}));
+      }
+      if (method === 'PUT' && target.endsWith('/manage/homepage-favorites/')) {
+        const parsed = JSON.parse(String(init.body || '{}'));
+        putBodies.push(parsed);
+        if (failNextPut) {
+          failNextPut = false;
+          return Promise.resolve(jsonResponse({ detail: 'خطای سرور منتخب‌ها' }, 500));
+        }
+        if (deferNextPut) {
+          deferNextPut = false;
+          return new Promise((resolve) => {
+            resolveDeferredPut = () => {
+              state.favorites = parsed;
+              resolve(jsonResponse({ favorites: state.favorites }));
+            };
+          });
+        }
+        state.favorites = parsed;
+        return Promise.resolve(jsonResponse({ favorites: state.favorites }));
+      }
+      if (method === 'GET' && target.includes('/manage/')) {
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    const espressoStar = () => container.querySelector('button[aria-label="منتخب کردن اسپرسو"]');
+    const teaStar = () => container.querySelector('button[aria-label="منتخب کردن چای سیاه"]');
+
+    expect(espressoStar()?.getAttribute('aria-pressed')).toBe('true');
+    expect(teaStar()?.getAttribute('aria-pressed')).toBe('false');
+
+    // Two rapid clicks: first adds tea (id 11, deferred), second removes espresso (id 10)
+    deferNextPut = true;
+    await act(async () => {
+      teaStar().click();
+      espressoStar().click();
+      await flushAsync(4);
+    });
+
+    // Only the first PUT should be in flight while deferred
+    expect(putBodies.length).toBe(1);
+    expect(putBodies[0]).toEqual({ coffee: [10], cold: [], tea: [11] });
+    expect(menuPatchCalls.length).toBe(0);
+
+    // Resolve first PUT; second queued PUT should then run using the updated favoritesRef
+    await act(async () => {
+      resolveDeferredPut();
+      await flushAsync(12);
+    });
+
+    expect(putBodies.length).toBe(2);
+    expect(putBodies[1]).toEqual({ coffee: [], cold: [], tea: [11] });
+    expect(menuPatchCalls.length).toBe(0);
+    expect(espressoStar()?.getAttribute('aria-pressed')).toBe('false');
+    expect(teaStar()?.getAttribute('aria-pressed')).toBe('true');
+
+    // PUT failure surfaces error toast and preserves previous state
+    failNextPut = true;
+    await act(async () => {
+      espressoStar().click();
+      await flushAsync(8);
+    });
+    expect(container.textContent).toContain('خطای سرور منتخب‌ها');
+    expect(espressoStar()?.getAttribute('aria-pressed')).toBe('false');
+    expect(teaStar()?.getAttribute('aria-pressed')).toBe('true');
+
+    // Mode A star toggle makes zero network requests
+    act(() => {
+      root.unmount();
+    });
+    vi.unstubAllEnvs();
+    const modeAFetch = vi.fn();
+    vi.stubGlobal('fetch', modeAFetch);
+    window.location.hash = '#/menu';
+    root = createRoot(container);
+    act(() => {
+      root.render(createElement(App));
+    });
+    const modeAStar = container.querySelector('.star-button');
+    const beforePressed = modeAStar.getAttribute('aria-pressed');
+    act(() => {
+      modeAStar.click();
+    });
+    expect(modeAStar.getAttribute('aria-pressed')).toBe(beforePressed === 'true' ? 'false' : 'true');
+    expect(modeAFetch).not.toHaveBeenCalled();
+
+    window.location.hash = '';
+  });
+
+  it('WP-1A.2: maps focal_position, enables Mode B gallery collection drill-down with D06 read-only state, and preserves Mode A', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/collections';
+    const state = createModeBFixtures();
+
+    // Unit check: adapter maps focal_position and defaults to '50% 50%'
+    const mapped = mapBackendToAdminData({
+      menuCategories: state.menuCategories,
+      menuItems: state.menuItems,
+      favorites: state.favorites,
+      eventCategories: state.eventCategories,
+      events: state.events,
+      collections: [
+        ...state.collections,
+        { ...state.collections[0], id: 31, public_id: 'no-focal', focal_position: '' },
+      ],
+      editorialBlocks: state.editorialBlocks,
+      siteSettings: state.siteSettings,
+    });
+    expect(mapped.collections[0].focalPosition).toBe('50% 68%');
+    expect(mapped.collections[1].focalPosition).toBe('50% 50%');
+
+    const fetchMock = vi.fn((url) => {
+      const target = String(url);
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.includes('/manage/')) {
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    // Cover image uses focalPosition ('50% 68%'), not integer position (0)
+    const coverImg = container.querySelector('.gallery-cover img');
+    expect(coverImg).not.toBeNull();
+    expect(coverImg.style.objectPosition).toBe('50% 68%');
+
+    // Click cover to drill down into numeric collection id 30
+    const coverBtn = container.querySelector('.gallery-cover');
+    await act(async () => {
+      coverBtn.click();
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await flushAsync();
+    });
+
+    expect(window.location.hash).toBe('#/collections?audience=women&collection=30');
+    const summary = container.querySelector('.gallery-summary');
+    expect(summary).not.toBeNull();
+    expect(summary.textContent).toContain('انگشترهای سینادیا');
+    expect(summary.querySelector('img')?.style.objectPosition).toBe('50% 68%');
+    // Edit collection button remains available
+    expect(summary.querySelector('button[aria-label="ویرایش مجموعه"]')).not.toBeNull();
+    // Mode B D06 read-only notice is shown and add-item buttons are hidden
+    expect(container.textContent).toContain('مدیریت آیتم‌های گالری در نسخهٔ زنده هنوز فعال نشده است');
+    expect(container.textContent).not.toContain('افزودن آیتم گالری');
+    expect(container.textContent).not.toContain('افزودن اولین آیتم');
+
+    // Mode A Gallery drill-down preserves string IDs, objectPosition, and add-item controls
+    act(() => {
+      root.unmount();
+    });
+    vi.unstubAllEnvs();
+    window.location.hash = '#/collections';
+    root = createRoot(container);
+    act(() => {
+      root.render(createElement(App));
+    });
+
+    const modeACoverImg = container.querySelector('.gallery-cover img');
+    expect(modeACoverImg?.style.objectPosition).toMatch(/%/);
+    const modeACoverBtn = container.querySelector('.gallery-cover');
+    act(() => {
+      modeACoverBtn.click();
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(container.querySelector('.gallery-summary')).not.toBeNull();
+    expect(container.textContent).toContain('افزودن آیتم گالری');
+
+    window.location.hash = '';
+  });
+
+  it('WP-1A.4: exposes functional logout inside mobile #more-nav drawer in Mode B and omits it in Mode A', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/dashboard';
+    const state = createModeBFixtures();
+    let logoutCalls = 0;
+
+    const fetchMock = vi.fn((url, init = {}) => {
+      const target = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.endsWith('/auth/csrf/')) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-wp1a4' }));
+      }
+      if (method === 'POST' && target.endsWith('/auth/logout/')) {
+        logoutCalls += 1;
+        return Promise.resolve(jsonResponse({ detail: 'logged out' }));
+      }
+      if (target.includes('/manage/')) {
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    const moreBtn = container.querySelector('button[aria-controls="more-nav"]');
+    expect(moreBtn).not.toBeNull();
+    act(() => {
+      moreBtn.click();
+    });
+
+    const moreNav = container.querySelector('#more-nav');
+    expect(moreNav).not.toBeNull();
+    expect(moreNav.textContent).toContain('staff1');
+    const mobileLogoutBtn = moreNav.querySelector('.more-nav-logout');
+    expect(mobileLogoutBtn).not.toBeNull();
+
+    await act(async () => {
+      mobileLogoutBtn.click();
+      await flushAsync(8);
+    });
+
+    expect(logoutCalls).toBe(1);
+    expect(container.querySelector('#more-nav')).toBeNull();
+    expect(container.querySelector('.admin-auth-screen form.record-form')).not.toBeNull();
+    expect(container.textContent).toContain('با موفقیت از حساب مدیریت خارج شدید.');
+
+    // Mode A: #more-nav does not render logout button or account footer
+    act(() => {
+      root.unmount();
+    });
+    vi.unstubAllEnvs();
+    window.location.hash = '#/dashboard';
+    root = createRoot(container);
+    act(() => {
+      root.render(createElement(App));
+    });
+
+    const modeAMoreBtn = container.querySelector('button[aria-controls="more-nav"]');
+    act(() => {
+      modeAMoreBtn.click();
+    });
+    const modeAMoreNav = container.querySelector('#more-nav');
+    expect(modeAMoreNav).not.toBeNull();
+    expect(modeAMoreNav.querySelector('.more-nav-logout')).toBeNull();
+    expect(modeAMoreNav.querySelector('.more-nav-account')).toBeNull();
+
+    window.location.hash = '';
+  });
+
+  it('WP-1A.3 (review fix): RecordEditor save() serializes favorites with quick star clicks and syncs favoritesRef from PUT response even on refresh failure', async () => {
+    vi.stubEnv('VITE_ADMIN_API_BASE_URL', '/api/v1');
+    window.location.hash = '#/menu';
+    const state = createModeBFixtures();
+    const putBodies = [];
+    let deferFirstPut = true;
+    let resolveFirstPut = null;
+    let failMenuRefreshOnce = false;
+
+    const fetchMock = vi.fn((url, init = {}) => {
+      const target = String(url);
+      const method = (init.method || 'GET').toUpperCase();
+      if (target.endsWith('/auth/me/')) {
+        return Promise.resolve(jsonResponse({ user: { id: 1, username: 'staff1', is_staff: true } }));
+      }
+      if (target.endsWith('/auth/csrf/')) {
+        return Promise.resolve(jsonResponse({ csrfToken: 'csrf-wp1a3-save' }));
+      }
+      if (method === 'PATCH' && target.endsWith('/manage/menu-items/10/')) {
+        return Promise.resolve(jsonResponse(state.menuItems[0]));
+      }
+      if (method === 'PUT' && target.endsWith('/manage/homepage-favorites/')) {
+        const parsed = JSON.parse(String(init.body || '{}'));
+        putBodies.push(parsed);
+        if (deferFirstPut) {
+          deferFirstPut = false;
+          return new Promise((resolve) => {
+            resolveFirstPut = () => {
+              state.favorites = parsed;
+              resolve(jsonResponse({ favorites: state.favorites }));
+            };
+          });
+        }
+        state.favorites = parsed;
+        return Promise.resolve(jsonResponse({ favorites: state.favorites }));
+      }
+      if (method === 'GET' && target.includes('/manage/')) {
+        if (failMenuRefreshOnce && putBodies.length === 2 && target.endsWith('/manage/menu-items/')) {
+          failMenuRefreshOnce = false;
+          return Promise.resolve(jsonResponse({ detail: 'Transient refresh error' }, 500));
+        }
+        return Promise.resolve(respondForManageGet(target, state));
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await act(async () => {
+      root.render(createElement(App));
+      await flushAsync();
+    });
+
+    // 1. Trigger quick star toggle on چای سیاه (id 11) -> PUT #1 is deferred
+    const teaStar = container.querySelector('button[aria-label="منتخب کردن چای سیاه"]');
+    await act(async () => {
+      teaStar.click();
+      await flushAsync(4);
+    });
+    expect(putBodies).toEqual([{ coffee: [10], cold: [], tea: [11] }]);
+
+    // 2. While PUT #1 is still in flight, open RecordEditor for اسپرسو (id 10), uncheck featured, and save
+    act(() => {
+      container.querySelector('button[aria-label="ویرایش اسپرسو"]').click();
+    });
+    const dialog = container.querySelector('dialog.modal');
+    expect(dialog).not.toBeNull();
+    const checkboxes = dialog.querySelectorAll('.checkbox-fields input[type="checkbox"]');
+    const featuredCheckbox = checkboxes[1];
+    expect(featuredCheckbox.checked).toBe(true);
+    act(() => {
+      featuredCheckbox.click();
+    });
+    expect(featuredCheckbox.checked).toBe(false);
+
+    // Fail the background refresh right after save() to prove favoritesRef still synced from PUT #2
+    failMenuRefreshOnce = true;
+    await act(async () => {
+      dialog.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await flushAsync(6);
+    });
+
+    // PUT #2 must NOT have fired yet while PUT #1 is in flight
+    expect(putBodies.length).toBe(1);
+
+    // 3. Resolve PUT #1 -> PUT #2 runs using PUT #1's authoritative response (preserving id 11)
+    await act(async () => {
+      resolveFirstPut();
+      await flushAsync(14);
+    });
+    expect(putBodies.length).toBe(2);
+    expect(putBodies[1]).toEqual({ coffee: [], cold: [], tea: [11] });
+    expect(container.querySelector('.admin-refresh-banner')).not.toBeNull();
+
+    // 4. Subsequent quick star click on چای سیاه (id 11 -> false) reads favoritesRef synced from PUT #2
+    //    (proving removed coffee id 10 is NOT resurrected even though background refresh after save() failed)
+    await act(async () => {
+      container.querySelector('button[aria-label="منتخب کردن چای سیاه"]').click();
+      await flushAsync(10);
+    });
+    expect(putBodies.length).toBe(3);
+    expect(putBodies[2]).toEqual({ coffee: [], cold: [], tea: [] });
+
+    window.location.hash = '';
   });
 });

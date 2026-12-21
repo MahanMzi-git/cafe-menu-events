@@ -96,6 +96,9 @@ export default function Shell({
       <footer className="workspace-footer"><span>{t("با سلیقهٔ سینادیا")}</span></footer>
     </div>
     <nav className="bottom-nav" aria-label={t("فهرست موبایل")}>{[nav[0], nav[1], nav[2]].map(link)}<button className={`nav-link ${more || ['collections', 'content', 'settings'].includes(page) ? 'active' : ''}`} aria-expanded={more} aria-controls="more-nav" onClick={() => setMore(!more)}><Icon name="more" /><span>{t("بیشتر")}</span></button></nav>
-    {more && <><button className="drawer-scrim" aria-label={t("بستن فهرست بیشتر")} onClick={() => setMore(false)} /><nav className="more-nav" id="more-nav" aria-label={t("بخش‌های بیشتر")}><div><h2>{t("بیشتر در سینادیا")}</h2><button className="icon-button" aria-label={t("بستن فهرست")} onClick={() => setMore(false)}><Icon name="close" /></button></div>{nav.slice(3).map(link)}</nav></>}
+    {more && <><button className="drawer-scrim" aria-label={t("بستن فهرست بیشتر")} onClick={() => setMore(false)} /><nav className="more-nav" id="more-nav" aria-label={t("بخش‌های بیشتر")}><div><h2>{t("بیشتر در سینادیا")}</h2><button className="icon-button" aria-label={t("بستن فهرست")} onClick={() => setMore(false)}><Icon name="close" /></button></div>{nav.slice(3).map(link)}{isLiveMode && onLogout && <footer className="more-nav-account"><span className="more-nav-user">{authUser?.username || t("مدیر سینادیا")}<small>{t("اتصال زنده")}</small></span><button type="button" className="secondary-button logout-button more-nav-logout" onClick={() => {
+      setMore(false);
+      onLogout();
+    }}>{t("خروج از حساب")}</button></footer>}</nav></>}
   </div>;
 }

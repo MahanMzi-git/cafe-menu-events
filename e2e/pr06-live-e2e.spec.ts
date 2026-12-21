@@ -458,4 +458,138 @@ test.describe.serial('PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & 
     await maybeShot(page, 'e2e-08-public-modeb-events-375.png');
     expect(pageErrors).toEqual([]);
   });
+
+  test('7. WP-1A Admin Mode B fixes: category filter, gallery drill-down, favorites persistence, event reorder, state preservation, and mobile logout', async ({ browser }) => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      storageState: authStorageState,
+    });
+    const page = await context.newPage();
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    // WP-1A.1: Menu category filter works with numeric backend IDs
+    await page.goto(`${ADMIN_MODEB_URL}#/menu`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.record-row').first()).toBeVisible();
+    const menuSelect = page.getByLabel('فیلتر دسته‌بندی');
+    const firstCatOptionValue = await menuSelect.locator('option').nth(1).getAttribute('value');
+    expect(firstCatOptionValue).toBeTruthy();
+    await menuSelect.selectOption(firstCatOptionValue!);
+    await expect(menuSelect).toHaveValue(firstCatOptionValue!);
+    expect(await page.locator('.record-row').count()).toBeGreaterThan(0);
+
+    // WP-1A.6: Background refresh preserves scroll position, keyboard focus, and search state
+    await menuSelect.selectOption('all');
+    const midRowAvailBtn = page.locator('.record-row .availability').nth(10);
+    await midRowAvailBtn.scrollIntoViewIfNeeded();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    expect(scrollBefore).toBeGreaterThan(0);
+    await midRowAvailBtn.focus();
+    await expect(midRowAvailBtn).toBeFocused();
+    const [patchResp, refreshGetResp] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/v1/manage/menu-items/') && res.request().method() === 'PATCH'),
+      page.waitForResponse((res) => res.url().includes('/api/v1/manage/menu-items/') && res.request().method() === 'GET'),
+      midRowAvailBtn.click(),
+    ]);
+    expect(patchResp.status()).toBe(200);
+    expect(refreshGetResp.status()).toBe(200);
+    await expect(page.locator('.admin-page-content')).not.toHaveAttribute('aria-busy', 'true');
+    await expect(midRowAvailBtn).toBeFocused();
+    const scrollAfter = await page.evaluate(() => window.scrollY);
+    expect(Math.abs(scrollAfter - scrollBefore)).toBeLessThanOrEqual(2);
+    // Restore original availability
+    const [restoreAvailResp] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/v1/manage/menu-items/') && res.request().method() === 'PATCH'),
+      page.waitForResponse((res) => res.url().includes('/api/v1/manage/menu-items/') && res.request().method() === 'GET'),
+      midRowAvailBtn.click(),
+    ]);
+    expect(restoreAvailResp.status()).toBe(200);
+    await expect(page.locator('.admin-page-content')).not.toHaveAttribute('aria-busy', 'true');
+
+    // WP-1A.6: Background refresh failure shows retry banner without unmounting and recovers on Retry
+    const searchInput = page.locator('.list-search input');
+    await searchInput.fill('اسپرسو');
+    const firstAvailBtn = page.locator('.record-row .availability').first();
+    let failRefreshOnce = true;
+    await page.route('**/api/v1/manage/menu-items/', async (route) => {
+      if (route.request().method() === 'GET' && failRefreshOnce) {
+        failRefreshOnce = false;
+        await route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ detail: 'Simulated refresh failure' }) });
+        return;
+      }
+      await route.continue();
+    });
+    const [toggleResp] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/v1/manage/menu-items/') && res.request().method() === 'PATCH'),
+      firstAvailBtn.click(),
+    ]);
+    expect(toggleResp.status()).toBe(200);
+    await expect(page.locator('.admin-refresh-banner')).toBeVisible();
+    await expect(searchInput).toHaveValue('اسپرسو');
+    await page.locator('.admin-refresh-banner button').click();
+    await expect(page.locator('.admin-refresh-banner')).toBeHidden();
+    await page.unroute('**/api/v1/manage/menu-items/');
+    // Restore availability again
+    await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/v1/manage/menu-items/') && res.request().method() === 'PATCH'),
+      firstAvailBtn.click(),
+    ]);
+    await searchInput.fill('');
+
+    // WP-1A.3: Star toggle persists via PUT /manage/homepage-favorites/ across reload
+    const firstStar = page.locator('.record-row .star-button').first();
+    const initialPressed = await firstStar.getAttribute('aria-pressed');
+    const expectedPressed = initialPressed === 'true' ? 'false' : 'true';
+    const [favPutResp] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/v1/manage/homepage-favorites/') && res.request().method() === 'PUT'),
+      firstStar.click(),
+    ]);
+    expect(favPutResp.status()).toBe(200);
+    await expect(firstStar).toHaveAttribute('aria-pressed', expectedPressed);
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.locator('.record-row .star-button').first()).toHaveAttribute('aria-pressed', expectedPressed);
+    // Toggle back to restore initial state
+    const [favRestoreResp] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/v1/manage/homepage-favorites/') && res.request().method() === 'PUT'),
+      page.locator('.record-row .star-button').first().click(),
+    ]);
+    expect(favRestoreResp.status()).toBe(200);
+
+    // WP-1A.5 & WP-1A.1: Events hides unsupported reorder buttons and filters by numeric category ID
+    await page.getByRole('navigation', { name: 'فهرست اصلی' }).getByRole('link', { name: 'رویدادها' }).click();
+    await expect(page.locator('.record-row').first()).toBeVisible();
+    await expect(page.locator('button[aria-label^="بالا بردن"], button[aria-label^="پایین بردن"]')).toHaveCount(0);
+    const eventSelect = page.getByLabel('فیلتر دسته‌بندی');
+    const firstEventCatVal = await eventSelect.locator('option').nth(1).getAttribute('value');
+    if (firstEventCatVal) {
+      await eventSelect.selectOption(firstEventCatVal);
+      await expect(eventSelect).toHaveValue(firstEventCatVal);
+    }
+
+    // WP-1A.2: Gallery cover uses CSS percentage object-position, drill-down works with D06 notice
+    await page.getByRole('navigation', { name: 'فهرست اصلی' }).getByRole('link', { name: 'گالری زیورآلات' }).click();
+    const firstCoverImg = page.locator('.gallery-cover img').first();
+    await expect(firstCoverImg).toBeVisible();
+    const objectPos = await firstCoverImg.evaluate((el: HTMLElement) => el.style.objectPosition);
+    expect(objectPos).toMatch(/%/);
+    await page.locator('.gallery-cover').first().click();
+    await expect(page.locator('.gallery-summary')).toBeVisible();
+    await expect(page.locator('.gallery-item-surface')).toContainText('مدیریت آیتم‌های گالری در نسخهٔ زنده هنوز فعال نشده است');
+    await expect(page.getByRole('button', { name: 'افزودن آیتم گالری' })).toHaveCount(0);
+
+    // WP-1A.4: Mobile 390x844 #more-nav logout works with zero horizontal overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('button[aria-controls="more-nav"]').click();
+    await expect(page.locator('#more-nav')).toBeVisible();
+    await assertNoHorizontalOverflow(page, 'Admin Mode B mobile 390x844 #more-nav');
+    const [mobileLogoutResp] = await Promise.all([
+      page.waitForResponse((res) => res.url().includes('/api/v1/auth/logout/') && res.request().method() === 'POST'),
+      page.locator('#more-nav .more-nav-logout').click(),
+    ]);
+    expect(mobileLogoutResp.status()).toBe(200);
+    await expect(page.getByRole('heading', { name: 'ورود به پنل مدیریت سینادیا' })).toBeVisible();
+
+    await context.close();
+    expect(pageErrors).toEqual([]);
+  });
 });

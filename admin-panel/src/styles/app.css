@@ -2088,6 +2088,31 @@ select {
     background: #e9eddf;
     color: var(--dark-olive);
   }
+  .more-nav-account {
+    margin-top: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    gap: 8px;
+  }
+  .more-nav-user {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .more-nav-user small {
+    font-size: .78rem;
+    font-weight: 400;
+    color: var(--muted);
+  }
+  .more-nav-logout {
+    margin-top: 0;
+    min-height: 44px;
+  }
   .drawer-scrim {
     display: block;
     position: fixed;
@@ -2713,6 +2738,11 @@ select {
 
 .admin-status-error {
   border-color: #a94442;
+}
+
+.admin-refresh-banner {
+  flex-wrap: wrap;
+  padding: 12px 16px;
 }
 
 .logout-button {
