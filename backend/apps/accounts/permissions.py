@@ -9,3 +9,27 @@ class IsStaffUser(BasePermission):
     def has_permission(self, request, view) -> bool:
         user = request.user
         return bool(user and user.is_authenticated and user.is_active and user.is_staff)
+
+
+SALES_MANAGER_PERMISSION = "sales.manage_sales_financials"
+SALES_MANAGER_GROUPS = ("sales_manager", "manager")
+
+
+def is_sales_manager(user) -> bool:
+    """Return True for active staff users with superuser, explicit sales-manager perm, or manager group."""
+    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+        return False
+    if user.is_superuser:
+        return True
+    if user.has_perm(SALES_MANAGER_PERMISSION):
+        return True
+    return user.groups.filter(name__in=SALES_MANAGER_GROUPS).exists()
+
+
+class IsManagerUser(BasePermission):
+    """Allow access to authorized café managers (explicit permission/group) or superusers."""
+
+    message = "Manager permission is required for this financial action."
+
+    def has_permission(self, request, view) -> bool:
+        return is_sales_manager(request.user)

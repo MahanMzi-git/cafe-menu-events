@@ -1,6 +1,7 @@
 import { useLanguage } from "../i18n/index.js";
 import { useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import SelectMenu from '../components/SelectMenu.jsx';
 import { asset, fa } from '../services/content.js';
 const shortNames = {
   coffee: 'قهوه',
@@ -65,10 +66,10 @@ export default function Dashboard({
     <div className="page-intro"><div><p>{t("یک نگاه به خانه")}</p><span>{t("همهٔ بخش‌های سینادیا، مرتب و در دسترس شما.")}</span></div><span className="demo-pill"><i /> {t("پیش‌نمایش مدیریت محتوا")}</span></div>
     <section className="stats-grid" aria-label={t("خلاصه محتوای سایت")}>{stats.map(s => <button className={`stat-card ${s.accent ? 'stat-accent' : ''} ${s.tone ? `stat-${s.tone}` : ''}`} key={s.icon} onClick={() => go(s.page)}><div className="stat-top"><span>{s.title}</span><span className="stat-icon"><Icon name={s.icon} size={25} /></span></div><strong>{fa(s.value)}</strong><div className="stat-note"><span>{s.note}</span><Icon name="arrow" size={18} /></div></button>)}</section>
     <div className="dashboard-middle">
-      <section className="surface chart-card"><div className="section-heading"><div><h2>{t("ترکیب منوی خانه")}</h2><p>{t("تعداد آیتم‌ها در هر دسته‌بندی")}</p></div><label className="select-wrap"><span className="sr-only">{t("نمایش نمودار")}</span><select value={chartMode} onChange={e => {
-              setChartMode(e.target.value);
+      <section className="surface chart-card"><div className="section-heading"><div><h2>{t("ترکیب منوی خانه")}</h2><p>{t("تعداد آیتم‌ها در هر دسته‌بندی")}</p></div><SelectMenu compact ariaLabel={t("نمایش نمودار")} value={chartMode} onChange={v => {
+              setChartMode(v);
               setHighlight(null);
-            }}><option value="all">{t("همهٔ آیتم‌ها")}</option><option value="available">{t("فقط در دسترس")}</option></select><Icon name="chevron" size={14} /></label></div>
+            }} options={[{ value: 'all', label: t("همهٔ آیتم‌ها") }, { value: 'available', label: t("فقط در دسترس") }]} /></div>
         <div className="chart" dir="ltr"><svg viewBox="0 0 600 225" role="img" aria-labelledby="chart-title chart-desc"><title id="chart-title">{t("تعداد آیتم‌های منو به تفکیک دسته")}</title><desc id="chart-desc">{counts.map(c => `${c.name}: ${fa(c.count)}`).join(t("، "))}</desc>{[0, 5, 10, max].filter((v, i, a) => a.indexOf(v) === i).map(v => <g key={v}><line x1="30" y1={185 - v / max * 155} x2="595" y2={185 - v / max * 155} stroke="#e9e4dc" /><text x="17" y={190 - v / max * 155} textAnchor="middle" className="axis-label">{fa(v)}</text></g>)}{counts.map((c, i) => {
               const x = 48 + i * (537 / Math.max(counts.length, 1)),
                 width = Math.min(34, 400 / counts.length),

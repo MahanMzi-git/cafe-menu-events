@@ -26,6 +26,7 @@ from .media_upload import (
     process_and_store_uploaded_image,
 )
 
+from .locks import acquire_catalog_consistency_lock
 from .manage_serializers import (
     GalleryReorderSerializer,
     ManageEditorialBlockSerializer,
@@ -102,6 +103,8 @@ def _atomic_reorder(queryset, ordered_ids: list[int], *, lock_scope: str | None 
     """
 
     with transaction.atomic():
+        if lock_scope in ("position:menu_category", "position:menu_item"):
+            acquire_catalog_consistency_lock()
         if lock_scope:
             _acquire_scope_lock(lock_scope)
         rows = list(queryset.select_for_update().order_by("position", "pk"))
@@ -181,6 +184,7 @@ class ManageMenuCategoryListCreateView(StaffManagementAPIView):
         serializer = ManageMenuCategorySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
+            acquire_catalog_consistency_lock()
             _acquire_scope_lock("position:menu_category")
             position = serializer.validated_data.get("position")
             if position is None:
@@ -211,6 +215,7 @@ class ManageMenuCategoryDetailView(StaffManagementAPIView):
         serializer = ManageMenuCategorySerializer(category, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         with transaction.atomic():
+            acquire_catalog_consistency_lock()
             if "position" in serializer.validated_data:
                 _acquire_scope_lock("position:menu_category")
             locked = get_object_or_404(MenuCategory.objects.select_for_update(), pk=category.pk)
@@ -222,6 +227,7 @@ class ManageMenuCategoryDetailView(StaffManagementAPIView):
 
     def delete(self, request, pk: int):
         with transaction.atomic():
+            acquire_catalog_consistency_lock()
             category = get_object_or_404(MenuCategory.objects.select_for_update(), pk=pk)
             item_count = category.items.count()
             if item_count > 0:
@@ -293,6 +299,7 @@ class ManageMenuItemListCreateView(StaffManagementAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
+                acquire_catalog_consistency_lock()
                 _acquire_scope_lock("position:menu_item")
                 data = dict(serializer.validated_data)
                 category = data["category"]
@@ -321,7 +328,8 @@ class ManageMenuItemDetailView(StaffManagementAPIView):
         serializer.is_valid(raise_exception=True)
         try:
             with transaction.atomic():
-                # Global lock order: advisory("position:menu_item") -> MenuCategory -> MenuItem
+                # Global lock order: catalog_consistency -> advisory("position:menu_item") -> MenuCategory -> MenuItem
+                acquire_catalog_consistency_lock()
                 if "position" in serializer.validated_data:
                     _acquire_scope_lock("position:menu_item")
                 if "category" in serializer.validated_data:
@@ -341,6 +349,7 @@ class ManageMenuItemDetailView(StaffManagementAPIView):
         """D07: Archive/deactivate menu item without destroying historical records."""
 
         with transaction.atomic():
+            acquire_catalog_consistency_lock()
             item = get_object_or_404(MenuItem.objects.select_for_update().select_related("category"), pk=pk)
             if item.is_available:
                 item.is_available = False

@@ -74,7 +74,7 @@ jobs:
         run: |
           python backend/manage.py check
           python backend/manage.py makemigrations --check --dry-run
-          python backend/manage.py test apps.health apps.accounts apps.catalog --noinput --verbosity 2
+          python backend/manage.py test apps.health apps.accounts apps.catalog apps.sales --noinput --verbosity 2
 
       - name: Verify production settings check --deploy (fail-closed)
         env:
@@ -158,6 +158,15 @@ jobs:
           npm run build
           npm run build --prefix admin-panel
 
+      - name: Generate ephemeral CI E2E credentials
+        run: |
+          STAFF_PW="Snd-$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')-9!"
+          MANAGER_PW="Mng-$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')-9!"
+          echo "::add-mask::$STAFF_PW"
+          echo "::add-mask::$MANAGER_PW"
+          echo "E2E_STAFF_PASSWORD=$STAFF_PW" >> "$GITHUB_ENV"
+          echo "E2E_MANAGER_PASSWORD=$MANAGER_PW" >> "$GITHUB_ENV"
+
       - name: Run Playwright E2E against live Django + PostgreSQL 18
         env:
           DJANGO_SETTINGS_MODULE: config.settings.local
@@ -170,7 +179,7 @@ jobs:
           DJANGO_DB_PORT: '5432'
           DJANGO_MEDIA_ROOT: /tmp/sinadia-e2e-media
           E2E_STAFF_USERNAME: e2e_staff
-          E2E_STAFF_PASSWORD: Sinadia-E2E-Staff-Pass-2026!
+          E2E_MANAGER_USERNAME: e2e_manager
           E2E_DJANGO_URL: http://127.0.0.1:8016
           E2E_ADMIN_MODEB_URL: http://127.0.0.1:5186/cafe-menu-events/admin/
           E2E_PUBLIC_MODEB_URL: http://127.0.0.1:5187
@@ -186,7 +195,13 @@ jobs:
           python backend/manage.py import_legacy_content
           python backend/manage.py provision_staff \
             --username "$E2E_STAFF_USERNAME" \
-            --password-env E2E_STAFF_PASSWORD
+            --password-env E2E_STAFF_PASSWORD \
+            --update
+          python backend/manage.py provision_staff \
+            --username "$E2E_MANAGER_USERNAME" \
+            --password-env E2E_MANAGER_PASSWORD \
+            --sales-manager \
+            --update
 
           python backend/manage.py runserver 127.0.0.1:8016 --noreload > .tmp-playwright-results/django.log 2>&1 &
           DJANGO_PID=$!

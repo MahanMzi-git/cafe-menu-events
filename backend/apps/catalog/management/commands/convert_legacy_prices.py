@@ -6,6 +6,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.catalog.management.commands import import_legacy_content as importer
+from apps.catalog.locks import acquire_catalog_consistency_lock
 from apps.catalog.models import MenuItem
 
 
@@ -44,6 +45,7 @@ class Command(BaseCommand):
 
         try:
             with transaction.atomic():
+                acquire_catalog_consistency_lock()
                 items = {
                     item.legacy_id: item
                     for item in MenuItem.objects.select_for_update().select_related("category").filter(
