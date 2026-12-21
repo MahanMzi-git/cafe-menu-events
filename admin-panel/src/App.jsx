@@ -23,6 +23,7 @@ import {
 import {
   archiveOrDeleteAdminRecord,
   fetchAllAdminData,
+  isMenuItemFeatured,
   patchAdminRecord,
   reorderAdminRecords,
   saveAdminRecord,
@@ -57,8 +58,11 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
+  const [hasLoadedLiveData, setHasLoadedLiveData] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
   const [loadError, setLoadError] = useState('');
+  const [refreshingData, setRefreshingData] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
 
@@ -66,6 +70,11 @@ export default function App() {
   // from restoring authenticated data after logout or session expiry (MED-06).
   const sessionGenRef = useRef(0);
   const loadAbortRef = useRef(null);
+  const hasLoadedLiveDataRef = useRef(false);
+  const favoritesRef = useRef(EMPTY_ADMIN_DATA.favorites);
+  // Per-client serialization queue prevents overlapping PUT /manage/homepage-favorites/
+  // writes within this client instance (multi-tab/multi-client remains last-write-wins).
+  const favoritesQueueRef = useRef(Promise.resolve());
 
   const notify = (message) => setToast(message);
 
@@ -79,11 +88,17 @@ export default function App() {
 
   const handleSessionExpired = useCallback(() => {
     invalidateInFlightLoads();
+    hasLoadedLiveDataRef.current = false;
+    favoritesRef.current = EMPTY_ADMIN_DATA.favorites;
+    favoritesQueueRef.current = Promise.resolve();
+    setHasLoadedLiveData(false);
     setAuthUser(null);
     setAuthStatus('unauthenticated');
     setData(EMPTY_ADMIN_DATA);
     setLoadingData(false);
     setLoadError('');
+    setRefreshingData(false);
+    setRefreshError('');
     setModal(null);
     setAuthNotice('نشست شما منقضی شده است؛ دوباره وارد شوید.');
   }, [invalidateInFlightLoads]);
@@ -104,7 +119,7 @@ export default function App() {
     }
   }, [liveMode, handleSessionExpired]);
 
-  const loadLiveData = useCallback(async () => {
+  const loadLiveData = useCallback(async ({ background = false } = {}) => {
     if (!apiClient) return;
     if (loadAbortRef.current) {
       loadAbortRef.current.abort();
@@ -112,15 +127,27 @@ export default function App() {
     const controller = new AbortController();
     loadAbortRef.current = controller;
     const requestGen = sessionGenRef.current;
+    const isBackground = Boolean(background && hasLoadedLiveDataRef.current);
 
-    setLoadingData(true);
-    setLoadError('');
+    if (isBackground) {
+      setRefreshingData(true);
+      setRefreshError('');
+    } else {
+      setLoadingData(true);
+      setLoadError('');
+      setRefreshError('');
+    }
     try {
       const next = await fetchAllAdminData(apiClient, { signal: controller.signal });
       if (requestGen !== sessionGenRef.current || controller.signal.aborted) {
         return;
       }
       setData(next);
+      favoritesRef.current = next.favorites || EMPTY_ADMIN_DATA.favorites;
+      hasLoadedLiveDataRef.current = true;
+      setHasLoadedLiveData(true);
+      setLoadError('');
+      setRefreshError('');
     } catch (err) {
       if (requestGen !== sessionGenRef.current || controller.signal.aborted) {
         return;
@@ -128,10 +155,18 @@ export default function App() {
       if (err instanceof AdminApiError && (err.code === 'ABORTED' || err.status === 401 || err.status === 403)) {
         return;
       }
-      setLoadError(err instanceof Error ? err.message : 'بارگذاری اطلاعات از سرور ناموفق بود.');
+      if (isBackground) {
+        setRefreshError(err instanceof Error ? err.message : 'همگام‌سازی اطلاعات با سرور ناموفق بود.');
+      } else {
+        setLoadError(err instanceof Error ? err.message : 'بارگذاری اطلاعات از سرور ناموفق بود.');
+      }
     } finally {
       if (requestGen === sessionGenRef.current && !controller.signal.aborted) {
-        setLoadingData(false);
+        if (isBackground) {
+          setRefreshingData(false);
+        } else {
+          setLoadingData(false);
+        }
       }
     }
   }, [apiClient]);
@@ -204,11 +239,17 @@ export default function App() {
     } catch {
       // Clear local state regardless of network result
     } finally {
+      hasLoadedLiveDataRef.current = false;
+      favoritesRef.current = EMPTY_ADMIN_DATA.favorites;
+      favoritesQueueRef.current = Promise.resolve();
+      setHasLoadedLiveData(false);
       setAuthUser(null);
       setAuthStatus('unauthenticated');
       setData(EMPTY_ADMIN_DATA);
       setLoadingData(false);
       setLoadError('');
+      setRefreshingData(false);
+      setRefreshError('');
       setModal(null);
       setAuthNotice('با موفقیت از حساب مدیریت خارج شدید.');
     }
@@ -223,6 +264,12 @@ export default function App() {
     setModal({ mode: 'details', type, item });
   };
 
+  function enqueueFavoritesUpdate(task) {
+    const run = favoritesQueueRef.current.then(task);
+    favoritesQueueRef.current = run.catch(() => {});
+    return run;
+  }
+
   async function patch(type, id, changes) {
     if (!liveMode) {
       setData(d => ({
@@ -232,9 +279,40 @@ export default function App() {
       notify('تغییر در پیش‌نمایش اعمال شد.');
       return;
     }
+    if (type === 'menu' && 'featured' in changes) {
+      const requestGen = sessionGenRef.current;
+      const targetItem = data.menu.find((x) => String(x.id) === String(id));
+      const categoryPublicId =
+        data.categories.find((c) => String(c.id) === String(targetItem?.category))?.publicId || '';
+
+      return enqueueFavoritesUpdate(async () => {
+        if (requestGen !== sessionGenRef.current) return;
+        try {
+          const response = await patchAdminRecord(apiClient, {
+            type,
+            id,
+            changes,
+            currentFavorites: favoritesRef.current,
+            categoryPublicId,
+          });
+          if (requestGen !== sessionGenRef.current) return;
+          if (response && response.favorites) {
+            favoritesRef.current = response.favorites;
+          }
+          await loadLiveData({ background: true });
+          if (requestGen === sessionGenRef.current) {
+            notify('تغییرات در سرور ذخیره شد.');
+          }
+        } catch (err) {
+          if (requestGen === sessionGenRef.current) {
+            notify(err instanceof Error ? err.message : 'ذخیره تغییر ناموفق بود.');
+          }
+        }
+      });
+    }
     try {
       await patchAdminRecord(apiClient, { type, id, changes });
-      await loadLiveData();
+      await loadLiveData({ background: true });
       notify('تغییرات در سرور ذخیره شد.');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'ذخیره تغییر ناموفق بود.');
@@ -242,6 +320,7 @@ export default function App() {
   }
 
   async function move(type, id, direction) {
+    if (liveMode && type === 'events') return;
     const rows = [...data[type]];
     const index = rows.findIndex(x => x.id === id);
     if (index < 0) return;
@@ -267,7 +346,7 @@ export default function App() {
         ? nextRows.filter(r => r.audience === audience).map(r => r.id)
         : nextRows.map(r => r.id);
       await reorderAdminRecords(apiClient, { type, ids: orderedIds, audience });
-      await loadLiveData();
+      await loadLiveData({ background: true });
       notify('ترتیب نمایش در سرور ذخیره شد.');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'تغییر ترتیب ناموفق بود.');
@@ -297,20 +376,51 @@ export default function App() {
 
     setSubmitting(true);
     setModalError('');
+    const requestGen = sessionGenRef.current;
     try {
-      await saveAdminRecord(apiClient, {
+      const categoryPublicId =
+        type === 'menu'
+          ? data.categories.find((c) => String(c.id) === String(record.category))?.publicId || ''
+          : '';
+      const saved = await saveAdminRecord(apiClient, {
         type,
         item,
         record,
-        currentFavorites: data.favorites,
+        currentFavorites: null,
+        categoryPublicId,
       });
-      await loadLiveData();
+      if (type === 'menu' && saved?.id != null) {
+        await enqueueFavoritesUpdate(async () => {
+          if (requestGen !== sessionGenRef.current) return;
+          const wasFeatured = isMenuItemFeatured(favoritesRef.current, saved.id);
+          const wantFeatured = Boolean(record.featured);
+          if (wasFeatured === wantFeatured) return;
+          const response = await patchAdminRecord(apiClient, {
+            type: 'menu',
+            id: saved.id,
+            changes: { featured: wantFeatured },
+            currentFavorites: favoritesRef.current,
+            categoryPublicId,
+          });
+          if (requestGen !== sessionGenRef.current) return;
+          if (response && response.favorites) {
+            favoritesRef.current = response.favorites;
+          }
+        });
+      }
+      if (requestGen !== sessionGenRef.current) return;
+      await loadLiveData({ background: true });
+      if (requestGen !== sessionGenRef.current) return;
       setModal(null);
       notify(item ? 'تغییرات در سرور ذخیره شد.' : 'مورد جدید در سرور ثبت شد.');
     } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'ذخیره تغییرات ناموفق بود.');
+      if (requestGen === sessionGenRef.current) {
+        setModalError(err instanceof Error ? err.message : 'ذخیره تغییرات ناموفق بود.');
+      }
     } finally {
-      setSubmitting(false);
+      if (requestGen === sessionGenRef.current) {
+        setSubmitting(false);
+      }
     }
   }
 
@@ -351,7 +461,7 @@ export default function App() {
         type: modal.type,
         id: displayItem.id,
       });
-      await loadLiveData();
+      await loadLiveData({ background: true });
       setModal(null);
       notify(result?.action === 'archived' ? 'مورد با حفظ سابقه بایگانی/غیرفعال شد.' : 'مورد حذف شد.');
     } catch (err) {
@@ -370,7 +480,7 @@ export default function App() {
     setSubmitting(true);
     try {
       await saveAdminSiteSettings(apiClient, nextSettings);
-      await loadLiveData();
+      await loadLiveData({ background: true });
       notify('اطلاعات مجموعه در سرور ذخیره شد.');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'ذخیره تنظیمات ناموفق بود.');
@@ -425,21 +535,34 @@ export default function App() {
         isLiveMode={liveMode}
         onLogout={liveMode ? handleLogout : null}
       >
-        {liveMode && loadingData && (
+        {liveMode && !hasLoadedLiveData && loadingData && (
           <div className="surface admin-status-banner" role="status">
             <p>{t('در حال بارگذاری اطلاعات زنده از سرور…')}</p>
           </div>
         )}
-        {liveMode && loadError && (
+        {liveMode && !hasLoadedLiveData && loadError && (
           <div className="surface admin-status-banner admin-status-error" role="alert">
             <p>{loadError}</p>
-            <button type="button" className="secondary-button" onClick={loadLiveData}>
+            <button type="button" className="secondary-button" onClick={() => loadLiveData()}>
               {t('تلاش مجدد')}
             </button>
           </div>
         )}
-        {(!liveMode || (!loadingData && !loadError)) && (
-          <>
+        {liveMode && hasLoadedLiveData && refreshError && (
+          <div className="surface admin-status-banner admin-status-error admin-refresh-banner" role="alert">
+            <p>{t('به‌روزرسانی اطلاعات پس از ذخیره ناموفق بود: {0}', [refreshError])}</p>
+            <button
+              type="button"
+              className="secondary-button"
+              disabled={refreshingData}
+              onClick={() => loadLiveData({ background: true })}
+            >
+              {refreshingData ? t('در حال تلاش مجدد…') : t('تلاش مجدد')}
+            </button>
+          </div>
+        )}
+        {(!liveMode || hasLoadedLiveData) && (
+          <div className="admin-page-content" aria-busy={liveMode && refreshingData ? 'true' : undefined}>
             {page === 'dashboard' && <Dashboard data={data} go={go} openRecord={details} edit={edit} />}
             {['menu', 'events'].includes(page) && (
               <Management
@@ -451,13 +574,24 @@ export default function App() {
                 patch={patch}
                 details={details}
                 move={move}
+                isLiveMode={liveMode}
                 manageCategories={() => setModal({
                   mode: 'categories',
                   categoryType: page === 'events' ? 'eventCategories' : 'categories'
                 })}
               />
             )}
-            {page === 'collections' && <Gallery data={data} edit={edit} remove={remove} patch={patch} details={details} move={move} />}
+            {page === 'collections' && (
+              <Gallery
+                data={data}
+                edit={edit}
+                remove={remove}
+                patch={patch}
+                details={details}
+                move={move}
+                isLiveMode={liveMode}
+              />
+            )}
             {page === 'content' && <Content items={data.content} edit={edit} />}
             {page === 'settings' && (
               <Settings
@@ -467,7 +601,7 @@ export default function App() {
                 saving={submitting}
               />
             )}
-          </>
+          </div>
         )}
       </Shell>
 

@@ -252,5 +252,13 @@
   "رویدادها": "Events",
   "محتوای سایت": "Site content",
   "تنظیمات": "Settings",
-  "بستن جست‌وجو": "Close search"
+  "بستن جست‌وجو": "Close search",
+  "به‌روزرسانی اطلاعات پس از ذخیره ناموفق بود: {0}": "Refreshing data after save failed: {0}",
+  "در حال تلاش مجدد…": "Retrying…",
+  "همگام‌سازی اطلاعات با سرور ناموفق بود.": "Failed to sync updated data from server.",
+  "مشخصات این مجموعه را می‌توانید از دکمهٔ ویرایش مجموعه به‌روزرسانی کنید.": "You can update this collection's details using the Edit collection button.",
+  "مدیریت آیتم‌های گالری در نسخهٔ زنده هنوز فعال نشده است": "Gallery item management is not enabled in live mode yet",
+  "فعلاً می‌توانید مشخصات، تصویر جلد و وضعیت انتشار خود مجموعه را از دکمهٔ «ویرایش مجموعه» مدیریت کنید.": "For now, you can manage the collection's details, cover image, and publish status via Edit collection.",
+  "خروج از حساب": "Log out",
+  "اتصال زنده": "Live connection"
 }

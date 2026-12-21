@@ -14,13 +14,17 @@ const readLocation = () => {
     collectionId: params.get('collection') || ''
   };
 };
+const getObjectPosition = (col) =>
+  col?.focalPosition || (typeof col?.position === 'string' ? col.position : '50% 50%');
+
 export default function Gallery({
   data,
   edit,
   remove,
   patch,
   details,
-  move
+  move,
+  isLiveMode = false
 }) {
   const {
     t
@@ -37,22 +41,24 @@ export default function Gallery({
     window.addEventListener('hashchange', update);
     return () => window.removeEventListener('hashchange', update);
   }, []);
-  const active = data.collections.find(c => c.id === selection.collectionId);
+  const active = data.collections.find(c => String(c.id) === String(selection.collectionId));
   const audience = active?.audience || selection.audience;
   const items = data.galleryItems;
   const navigate = (nextAudience, collectionId = '') => {
     const params = new URLSearchParams({
       audience: nextAudience
     });
-    if (collectionId) params.set('collection', collectionId);
+    if (collectionId !== '' && collectionId !== null && collectionId !== undefined) {
+      params.set('collection', String(collectionId));
+    }
     location.hash = `/collections?${params}`;
   };
-  const allChildren = active ? items.filter(i => i.collectionId === active.id) : [];
+  const allChildren = active ? items.filter(i => String(i.collectionId) === String(active.id)) : [];
   const shownItems = allChildren.filter(i => normalize(`${i.name} ${i.description}`).includes(normalize(query)) && (status === 'all' || i.status === status));
-  const collections = data.collections.filter(c => c.audience === audience && (normalize(`${c.name} ${c.title}`).includes(normalize(query)) || items.some(i => i.collectionId === c.id && normalize(i.name).includes(normalize(query)))));
+  const collections = data.collections.filter(c => c.audience === audience && (normalize(`${c.name} ${c.title}`).includes(normalize(query)) || items.some(i => String(i.collectionId) === String(c.id) && normalize(i.name).includes(normalize(query)))));
   const counts = key => ({
     collections: data.collections.filter(c => c.audience === key).length,
-    items: items.filter(i => data.collections.some(c => c.id === i.collectionId && c.audience === key)).length
+    items: items.filter(i => data.collections.some(c => String(c.id) === String(i.collectionId) && c.audience === key)).length
   });
   const addItem = () => edit('galleryItems', null, {
     collectionId: active.id
@@ -61,10 +67,10 @@ export default function Gallery({
     <div className={`management-title ${active ? 'gallery-item-title' : ''}`}><div>
       {active && <button className="text-button gallery-back" onClick={() => navigate(audience)}><Icon name="arrow" size={17} /> {t("همهٔ مجموعه‌های")} {t(audienceNames[audience])}</button>}
       <h2>{active ? `${active.name} ${t(audienceNames[audience])}` : t("گالری زیورآلات")}</h2>
-      <p>{active ? t("آیتم‌های این مجموعه را جداگانه اضافه و مدیریت کنید.") : t("زنانه و مردانه؛ مجموعه‌ها و آیتم‌های هر کدام، در جای خود.")}</p>
-    </div><button className="primary-button" onClick={active ? addItem : () => edit('collections', null, {
+      <p>{active ? (isLiveMode ? t("مشخصات این مجموعه را می‌توانید از دکمهٔ ویرایش مجموعه به‌روزرسانی کنید.") : t("آیتم‌های این مجموعه را جداگانه اضافه و مدیریت کنید.")) : t("زنانه و مردانه؛ مجموعه‌ها و آیتم‌های هر کدام، در جای خود.")}</p>
+    </div>{(!active || !isLiveMode) && <button className="primary-button" onClick={active ? addItem : () => edit('collections', null, {
         audience
-      })}><Icon name="plus" size={18} />{active ? t("افزودن آیتم گالری") : t("افزودن مجموعه")}</button></div>
+      })}><Icon name="plus" size={18} />{active ? t("افزودن آیتم گالری") : t("افزودن مجموعه")}</button>}</div>
     {!active ? <>
       <div className="gallery-audiences" role="tablist" aria-label={t("بخش گالری")}>{Object.entries(audienceNames).map(([key, label], index) => {
           const count = counts(key);
@@ -80,11 +86,11 @@ export default function Gallery({
         <label className="list-search"><Icon name="search" size={20} /><span className="sr-only">{t("جست‌وجوی مجموعه یا آیتم")}</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder={t("نام مجموعه یا آیتم را جست‌وجو کنید…")} /></label>
         <div className="list-summary" role="status"><span>{fa(collections.length)} {t("مجموعهٔ")} {t(audienceNames[audience])}</span><small>{t("هر مجموعه می‌تواند چندین آیتم داشته باشد")}</small></div>
         <div className="gallery-collection-grid">{collections.map(collection => {
-            const children = items.filter(i => i.collectionId === collection.id);
+            const children = items.filter(i => String(i.collectionId) === String(collection.id));
             return <article className="gallery-collection" key={collection.id} data-collection-id={collection.id}>
             <button className="gallery-cover" onClick={() => navigate(audience, collection.id)} aria-label={t("باز کردن {0} {1}", [collection.name, t(audienceNames[audience])])}>
               {collection.image ? <img src={asset(collection.image)} alt={collection.alt || ''} style={{
-                  objectPosition: collection.position
+                  objectPosition: getObjectPosition(collection)
                 }} loading="lazy" /> : <Icon name="gem" size={38} />}
               <span>{fa(children.length)} {t("آیتم")}</span>
             </button>
@@ -105,11 +111,11 @@ export default function Gallery({
       </section>
     </> : <>
       <section className="surface gallery-summary" aria-label={t("خلاصه مجموعه")}>
-        {active.image && <img src={asset(active.image)} alt="" width="84" height="84" />}
+        {active.image && <img src={asset(active.image)} alt="" width="84" height="84" style={{ objectPosition: getObjectPosition(active) }} />}
         <div><h3>{active.title || active.name}</h3><p>{active.description}</p><span>{fa(allChildren.length)} {t("آیتم")} <span aria-hidden="true">·</span> {fa(allChildren.filter(i => i.status === 'published').length)} {t("منتشرشده")}</span></div>
         <button className="secondary-button" aria-label={t("ویرایش مجموعه")} onClick={() => edit('collections', active)}><span>{t("ویرایش مجموعه")}</span><Icon name="edit" size={16} /></button>
       </section>
-      <section className="surface management-surface gallery-item-surface"><div className="management-toolbar">
+      <section className="surface management-surface gallery-item-surface">{isLiveMode ? <div className="empty-state" role="status"><Icon name="gem" size={36} /><h3>{t("مدیریت آیتم‌های گالری در نسخهٔ زنده هنوز فعال نشده است")}</h3><p>{t("فعلاً می‌توانید مشخصات، تصویر جلد و وضعیت انتشار خود مجموعه را از دکمهٔ «ویرایش مجموعه» مدیریت کنید.")}</p></div> : <><div className="management-toolbar">
         <label className="list-search"><Icon name="search" size={20} /><span className="sr-only">{t("جست‌وجوی آیتم‌های مجموعه")}</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder={t("جست‌وجو در آیتم‌های این مجموعه…")} /></label>
         <label><span className="sr-only">{t("وضعیت آیتم گالری")}</span><select aria-label={t("وضعیت آیتم گالری")} value={status} onChange={e => setStatus(e.target.value)}><option value="all">{t("همهٔ وضعیت‌ها")}</option><option value="published">{t("منتشرشده")}</option><option value="draft">{t("پیش‌نویس")}</option></select></label>
       </div><div className="list-summary" role="status"><span>{fa(shownItems.length)} {t("آیتم در این مجموعه")}</span><small>{t("تغییرات موقت در همین نشست")}</small></div>
@@ -128,7 +134,7 @@ export default function Gallery({
       {!shownItems.length && <div className="empty-state"><Icon name="gem" size={36} /><h3>{allChildren.length ? t("آیتمی با این فیلتر پیدا نشد") : t("اولین آیتم این مجموعه را اضافه کنید")}</h3><p>{allChildren.length ? t("نام یا وضعیت دیگری را امتحان کنید.") : t("نام، توضیحات و تصویر هر زیور را جداگانه ثبت کنید.")}</p><button className={allChildren.length ? 'secondary-button' : 'primary-button'} onClick={allChildren.length ? () => {
             setQuery('');
             setStatus('all');
-          } : addItem}>{allChildren.length ? t("پاک کردن فیلترها") : t("افزودن اولین آیتم")}</button></div>}
+          } : addItem}>{allChildren.length ? t("پاک کردن فیلترها") : t("افزودن اولین آیتم")}</button></div>}</>}
       </section>
     </>}
   </>;
