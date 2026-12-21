@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 
 from apps.catalog.calendar import normalize_digits, parse_jalali_date, parse_local_time
 from apps.catalog.normalization import normalize_category_name
+from apps.catalog.locks import acquire_catalog_consistency_lock
 from apps.catalog.models import (
     EditorialBlock,
     EventCategory,
@@ -303,6 +304,7 @@ class Command(BaseCommand):
         counters = {"created": 0, "kept_existing": 0}
         try:
             with transaction.atomic():
+                acquire_catalog_consistency_lock()
                 menu_categories = {}
                 for row in snapshot["menu_categories"]:
                     menu_categories[row["id"]] = _create_or_keep(

@@ -114,7 +114,7 @@ export function createAdminApiClient({
     });
   }
 
-  async function request(path, { method = 'GET', body = undefined, skipCsrfFetch = false, suppressExpiryCallback = false, signal = undefined } = {}) {
+  async function request(path, { method = 'GET', body = undefined, headers: extraHeaders = undefined, skipCsrfFetch = false, suppressExpiryCallback = false, signal = undefined } = {}) {
     const upperMethod = method.toUpperCase();
     const isUnsafe = !SAFE_METHODS.has(upperMethod);
     const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
@@ -123,7 +123,7 @@ export function createAdminApiClient({
       await fetchCsrf();
     }
 
-    const headers = { Accept: 'application/json' };
+    const headers = { Accept: 'application/json', ...(extraHeaders || {}) };
     if (body !== undefined && !isFormData) {
       headers['Content-Type'] = 'application/json';
     }
@@ -335,6 +335,104 @@ export function createAdminApiClient({
     }
   }
 
+  async function listSalesPurchases(params = {}, opts = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/manage/sales/purchases/${suffix}`, { method: 'GET', ...opts });
+  }
+
+  async function createSalesPurchase(payload, { idempotencyKey = '', ...opts } = {}) {
+    const extraHeaders = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
+    return request('/manage/sales/purchases/', { method: 'POST', body: payload, headers: extraHeaders, ...opts });
+  }
+
+  async function getSalesPurchase(id, opts = {}) {
+    return request(`/manage/sales/purchases/${encodeURIComponent(id)}/`, { method: 'GET', ...opts });
+  }
+
+  async function addSalesPayment(purchaseId, payload, { idempotencyKey = '', ...opts } = {}) {
+    const extraHeaders = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
+    return request(`/manage/sales/purchases/${encodeURIComponent(purchaseId)}/payments/`, {
+      method: 'POST',
+      body: payload,
+      headers: extraHeaders,
+      ...opts,
+    });
+  }
+
+  async function correctSalesPurchase(purchaseId, payload, opts = {}) {
+    return request(`/manage/sales/purchases/${encodeURIComponent(purchaseId)}/correct/`, {
+      method: 'POST',
+      body: payload,
+      ...opts,
+    });
+  }
+
+  async function refundSalesPurchase(purchaseId, payload, opts = {}) {
+    return request(`/manage/sales/purchases/${encodeURIComponent(purchaseId)}/refund/`, {
+      method: 'POST',
+      body: payload,
+      ...opts,
+    });
+  }
+
+  async function searchSalesCustomers(params = {}, opts = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/manage/sales/customers/${suffix}`, { method: 'GET', ...opts });
+  }
+
+  async function createSalesCustomer(payload, opts = {}) {
+    return request('/manage/sales/customers/', { method: 'POST', body: payload, ...opts });
+  }
+
+  async function getSalesCustomer(id, opts = {}) {
+    return request(`/manage/sales/customers/${encodeURIComponent(id)}/`, { method: 'GET', ...opts });
+  }
+
+  async function updateSalesCustomer(id, payload, opts = {}) {
+    return request(`/manage/sales/customers/${encodeURIComponent(id)}/`, { method: 'PATCH', body: payload, ...opts });
+  }
+
+  async function getSalesCustomerMetrics(params = {}, opts = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/manage/sales/customers/metrics/${suffix}`, { method: 'GET', ...opts });
+  }
+
+  async function getLoyaltySettings(opts = {}) {
+    return request('/manage/sales/loyalty/settings/', { method: 'GET', ...opts });
+  }
+
+  async function updateLoyaltySettings(payload, opts = {}) {
+    return request('/manage/sales/loyalty/settings/', { method: 'PATCH', body: payload, ...opts });
+  }
+
+  async function listDiscountCampaigns(opts = {}) {
+    return request('/manage/sales/campaigns/', { method: 'GET', ...opts });
+  }
+
+  async function createDiscountCampaign(payload, opts = {}) {
+    return request('/manage/sales/campaigns/', { method: 'POST', body: payload, ...opts });
+  }
+
+  async function updateDiscountCampaign(id, payload, opts = {}) {
+    return request(`/manage/sales/campaigns/${encodeURIComponent(id)}/`, { method: 'PATCH', body: payload, ...opts });
+  }
+
+  async function previewDiscountCampaign(payload, opts = {}) {
+    return request('/manage/sales/campaigns/preview/', { method: 'POST', body: payload, ...opts });
+  }
+
   return {
     baseUrl,
     request,
@@ -344,5 +442,22 @@ export function createAdminApiClient({
     getMe,
     login,
     logout,
+    listSalesPurchases,
+    createSalesPurchase,
+    getSalesPurchase,
+    addSalesPayment,
+    correctSalesPurchase,
+    refundSalesPurchase,
+    searchSalesCustomers,
+    createSalesCustomer,
+    getSalesCustomer,
+    updateSalesCustomer,
+    getSalesCustomerMetrics,
+    getLoyaltySettings,
+    updateLoyaltySettings,
+    listDiscountCampaigns,
+    createDiscountCampaign,
+    updateDiscountCampaign,
+    previewDiscountCampaign,
   };
 }

@@ -8,6 +8,7 @@ urlpatterns = [
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/public/", include("apps.catalog.urls")),
     path("api/v1/manage/", include("apps.catalog.manage_urls")),
+    path("api/v1/manage/sales/", include("apps.sales.urls")),
 ]
 
 if settings.DEBUG:

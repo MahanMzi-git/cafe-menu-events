@@ -1,6 +1,7 @@
 import { useLanguage } from "../i18n/index.js";
 import { useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import SelectMenu from '../components/SelectMenu.jsx';
 import { asset, fa, normalize, statusLabel } from '../services/content.js';
 import '../styles/gallery.css';
 const audienceNames = {
@@ -117,7 +118,7 @@ export default function Gallery({
       </section>
       <section className="surface management-surface gallery-item-surface">{isLiveMode ? <div className="empty-state" role="status"><Icon name="gem" size={36} /><h3>{t("مدیریت آیتم‌های گالری در نسخهٔ زنده هنوز فعال نشده است")}</h3><p>{t("فعلاً می‌توانید مشخصات، تصویر جلد و وضعیت انتشار خود مجموعه را از دکمهٔ «ویرایش مجموعه» مدیریت کنید.")}</p></div> : <><div className="management-toolbar">
         <label className="list-search"><Icon name="search" size={20} /><span className="sr-only">{t("جست‌وجوی آیتم‌های مجموعه")}</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder={t("جست‌وجو در آیتم‌های این مجموعه…")} /></label>
-        <label><span className="sr-only">{t("وضعیت آیتم گالری")}</span><select aria-label={t("وضعیت آیتم گالری")} value={status} onChange={e => setStatus(e.target.value)}><option value="all">{t("همهٔ وضعیت‌ها")}</option><option value="published">{t("منتشرشده")}</option><option value="draft">{t("پیش‌نویس")}</option></select></label>
+        <SelectMenu compact ariaLabel={t("وضعیت آیتم گالری")} value={status} onChange={setStatus} options={[{ value: 'all', label: t("همهٔ وضعیت‌ها") }, { value: 'published', label: t("منتشرشده") }, { value: 'draft', label: t("پیش‌نویس") }]} />
       </div><div className="list-summary" role="status"><span>{fa(shownItems.length)} {t("آیتم در این مجموعه")}</span><small>{t("تغییرات موقت در همین نشست")}</small></div>
       <div className="gallery-item-list">{shownItems.map(item => <article className="record-row gallery-item-row" key={item.id} data-item-id={item.id}>
         <button className="record-image" aria-label={t("جزئیات {0}", [item.name])} onClick={() => details('galleryItems', item)}>{item.image ? <img src={asset(item.image)} alt="" loading="lazy" /> : <Icon name="gem" size={28} />}</button>

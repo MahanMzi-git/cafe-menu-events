@@ -105,6 +105,7 @@ INSTALLED_APPS = [
     "apps.accounts",
     "apps.health",
     "apps.catalog",
+    "apps.sales",
 ]
 
 MIDDLEWARE = [
