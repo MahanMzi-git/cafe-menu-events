@@ -1364,17 +1364,31 @@ describe('Admin Panel Mode A / Mode B & Same-Origin Auth Client', () => {
       await flushAsync();
     });
 
-    const selectSetter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set;
-    const menuSelect = container.querySelector('select[aria-label="فیلتر دسته‌بندی"]');
-    expect(menuSelect).toBeTruthy();
+    const selectCategoryOption = (optionLabel) => {
+      const trigger = container.querySelector('button[role="combobox"][aria-label="فیلتر دسته‌بندی"]');
+      expect(trigger).toBeTruthy();
+      act(() => {
+        trigger.click();
+      });
+      const listbox = container.querySelector('[role="listbox"][aria-label="فیلتر دسته‌بندی"]');
+      expect(listbox).toBeTruthy();
+      const option = Array.from(listbox.querySelectorAll('button[role="option"]')).find((btn) =>
+        btn.textContent?.includes(optionLabel)
+      );
+      expect(option).toBeTruthy();
+      act(() => {
+        option.click();
+      });
+      return { trigger, rootEl: trigger.closest('.custom-select') };
+    };
+
+    expect(container.querySelector('button[role="combobox"][aria-label="فیلتر دسته‌بندی"]')).toBeTruthy();
     expect(container.querySelectorAll('.record-row').length).toBe(2);
 
-    // Filter Menu by numeric category id 2 ("چای") passed as string "2"
-    act(() => {
-      selectSetter.call(menuSelect, '2');
-      menuSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    expect(menuSelect.value).toBe('2');
+    // Filter Menu by numeric category id 2 ("چای") via SelectMenu UI
+    const menuSelected = selectCategoryOption('چای');
+    expect(menuSelected.rootEl?.getAttribute('data-value')).toBe('2');
+    expect(menuSelected.trigger.textContent).toContain('چای');
     const menuRows = container.querySelectorAll('.record-row');
     expect(menuRows.length).toBe(1);
     expect(menuRows[0].textContent).toContain('چای سیاه');
@@ -1386,26 +1400,21 @@ describe('Admin Panel Mode A / Mode B & Same-Origin Auth Client', () => {
       await flushAsync();
     });
 
-    const eventSelect = container.querySelector('select[aria-label="فیلتر دسته‌بندی"]');
     expect(container.querySelectorAll('.record-row').length).toBe(2);
 
-    act(() => {
-      selectSetter.call(eventSelect, '3');
-      eventSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    expect(eventSelect.value).toBe('3');
+    const eventMusic = selectCategoryOption('موسیقی');
+    expect(eventMusic.rootEl?.getAttribute('data-value')).toBe('3');
+    expect(eventMusic.trigger.textContent).toContain('موسیقی');
     expect(container.querySelectorAll('.record-row').length).toBe(1);
     expect(container.querySelector('.record-row')?.textContent).toContain('شب موسیقی زنده');
 
-    act(() => {
-      selectSetter.call(eventSelect, 'draft');
-      eventSelect.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    expect(eventSelect.value).toBe('draft');
+    const eventDraft = selectCategoryOption('پیش‌نویس');
+    expect(eventDraft.rootEl?.getAttribute('data-value')).toBe('draft');
+    expect(eventDraft.trigger.textContent).toContain('پیش‌نویس');
     expect(container.querySelectorAll('.record-row').length).toBe(1);
     expect(container.querySelector('.record-row')?.textContent).toContain('کارگاه طراحی');
 
-    // Mode A string category filtering regression
+    // Mode A string category filtering regression via SelectMenu UI
     act(() => {
       root.unmount();
     });
@@ -1415,12 +1424,8 @@ describe('Admin Panel Mode A / Mode B & Same-Origin Auth Client', () => {
     act(() => {
       root.render(createElement(App));
     });
-    const modeASelect = container.querySelector('select[aria-label="فیلتر دسته‌بندی"]');
-    act(() => {
-      selectSetter.call(modeASelect, 'coffee');
-      modeASelect.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    expect(modeASelect.value).toBe('coffee');
+    const modeASelected = selectCategoryOption('نوشیدنی‌های گرم بر پایه اسپرسو');
+    expect(modeASelected.rootEl?.getAttribute('data-value')).toBe('coffee');
     expect(container.querySelectorAll('.record-row').length).toBeGreaterThan(0);
 
     window.location.hash = '';

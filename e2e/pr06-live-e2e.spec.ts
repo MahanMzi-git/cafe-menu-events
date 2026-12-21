@@ -468,18 +468,28 @@ test.describe.serial('PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & 
     const pageErrors: string[] = [];
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    // WP-1A.1: Menu category filter works with numeric backend IDs
+    const selectCategoryByIndex = async (optionIndex: number) => {
+      const trigger = page.getByRole('combobox', { name: 'فیلتر دسته‌بندی' });
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+      const listbox = page.getByRole('listbox', { name: 'فیلتر دسته‌بندی' });
+      await expect(listbox).toBeVisible();
+      const option = listbox.getByRole('option').nth(optionIndex);
+      const label = (await option.innerText()).trim();
+      await option.click();
+      await expect(listbox).toBeHidden();
+      await expect(trigger).toContainText(label);
+      return label;
+    };
+
+    // WP-1A.1: Menu category filter works with numeric backend IDs via SelectMenu
     await page.goto(`${ADMIN_MODEB_URL}#/menu`, { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.record-row').first()).toBeVisible();
-    const menuSelect = page.getByLabel('فیلتر دسته‌بندی');
-    const firstCatOptionValue = await menuSelect.locator('option').nth(1).getAttribute('value');
-    expect(firstCatOptionValue).toBeTruthy();
-    await menuSelect.selectOption(firstCatOptionValue!);
-    await expect(menuSelect).toHaveValue(firstCatOptionValue!);
+    await selectCategoryByIndex(1);
     expect(await page.locator('.record-row').count()).toBeGreaterThan(0);
 
     // WP-1A.6: Background refresh preserves scroll position, keyboard focus, and search state
-    await menuSelect.selectOption('all');
+    await selectCategoryByIndex(0);
     const midRowAvailBtn = page.locator('.record-row .availability').nth(10);
     await midRowAvailBtn.scrollIntoViewIfNeeded();
     const scrollBefore = await page.evaluate(() => window.scrollY);
@@ -555,16 +565,11 @@ test.describe.serial('PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & 
     ]);
     expect(favRestoreResp.status()).toBe(200);
 
-    // WP-1A.5 & WP-1A.1: Events hides unsupported reorder buttons and filters by numeric category ID
+    // WP-1A.5 & WP-1A.1: Events hides unsupported reorder buttons and filters by numeric category ID via SelectMenu
     await page.getByRole('navigation', { name: 'فهرست اصلی' }).getByRole('link', { name: 'رویدادها' }).click();
     await expect(page.locator('.record-row').first()).toBeVisible();
     await expect(page.locator('button[aria-label^="بالا بردن"], button[aria-label^="پایین بردن"]')).toHaveCount(0);
-    const eventSelect = page.getByLabel('فیلتر دسته‌بندی');
-    const firstEventCatVal = await eventSelect.locator('option').nth(1).getAttribute('value');
-    if (firstEventCatVal) {
-      await eventSelect.selectOption(firstEventCatVal);
-      await expect(eventSelect).toHaveValue(firstEventCatVal);
-    }
+    await selectCategoryByIndex(1);
 
     // WP-1A.2: Gallery cover uses CSS percentage object-position, drill-down works with D06 notice
     await page.getByRole('navigation', { name: 'فهرست اصلی' }).getByRole('link', { name: 'گالری زیورآلات' }).click();
