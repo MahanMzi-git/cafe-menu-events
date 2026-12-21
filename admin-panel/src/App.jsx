@@ -587,7 +587,6 @@ export default function App() {
                 details={details}
                 move={move}
                 isLiveMode={liveMode}
-                liveMode={liveMode}
                 manageCategories={() => setModal({
                   mode: 'categories',
                   categoryType: page === 'events' ? 'eventCategories' : 'categories'
