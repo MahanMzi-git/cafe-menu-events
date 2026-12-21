@@ -1,0 +1,313 @@
+// @vitest-environment jsdom
+import { describe, expect, it, vi, afterEach } from 'vitest';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+// @ts-expect-error Admin panel page is plain JSX without .d.ts declarations
+import SalesRegister from '../admin-panel/src/pages/SalesRegister.jsx';
+// @ts-expect-error Admin panel component is plain JSX without .d.ts declarations
+import CustomerCrmPanel from '../admin-panel/src/components/CustomerCrmPanel.jsx';
+// @ts-expect-error Admin panel component is plain JSX without .d.ts declarations
+import CampaignManagerPanel from '../admin-panel/src/components/CampaignManagerPanel.jsx';
+// @ts-expect-error Admin panel page is plain JSX without .d.ts declarations
+import Management from '../admin-panel/src/pages/Management.jsx';
+// @ts-expect-error Admin panel service is plain JS without .d.ts declarations
+import { nav } from '../admin-panel/src/services/content.js';
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+if (typeof HTMLDialogElement !== 'undefined') {
+  if (!HTMLDialogElement.prototype.showModal) {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '');
+    };
+  }
+  if (!HTMLDialogElement.prototype.close) {
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute('open');
+    };
+  }
+}
+
+const SAMPLE_MENU = [
+  { id: 1, name: 'اسپرسو', category: 10, price: 190000, available: true },
+  { id: 2, name: 'کیک هویج', category: 20, price: 240000, available: true },
+];
+const SAMPLE_CATS = [
+  { id: 10, name: 'اسپرسو بار' },
+  { id: 20, name: 'کیک و دسر' },
+];
+
+describe('PR08 Simple Sales & Customer Foundation (Restaurant Workflow Removed)', () => {
+  let container: HTMLDivElement | null = null;
+  let root: ReturnType<typeof createRoot> | null = null;
+
+  afterEach(() => {
+    if (root) {
+      act(() => root!.unmount());
+      root = null;
+    }
+    if (container) {
+      container.remove();
+      container = null;
+    }
+  });
+
+  function renderEl(el: React.ReactElement) {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root!.render(el);
+    });
+    return container;
+  }
+
+  it('removes kitchen and restaurant POS routes from admin navigation', () => {
+    const ids = nav.map((n: { id: string }) => n.id);
+    expect(ids).toContain('sales');
+    expect(ids).not.toContain('pos');
+    expect(ids).not.toContain('kitchen');
+  });
+
+  it('completes an anonymous purchase with split payment in SalesRegister and shows receipt confirmation', async () => {
+    const onNotify = vi.fn();
+    const host = renderEl(
+      <SalesRegister
+        menu={SAMPLE_MENU}
+        categories={SAMPLE_CATS}
+        apiClient={null}
+        liveMode={false}
+        currentUser={{ username: 'staff', is_superuser: false }}
+        onNotify={onNotify}
+      />
+    );
+
+    // Add espresso twice (380,000) and cake once (240,000) -> 620,000
+    act(() => {
+      (host.querySelector('[data-testid="sales-menu-item-1"]') as HTMLButtonElement).click();
+      (host.querySelector('[data-testid="sales-menu-item-1"]') as HTMLButtonElement).click();
+      (host.querySelector('[data-testid="sales-menu-item-2"]') as HTMLButtonElement).click();
+    });
+
+    expect(host.querySelector('[data-testid="sales-menu-item-1"]')?.textContent).toContain('×2');
+    expect(host.querySelector('[data-testid="sales-final-payable"]')?.textContent).toContain('620,000');
+
+    // Add a second payment row for split payment
+    act(() => {
+      (host.querySelector('[data-testid="sales-add-payment-row"]') as HTMLButtonElement).click();
+    });
+    expect(host.querySelector('[data-testid="sales-payment-amount-1"]')).not.toBeNull();
+
+    // Submit purchase
+    await act(async () => {
+      (host.querySelector('[data-testid="sales-submit-purchase"]') as HTMLButtonElement).click();
+    });
+
+    expect(host.querySelector('[data-testid="sales-receipt-confirmation"]')?.textContent).toContain('SIN-000001');
+    expect(host.querySelector('[data-testid="sales-purchase-history"]')?.textContent).toContain('خرید ناشناس');
+  });
+
+  it('filters Cafe Menu items by numeric category IDs using custom SelectMenu', () => {
+    const host = renderEl(
+      <Management
+        type="menu"
+        data={{
+          categories: SAMPLE_CATS,
+          eventCategories: [],
+          menu: SAMPLE_MENU,
+          events: [],
+          collections: [],
+        }}
+        edit={vi.fn()}
+        remove={vi.fn()}
+        patch={vi.fn()}
+        details={vi.fn()}
+        move={vi.fn()}
+        manageCategories={vi.fn()}
+      />
+    );
+
+    const trigger = host.querySelector('[role="combobox"]') as HTMLButtonElement;
+    expect(trigger).not.toBeNull();
+    act(() => {
+      trigger.click();
+    });
+    const options = Array.from(host.querySelectorAll('[role="option"]')) as HTMLButtonElement[];
+    const cakeCat = options.find((o) => o.textContent?.includes('کیک و دسر'));
+    expect(cakeCat).toBeDefined();
+    act(() => {
+      cakeCat!.click();
+    });
+
+    const listText = host.querySelector('.record-list')?.textContent || '';
+    expect(listText).toContain('کیک هویج');
+    expect(listText).not.toContain('اسپرسو');
+  });
+
+  it('F-05: displays 60-day inactive threshold, handles manager threshold updates & error states, and hides settings for staff', async () => {
+    const onSaveSettings = vi.fn().mockRejectedValueOnce(new Error('خطای سرور در ذخیره')).mockResolvedValueOnce(undefined);
+    const onFilterChange = vi.fn();
+    const crmData = {
+      summary: {
+        total_customers: 12,
+        new_customers: 3,
+        returning_customers: 4,
+        inactive_customers: 2,
+        inactive_threshold_days: 60,
+      },
+      pagination: { page: 1, page_size: 20, total_filtered: 1, total_pages: 1 },
+      customers: [
+        {
+          id: 7,
+          name: 'مریم کاظمی',
+          phone: '09151234567',
+          metrics: {
+            successful_purchase_count: 2,
+            total_spent_toman: 420000,
+            average_purchase_toman: 210000,
+            last_visit_at: '2026-09-01T10:00:00Z',
+            loyalty_stamps: 2,
+            loyalty_threshold: 5,
+            inactive_threshold_days: 60,
+            rewards_earned: 0,
+            is_returning: true,
+            is_inactive: true,
+            inactivity_reason: 'بیش از 60 روز از آخرین خرید موفق گذشته است (80 روز)',
+          },
+        },
+      ],
+    };
+
+    // Staff cannot see manager threshold form
+    const staffHost = renderEl(
+      <CustomerCrmPanel
+        crmData={crmData}
+        loyaltySettings={{ threshold_purchases: 5, inactive_customer_days: 60 }}
+        isManager={false}
+        liveMode={true}
+        crmFilter="inactive"
+        crmQuery=""
+        crmPage={1}
+        crmLoading={false}
+        crmError=""
+        onFilterChange={onFilterChange}
+        onQueryChange={vi.fn()}
+        onPageChange={vi.fn()}
+        onSaveSettings={onSaveSettings}
+        onOpenHistory={vi.fn()}
+      />
+    );
+    expect(staffHost.querySelector('[data-testid="crm-threshold-form"]')).toBeNull();
+    expect(staffHost.querySelector('[data-testid="crm-inactive-badge-7"]')).not.toBeNull();
+    expect(staffHost.querySelector('[data-testid="crm-inactive-reason-7"]')?.textContent).toContain('60 روز');
+
+    act(() => root!.unmount());
+    root = null;
+    container!.remove();
+    container = null;
+
+    // Manager sees 60-day threshold, gets visible error on API failure, and succeeds on retry
+    const mgrHost = renderEl(
+      <CustomerCrmPanel
+        crmData={crmData}
+        loyaltySettings={{ threshold_purchases: 5, inactive_customer_days: 60 }}
+        isManager={true}
+        liveMode={true}
+        crmFilter="all"
+        crmQuery=""
+        crmPage={1}
+        crmLoading={false}
+        crmError=""
+        onFilterChange={onFilterChange}
+        onQueryChange={vi.fn()}
+        onPageChange={vi.fn()}
+        onSaveSettings={onSaveSettings}
+        onOpenHistory={vi.fn()}
+      />
+    );
+    expect(mgrHost.querySelector('[data-testid="crm-configured-threshold-badge"]')?.textContent).toContain('60');
+    const form = mgrHost.querySelector('[data-testid="crm-threshold-form"]') as HTMLFormElement;
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(mgrHost.querySelector('[data-testid="crm-threshold-error"]')?.textContent).toContain('خطای سرور');
+
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(onSaveSettings).toHaveBeenCalledWith({ inactive_customer_days: 60, threshold_purchases: 5 });
+    expect(mgrHost.querySelector('[data-testid="crm-threshold-success"]')).not.toBeNull();
+  });
+
+  it('F-07: requires backend preview before campaign activation and only activates upon explicit manager confirmation', async () => {
+    const previewDiscountCampaign = vi.fn().mockResolvedValue({
+      preview: {
+        campaign: {
+          id: 9,
+          name: 'کمپین تست',
+          description: 'تخفیف ۱۵٪',
+          discount_type: 'percentage',
+          percentage: 15,
+          fixed_amount_toman: 0,
+          stackable: false,
+          is_active: false,
+        },
+        eligible_count: 1,
+        ineligible_count: 1,
+        eligible_items: [{ id: 1, name: 'اسپرسو', price_toman: 190000 }],
+        ineligible_items: [{ id: 2, name: 'کیک هویج', reason_label: 'مستثنی در سطح محصول' }],
+        sample_calculation: { subtotal_toman: 190000, total_discount_toman: 28500, final_payable_toman: 161500 },
+        validation_warnings: [],
+        blocking_errors: [],
+        can_activate: true,
+        preview_token: 'signed-preview-token-abc',
+      },
+    });
+    const updateDiscountCampaign = vi.fn().mockResolvedValue({ campaign: { id: 9, is_active: true } });
+    const onReload = vi.fn().mockResolvedValue(undefined);
+
+    const host = renderEl(
+      <CampaignManagerPanel
+        campaigns={[
+          {
+            id: 9,
+            name: 'کمپین تست',
+            description: 'تخفیف ۱۵٪',
+            scope: 'purchase',
+            discount_type: 'percentage',
+            percentage: 15,
+            fixed_amount_toman: 0,
+            stackable: false,
+            is_active: false,
+            status_code: 'inactive',
+          },
+        ]}
+        menu={SAMPLE_MENU}
+        categories={SAMPLE_CATS}
+        isManager={true}
+        liveMode={true}
+        apiClient={{ previewDiscountCampaign, updateDiscountCampaign, createDiscountCampaign: vi.fn() }}
+        onReload={onReload}
+        onNotify={vi.fn()}
+      />
+    );
+
+    // Clicking preview calls backend preview API and does NOT activate
+    await act(async () => {
+      (host.querySelector('[data-testid="campaign-preview-btn-9"]') as HTMLButtonElement).click();
+    });
+    expect(previewDiscountCampaign).toHaveBeenCalledWith({ campaign_id: 9 });
+    expect(updateDiscountCampaign).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-testid="campaign-preview-sample"]')?.textContent).toContain('161,500');
+
+    // Clicking explicit confirmation activates the campaign with server-issued preview_token
+    await act(async () => {
+      (host.querySelector('[data-testid="campaign-confirm-activate-btn"]') as HTMLButtonElement).click();
+    });
+    expect(updateDiscountCampaign).toHaveBeenCalledWith(9, {
+      is_active: true,
+      preview_token: 'signed-preview-token-abc',
+    });
+    expect(onReload).toHaveBeenCalled();
+  });
+});

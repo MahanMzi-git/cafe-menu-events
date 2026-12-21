@@ -7,6 +7,7 @@ import Management from './pages/Management.jsx';
 import Gallery from './pages/Gallery.jsx';
 import Content from './pages/Content.jsx';
 import Settings from './pages/Settings.jsx';
+import SalesRegister from './pages/SalesRegister.jsx';
 import RecordEditor from './components/RecordEditor.jsx';
 import CategoryManager from './components/CategoryManager.jsx';
 import LoginView from './components/LoginView.jsx';
@@ -14,6 +15,7 @@ import Modal from './components/Modal.jsx';
 import Icon from './components/Icon.jsx';
 import useRoute from './hooks/useRoute.js';
 import './styles/menu.css';
+import './styles/sales.css';
 import { asset, nav, normalize, statusLabel } from './services/content.js';
 import {
   AdminApiError,
@@ -441,6 +443,16 @@ export default function App() {
         {(!liveMode || (!loadingData && !loadError)) && (
           <>
             {page === 'dashboard' && <Dashboard data={data} go={go} openRecord={details} edit={edit} />}
+            {page === 'sales' && (
+              <SalesRegister
+                menu={data.menu}
+                categories={data.categories}
+                apiClient={apiClient}
+                liveMode={liveMode}
+                currentUser={authUser}
+                onNotify={notify}
+              />
+            )}
             {['menu', 'events'].includes(page) && (
               <Management
                 key={page}
@@ -451,6 +463,7 @@ export default function App() {
                 patch={patch}
                 details={details}
                 move={move}
+                liveMode={liveMode}
                 manageCategories={() => setModal({
                   mode: 'categories',
                   categoryType: page === 'events' ? 'eventCategories' : 'categories'

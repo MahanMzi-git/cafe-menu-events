@@ -2,6 +2,7 @@ import getpass
 import os
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group, Permission
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
@@ -20,6 +21,11 @@ class Command(BaseCommand):
             "--superuser",
             action="store_true",
             help="Grant Django superuser privileges in addition to is_staff.",
+        )
+        parser.add_argument(
+            "--sales-manager",
+            action="store_true",
+            help="Grant non-superuser sales manager role (sales_manager group + sales.manage_sales_financials permission).",
         )
         parser.add_argument(
             "--password-env",
@@ -88,6 +94,22 @@ class Command(BaseCommand):
         user.full_clean()
         user.save()
 
+        if options["sales_manager"]:
+            mgr_group, _ = Group.objects.get_or_create(name="sales_manager")
+            perm = Permission.objects.filter(
+                content_type__app_label="sales",
+                codename="manage_sales_financials",
+            ).first()
+            if perm is not None:
+                mgr_group.permissions.add(perm)
+                user.user_permissions.add(perm)
+            user.groups.add(mgr_group)
+
         action = "Updated" if existing is not None else "Provisioned"
-        role = "superuser" if user.is_superuser else "staff"
+        if user.is_superuser:
+            role = "superuser"
+        elif options["sales_manager"]:
+            role = "sales_manager"
+        else:
+            role = "staff"
         self.stdout.write(self.style.SUCCESS(f"{action} {role} account: {user.username}"))

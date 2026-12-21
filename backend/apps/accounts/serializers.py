@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
+from .permissions import is_sales_manager
+
 User = get_user_model()
 
 
@@ -10,6 +12,8 @@ class StaffLoginSerializer(serializers.Serializer):
 
 
 class StaffUserSerializer(serializers.ModelSerializer):
+    is_manager = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = (
@@ -20,5 +24,9 @@ class StaffUserSerializer(serializers.ModelSerializer):
             "email",
             "is_staff",
             "is_superuser",
+            "is_manager",
         )
         read_only_fields = fields
+
+    def get_is_manager(self, obj) -> bool:
+        return is_sales_manager(obj)
