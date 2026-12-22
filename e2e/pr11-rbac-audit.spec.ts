@@ -69,15 +69,28 @@ test.describe('PR11 RBAC Permission Management & Immutable Audit Log Live E2E', 
     await expect(page.getByTestId('rbac-permission-matrix')).toBeVisible();
     await expect(page.getByTestId('rbac-users-panel')).toBeVisible();
 
-    // 2. Open create role modal (capture confirmation/permission modal), create role with reason
+    // 2. Open create role modal, verify sensitive permission warning + viewport fit on desktop & mobile, then create role
     await page.getByTestId('rbac-create-role-btn').click();
+    await expect(page.getByTestId('role-editor-modal')).toBeVisible();
     await page.locator('#role-name-input').fill(roleName);
     await page.locator('.acc-check-item', { hasText: 'مدیریت هزینه‌ها' }).click();
+    await expect(page.getByTestId('sensitive-perm-warning')).toBeVisible();
     await page.locator('#role-reason-input').fill('ایجاد نقش تفکیک‌شده هزینه برای تست E2E');
+    const desktopModalBox = await page.locator('dialog.sn-modal[open]').boundingBox();
+    expect(desktopModalBox && desktopModalBox.width <= 1440 && desktopModalBox.height <= 900).toBe(true);
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, 'pr11-rbac-modal-desktop.png'),
       fullPage: false,
     });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.waitForTimeout(100);
+    const mobileModalBox = await page.locator('dialog.sn-modal[open]').boundingBox();
+    expect(mobileModalBox && mobileModalBox.width <= 375 && mobileModalBox.height <= 812).toBe(true);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'pr11-rbac-modal-mobile.png'),
+      fullPage: false,
+    });
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.getByTestId('confirm-role-save-btn').click();
     await expect(page.locator('#role-name-input')).not.toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId('rbac-roles-panel')).toContainText(roleName);
@@ -124,10 +137,20 @@ test.describe('PR11 RBAC Permission Management & Immutable Audit Log Live E2E', 
     await page.getByTestId('audit-search-input').fill(roleName);
     await expect(page.getByTestId('rbac-audit-panel')).toContainText(roleName);
 
-    // Expand first structured diff row
+    // Expand first structured diff row + open Audit Detail Modal and close with Escape
     const firstDiffBtn = page.locator('[data-testid^="audit-detail-toggle-"]').first();
     await firstDiffBtn.click();
     await expect(page.locator('[data-testid^="audit-diff-"]').first()).toBeVisible();
+
+    const firstDrawerBtn = page.locator('[data-testid^="audit-drawer-open-"]').first();
+    await firstDrawerBtn.click();
+    await expect(page.getByTestId('audit-detail-modal')).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'pr11-audit-detail-modal-desktop.png'),
+      fullPage: false,
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('audit-detail-modal')).not.toBeVisible();
 
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, 'pr11-rbac-audit-desktop.png'),

@@ -110,6 +110,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
   const [expandedAuditId, setExpandedAuditId] = useState(null);
+  const [selectedAudit, setSelectedAudit] = useState(null);
 
   // Expandable permission categories
   const [openCategories, setOpenCategories] = useState({ sales: true, expenses: true, reports: true, access: true });
@@ -737,15 +738,25 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                             <td><bdi>{entry.actor}</bdi></td>
                             <td>{entry.reason || '—'}</td>
                             <td>
-                              <button
-                                type="button"
-                                className="sn-btn sn-btn-sm"
-                                aria-expanded={isExpanded}
-                                onClick={() => setExpandedAuditId(isExpanded ? null : entry.id)}
-                                data-testid={`audit-detail-toggle-${entry.id}`}
-                              >
-                                {isExpanded ? 'بستن' : 'جزئیات تغییر'}
-                              </button>
+                              <div className="acc-actions">
+                                <button
+                                  type="button"
+                                  className="sn-btn sn-btn-sm"
+                                  aria-expanded={isExpanded}
+                                  onClick={() => setExpandedAuditId(isExpanded ? null : entry.id)}
+                                  data-testid={`audit-detail-toggle-${entry.id}`}
+                                >
+                                  {isExpanded ? 'بستن' : 'مقایسه'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="sn-btn sn-btn-sm"
+                                  onClick={() => setSelectedAudit(entry)}
+                                  data-testid={`audit-drawer-open-${entry.id}`}
+                                >
+                                  جزئیات کامل
+                                </button>
+                              </div>
                             </td>
                           </tr>
                           {isExpanded && (
@@ -812,10 +823,9 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                       <button
                         type="button"
                         className="sn-btn sn-btn-sm"
-                        aria-expanded={isExpanded}
-                        onClick={() => setExpandedAuditId(isExpanded ? null : entry.id)}
+                        onClick={() => setSelectedAudit(entry)}
                       >
-                        {isExpanded ? 'بستن جزئیات' : 'مشاهده قبل و بعد'}
+                        مشاهده جزئیات کامل
                       </button>
                       {isExpanded && (
                         <div className="acc-diff-box">
@@ -863,45 +873,47 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       {/* Modal: Assign Multiple Roles to User */}
       {editingUser && (
         <Modal title={`تغییر نقش‌های کاربر: ${editingUser.username}`} onClose={() => setEditingUser(null)}>
-          <form onSubmit={handleSaveUserRoles} className="sn-page">
-            <div className="sn-notice">
-              تغییر نقش‌ها بلافاصله در سطح سرور اعمال و همراه با دلیل در گزارش ممیزی ثبت می‌شود.
+          <form onSubmit={handleSaveUserRoles} className="sn-modal-form" data-testid="user-roles-modal">
+            <div className="sn-modal-body">
+              <div className="sn-notice">
+                تغییر نقش‌ها بلافاصله در سطح سرور اعمال و همراه با دلیل در گزارش ممیزی ثبت می‌شود.
+              </div>
+              <div className="acc-check-list">
+                {roles.map((r) => {
+                  const checked = selectedRoleIds.includes(r.id);
+                  return (
+                    <label key={r.id} className="acc-check-item">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setSelectedRoleIds((prev) =>
+                            prev.includes(r.id) ? prev.filter((id) => id !== r.id) : [...prev, r.id]
+                          )
+                        }
+                      />
+                      <span className="acc-perm-info">
+                        <strong>{r.name}</strong>
+                        <small>{r.permissions.length} مجوز فعال</small>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              <div className="sn-field">
+                <label htmlFor="user-roles-reason">دلیل تغییر دسترسی (الزامی)</label>
+                <input
+                  id="user-roles-reason"
+                  type="text"
+                  value={userReason}
+                  onChange={(e) => setUserReason(e.target.value)}
+                  placeholder="مثلاً: واگذاری مسئولیت ثبت هزینه‌ها"
+                  required
+                />
+              </div>
+              {modalError && <p className="field-error" role="alert">{modalError}</p>}
             </div>
-            <div className="acc-check-list">
-              {roles.map((r) => {
-                const checked = selectedRoleIds.includes(r.id);
-                return (
-                  <label key={r.id} className="acc-check-item">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setSelectedRoleIds((prev) =>
-                          prev.includes(r.id) ? prev.filter((id) => id !== r.id) : [...prev, r.id]
-                        )
-                      }
-                    />
-                    <span className="acc-perm-info">
-                      <strong>{r.name}</strong>
-                      <small>{r.permissions.length} مجوز فعال</small>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-            <div className="sn-field">
-              <label htmlFor="user-roles-reason">دلیل تغییر دسترسی (الزامی)</label>
-              <input
-                id="user-roles-reason"
-                type="text"
-                value={userReason}
-                onChange={(e) => setUserReason(e.target.value)}
-                placeholder="مثلاً: واگذاری مسئولیت ثبت هزینه‌ها"
-                required
-              />
-            </div>
-            {modalError && <p className="field-error" role="alert">{modalError}</p>}
-            <div className="acc-actions">
+            <div className="sn-modal-footer">
               <button type="submit" className="sn-btn sn-btn-primary" disabled={submitting} data-testid="confirm-user-roles-btn">
                 {submitting ? 'در حال ذخیره…' : 'تأیید و ثبت تغییر'}
               </button>
@@ -911,65 +923,75 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
         </Modal>
       )}
 
-      {/* Modal: Create / Edit Role with Categorized Permissions */}
+      {/* Modal: Create / Edit Role with Categorized Permissions & Sensitive Confirmation */}
       {editingRole && (
         <Modal
           title={editingRole.mode === 'create' ? 'ایجاد نقش جدید' : `ویرایش نقش: ${editingRole.role.name}`}
           onClose={() => setEditingRole(null)}
         >
-          <form onSubmit={handleSaveRole} className="sn-page">
-            <div className="sn-field">
-              <label htmlFor="role-name-input">نام نقش</label>
-              <input
-                id="role-name-input"
-                type="text"
-                value={roleName}
-                onChange={(e) => setRoleName(e.target.value)}
-                disabled={editingRole.mode === 'edit' && editingRole.role.is_protected}
-                placeholder="مثلاً: event_expense_manager"
-                required
-              />
-            </div>
-            <div className="acc-check-list">
-              {permissions.map((perm) => {
-                const checked = rolePerms.includes(perm.key);
-                const accessType = permissionAccessType(perm.key);
-                return (
-                  <label key={perm.key} className="acc-check-item">
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() =>
-                        setRolePerms((prev) =>
-                          prev.includes(perm.key) ? prev.filter((k) => k !== perm.key) : [...prev, perm.key]
-                        )
-                      }
-                    />
-                    <span className="acc-perm-info">
-                      <span className="acc-badge-row">
-                        <strong>{perm.label}</strong>
-                        <span className={`sn-badge ${accessType.tone}`}>{accessType.label}</span>
-                        {perm.risk === 'critical' && <span className="sn-badge danger">حساس</span>}
+          <form onSubmit={handleSaveRole} className="sn-modal-form" data-testid="role-editor-modal">
+            <div className="sn-modal-body">
+              <div className="sn-field">
+                <label htmlFor="role-name-input">نام نقش</label>
+                <input
+                  id="role-name-input"
+                  type="text"
+                  value={roleName}
+                  onChange={(e) => setRoleName(e.target.value)}
+                  disabled={editingRole.mode === 'edit' && editingRole.role.is_protected}
+                  placeholder="مثلاً: event_expense_manager"
+                  required
+                />
+              </div>
+              <div className="acc-check-list">
+                {permissions.map((perm) => {
+                  const checked = rolePerms.includes(perm.key);
+                  const accessType = permissionAccessType(perm.key);
+                  return (
+                    <label key={perm.key} className="acc-check-item">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setRolePerms((prev) =>
+                            prev.includes(perm.key) ? prev.filter((k) => k !== perm.key) : [...prev, perm.key]
+                          )
+                        }
+                      />
+                      <span className="acc-perm-info">
+                        <span className="acc-badge-row">
+                          <strong>{perm.label}</strong>
+                          <span className={`sn-badge ${accessType.tone}`}>{accessType.label}</span>
+                          {perm.risk === 'critical' && <span className="sn-badge danger">حساس</span>}
+                        </span>
+                        <small>{perm.description}</small>
                       </span>
-                      <small>{perm.description}</small>
-                    </span>
-                  </label>
-                );
-              })}
+                    </label>
+                  );
+                })}
+              </div>
+              {rolePerms.some((k) => {
+                const meta = permissions.find((p) => p.key === k);
+                return meta && (meta.risk === 'sensitive' || meta.risk === 'critical');
+              }) && (
+                <div className="sn-sensitive-confirm" role="note" data-testid="sensitive-perm-warning">
+                  <strong>هشدار تغییر مجوز حساس:</strong> این نقش دارای مجوزهای مدیریتی یا امنیتی حساس است. با ثبت این تغییر، عملیات همراه با دلیل شما در گزارش ممیزی تغییرناپذیر ثبت می‌شود.
+                </div>
+              )}
+              <div className="sn-field">
+                <label htmlFor="role-reason-input">دلیل تغییر امنیتی (الزامی)</label>
+                <input
+                  id="role-reason-input"
+                  type="text"
+                  value={roleReason}
+                  onChange={(e) => setRoleReason(e.target.value)}
+                  placeholder="مثلاً: تفکیک مجوز هزینه‌های رویداد از فروش"
+                  required
+                />
+              </div>
+              {modalError && <p className="field-error" role="alert">{modalError}</p>}
             </div>
-            <div className="sn-field">
-              <label htmlFor="role-reason-input">دلیل تغییر امنیتی (الزامی)</label>
-              <input
-                id="role-reason-input"
-                type="text"
-                value={roleReason}
-                onChange={(e) => setRoleReason(e.target.value)}
-                placeholder="مثلاً: تفکیک مجوز هزینه‌های رویداد از فروش"
-                required
-              />
-            </div>
-            {modalError && <p className="field-error" role="alert">{modalError}</p>}
-            <div className="acc-actions">
+            <div className="sn-modal-footer">
               <button type="submit" className="sn-btn sn-btn-primary" disabled={submitting} data-testid="confirm-role-save-btn">
                 {submitting ? 'در حال ذخیره…' : 'ذخیره نقش و ثبت ممیزی'}
               </button>
@@ -982,24 +1004,90 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       {/* Modal: Delete Role Confirmation */}
       {deletingRole && (
         <Modal title={`تأیید حذف نقش: ${deletingRole.name}`} small onClose={() => setDeletingRole(null)}>
-          <form onSubmit={handleDeleteRole} className="sn-page">
-            <p>آیا از حذف نقش «{deletingRole.name}» اطمینان دارید؟ این عملیات در تاریخچه ممیزی ثبت خواهد شد.</p>
-            <div className="sn-field">
-              <label htmlFor="delete-role-reason">دلیل حذف نقش (الزامی)</label>
-              <input
-                id="delete-role-reason"
-                type="text"
-                value={deleteReason}
-                onChange={(e) => setDeleteReason(e.target.value)}
-                required
-              />
+          <form onSubmit={handleDeleteRole} className="sn-modal-form" data-testid="delete-role-modal">
+            <div className="sn-modal-body">
+              <div className="sn-sensitive-confirm">
+                آیا از حذف نقش «{deletingRole.name}» اطمینان دارید؟ این عملیات برگشت‌ناپذیر است و در تاریخچه ممیزی ثبت خواهد شد.
+              </div>
+              <div className="sn-field">
+                <label htmlFor="delete-role-reason">دلیل حذف نقش (الزامی)</label>
+                <input
+                  id="delete-role-reason"
+                  type="text"
+                  value={deleteReason}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  required
+                />
+              </div>
+              {modalError && <p className="field-error" role="alert">{modalError}</p>}
             </div>
-            {modalError && <p className="field-error" role="alert">{modalError}</p>}
-            <div className="acc-actions">
+            <div className="sn-modal-footer">
               <button type="submit" className="sn-btn sn-btn-danger" disabled={submitting}>تأیید حذف نقش</button>
               <button type="button" className="sn-btn" onClick={() => setDeletingRole(null)}>انصراف</button>
             </div>
           </form>
+        </Modal>
+      )}
+
+      {/* Modal: Audit Log Detail Drawer/Dialog */}
+      {selectedAudit && (
+        <Modal title={`جزئیات ممیزی: ${selectedAudit.action_label}`} onClose={() => setSelectedAudit(null)}>
+          <div className="sn-modal-form" data-testid="audit-detail-modal">
+            <div className="sn-modal-body">
+              <dl className="sn-detail-dl">
+                <div>
+                  <dt>بخش / منبع</dt>
+                  <dd>{selectedAudit.source_label}</dd>
+                </div>
+                <div>
+                  <dt>تاریخ ثبت</dt>
+                  <dd><bdi>{selectedAudit.created_at_jalali}</bdi></dd>
+                </div>
+                <div>
+                  <dt>هدف</dt>
+                  <dd><bdi>{selectedAudit.target_label}</bdi></dd>
+                </div>
+                <div>
+                  <dt>عامل</dt>
+                  <dd><bdi>{selectedAudit.actor}</bdi></dd>
+                </div>
+              </dl>
+              {selectedAudit.reason && (
+                <div className="sn-notice">
+                  <strong>دلیل ثبت‌شده:</strong> {selectedAudit.reason}
+                </div>
+              )}
+              <div className="acc-diff-box">
+                <div className="acc-diff-col">
+                  <h4>قبل از تغییر</h4>
+                  <dl className="acc-diff-kv">
+                    {formatSnapshotPairs(selectedAudit.before_snapshot).map((pair) => (
+                      <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                    ))}
+                  </dl>
+                </div>
+                <div className="acc-diff-col">
+                  <h4>پس از تغییر</h4>
+                  <dl className="acc-diff-kv">
+                    {formatSnapshotPairs(selectedAudit.after_snapshot).map((pair) => (
+                      <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                    ))}
+                    {selectedAudit.amount_delta_toman !== null && selectedAudit.amount_delta_toman !== undefined && (
+                      <div>
+                        <dt>تغییر مبلغ:</dt>
+                        <dd><bdi>{formatTomanEN(selectedAudit.amount_delta_toman)}</bdi> تومان</dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
+              </div>
+            </div>
+            <div className="sn-modal-footer">
+              <button type="button" className="sn-btn sn-btn-primary" onClick={() => setSelectedAudit(null)}>
+                بستن
+              </button>
+            </div>
+          </div>
         </Modal>
       )}
     </section>

@@ -1,5 +1,5 @@
 import { useLanguage } from "../i18n/index.js";
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import Icon from './Icon.jsx';
 export default function Modal({
   title,
@@ -10,6 +10,7 @@ export default function Modal({
   const {
     t
   } = useLanguage();
+  const titleId = useId();
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -37,12 +38,12 @@ export default function Modal({
     document.addEventListener('keydown', containFocus, true);
     return () => {
       document.removeEventListener('keydown', containFocus, true);
-      dialog.close();
+      if (dialog.open) dialog.close();
       document.body.style.overflow = previousOverflow;
-      previous?.focus();
+      previous?.focus?.();
     };
   }, []);
-  return <dialog className={`modal ${small ? 'modal-small' : ''}`} ref={ref} aria-labelledby="dialog-title" onCancel={e => {
+  return <dialog className={`modal sn-modal ${small ? 'modal-small' : ''}`} ref={ref} aria-modal="true" aria-labelledby={titleId} onCancel={e => {
     e.preventDefault();
     onClose();
   }} onClick={e => {
@@ -51,7 +52,7 @@ export default function Modal({
       if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) onClose();
     }
   }}>
-    <div className="modal-heading"><h2 id="dialog-title">{title}</h2><button type="button" className="icon-button" onClick={onClose} aria-label={t("بستن پنجره")}><Icon name="close" /></button></div>
+    <div className="modal-heading"><h2 id={titleId}>{title}</h2><button type="button" className="icon-button" onClick={onClose} aria-label={t("بستن پنجره")}><Icon name="close" /></button></div>
     {children}
   </dialog>;
 }

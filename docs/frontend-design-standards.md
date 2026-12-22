@@ -70,7 +70,29 @@ Every new or redesigned page MUST be verified with Playwright at:
 
 ---
 
-## 5. Pre-Merge UI Checklist for Future PRs
+## 5. Overlay, Modal, Drawer & Toast Layering Standards
+
+Every overlay in Sinadia Admin MUST follow this single z-index hierarchy (defined in `admin-panel/src/styles/design-system.css`):
+
+| Layer | Token | Value | Components |
+|---|---|---|---|
+| Sticky Headers | `--sn-z-sticky` | `10` | `.modal-heading`, sticky table headers |
+| Mobile Bottom Nav | `--sn-z-nav` | `30` | `.bottom-nav` |
+| Drawer Scrim | `--sn-z-scrim` | `35` | `.drawer-scrim` |
+| Slide Drawers | `--sn-z-drawer` | `40` | `.more-nav`, side drawers |
+| Popovers & Menus | `--sn-z-popover` | `50` | `.custom-select-popover`, header search/notification panels |
+| Toast Notifications | `--sn-z-toast` | `70` | `.toast` (corner on desktop, top-safe on mobile `< 1024px`) |
+| Modal Dialogs | Browser Top-Layer | `dialog.showModal()` | `Modal.jsx` (always above all page z-indices) |
+
+### Mandatory Popup Rules
+1. **Viewport Fit & Internal Scroll**: Every modal form uses `.sn-modal-form` with padded `.sn-modal-body` (`padding: 18px 22px; overflow-y: auto`) and pinned `.sn-modal-footer` (`border-top: 1px solid var(--sn-border)`). Never place unpadded `.sn-page` directly inside `Modal`.
+2. **Focus & Keyboard**: `Modal.jsx` must set `aria-modal="true"`, unique `useId()` `aria-labelledby`, trap `Tab`/`Shift+Tab`, close on `Escape` and backdrop click, lock `document.body.style.overflow`, and restore focus to the triggering element on close.
+3. **Non-Obstructive Toasts**: Toasts anchor at bottom-end on desktop and top-center on mobile so they never obscure bottom navigation or modal footer actions.
+4. **Sensitive Action Confirmation**: Any destructive or high-privilege permission change must show a clear in-dialog confirmation warning and require an explicit audit reason.
+
+---
+
+## 6. Pre-Merge UI Checklist for Future PRs
 
 - [ ] Uses `--sn-*` tokens from `design-system.css` (no rogue palettes).
 - [ ] Top KPI grid has at most 4 primary KPIs.
