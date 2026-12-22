@@ -18,6 +18,7 @@ import Icon from './components/Icon.jsx';
 import useRoute from './hooks/useRoute.js';
 import './styles/menu.css';
 import './styles/sales.css';
+import './styles/design-system.css';
 import './styles/reports.css';
 import { asset, nav, normalize, statusLabel } from './services/content.js';
 import {

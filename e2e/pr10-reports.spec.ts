@@ -9,6 +9,17 @@ const MANAGER_USERNAME = process.env.E2E_MANAGER_USERNAME || 'e2e_manager';
 const MANAGER_PASSWORD = process.env.E2E_MANAGER_PASSWORD || '';
 const SCREENSHOT_DIR = process.env.E2E_SCREENSHOT_DIR || '.tmp-playwright-results/screenshots';
 
+const RESPONSIVE_VIEWPORTS = [
+  { name: 'small-mobile', width: 320, height: 720 },
+  { name: 'mobile', width: 375, height: 812 },
+  { name: 'large-mobile', width: 430, height: 932 },
+  { name: 'tablet-portrait', width: 768, height: 1024 },
+  { name: 'tablet-landscape', width: 1024, height: 768 },
+  { name: 'laptop', width: 1366, height: 768 },
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'large-desktop', width: 1920, height: 1080 },
+];
+
 function ensureScreenshotDir() {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 }
@@ -34,7 +45,7 @@ async function loginToAdmin(page: import('@playwright/test').Page, username: str
 }
 
 test.describe('PR10 Management Financial Reports & Persian PDF Export Live E2E', () => {
-  test('manager views dashboard, filters, downloads valid Persian PDF, captures desktop & mobile, and staff is restricted', async ({
+  test('redesigned dashboard hierarchy, 8-viewport responsive zero-overflow, filters, PDF export, and staff restriction', async ({
     page,
   }) => {
     test.skip(!MANAGER_PASSWORD || !STAFF_PASSWORD, 'E2E_MANAGER_PASSWORD and E2E_STAFF_PASSWORD are required');
@@ -43,20 +54,34 @@ test.describe('PR10 Management Financial Reports & Persian PDF Export Live E2E',
     // 1. Manager login & navigate to Reports
     await page.setViewportSize({ width: 1440, height: 900 });
     await loginToAdmin(page, MANAGER_USERNAME, MANAGER_PASSWORD);
+
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
     await page.goto(`${ADMIN_MODEB_URL}#/reports`, { waitUntil: 'networkidle' });
 
-    await expect(page.getByRole('heading', { name: 'داشبورد گزارش‌های مالی و عملیاتی' })).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId('kpi-today-sales')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'گزارش‌های مالی و مدیریتی' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('reports-kpi-row').locator('article')).toHaveCount(4);
     await expect(page.getByTestId('period-operating-balance')).toBeVisible();
     await expect(page.getByTestId('operating-balance-disclaimer')).toContainText('حسابداری رسمی');
+    await expect(page.getByTestId('reports-transactions-section')).toBeVisible();
 
-    // Desktop screenshot
+    // Desktop 1440x900 screenshot
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, 'pr10-reports-desktop.png'),
       fullPage: true,
     });
 
-    // 2. Apply date filter and reset
+    // 2. Expand filter drawer, capture screenshot, apply filter, and reset
+    await page.getByTestId('reports-toggle-filters').click();
+    await expect(page.getByTestId('reports-filter-drawer')).toBeVisible();
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'pr10-reports-filters-expanded.png'),
+      fullPage: false,
+    });
+
     await page.locator('#report-expense-scope').selectOption('cafe');
     const filterRespPromise = page.waitForResponse(
       (res) => res.url().includes('/api/v1/manage/reports/financial/') && res.url().includes('expense_scope=cafe')
@@ -81,13 +106,34 @@ test.describe('PR10 Management Financial Reports & Persian PDF Export Live E2E',
     expect(pdfBuffer.subarray(0, 5).toString('ascii')).toBe('%PDF-');
     expect(pdfBuffer.length).toBeGreaterThan(2000);
 
-    // 4. Mobile responsive check & screenshot (375x812)
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(page.getByTestId('kpi-today-sales')).toBeVisible();
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, 'pr10-reports-mobile.png'),
-      fullPage: true,
-    });
+    // 4. Verify zero horizontal page overflow across all 8 required viewports (320px -> 1920px)
+    for (const vp of RESPONSIVE_VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.waitForTimeout(150);
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        clientWidth: document.documentElement.clientWidth,
+      }));
+      expect(
+        overflow.scrollWidth,
+        `Horizontal overflow at ${vp.name} (${vp.width}x${vp.height}): ${overflow.scrollWidth} > ${overflow.clientWidth}`
+      ).toBeLessThanOrEqual(overflow.clientWidth + 1);
+
+      if (vp.name === 'tablet-portrait') {
+        await page.screenshot({
+          path: path.join(SCREENSHOT_DIR, 'pr10-reports-tablet.png'),
+          fullPage: true,
+        });
+      }
+      if (vp.name === 'mobile') {
+        await page.screenshot({
+          path: path.join(SCREENSHOT_DIR, 'pr10-reports-mobile.png'),
+          fullPage: true,
+        });
+      }
+    }
+
+    expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join('; ')}`).toEqual([]);
 
     // 5. Ordinary staff restriction check (403 Forbidden UI + API)
     await page.setViewportSize({ width: 1280, height: 800 });

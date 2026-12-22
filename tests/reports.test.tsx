@@ -140,9 +140,11 @@ describe('PR10 ReportsPage unit & contract tests', () => {
         })
       );
     });
-    expect(container.textContent).toContain('داشبورد گزارش‌های مالی و عملیاتی');
+    expect(container.textContent).toContain('گزارش‌های مالی و مدیریتی');
+    expect(container.querySelector('[data-testid="reports-kpi-row"]')?.children.length).toBe(4);
     expect(container.querySelector('[data-testid="operating-balance-disclaimer"]')?.textContent).toContain('حسابداری رسمی');
     expect(container.querySelector('[data-testid="kpi-today-sales"]')?.textContent).toContain('1,450,000');
+    expect(container.querySelector('[data-testid="reports-transactions-section"]')).not.toBeNull();
   });
 
   it('blocks ordinary staff in Mode B with clear forbidden state', async () => {
