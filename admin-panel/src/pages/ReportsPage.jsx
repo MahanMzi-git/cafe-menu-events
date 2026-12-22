@@ -199,18 +199,6 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
   const [selectedTx, setSelectedTx] = useState(null);
   const filterToggleRef = useRef(null);
 
-  useEffect(() => {
-    if (!filtersOpen) return;
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        setFiltersOpen(false);
-        filterToggleRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [filtersOpen]);
-
   const [report, setReport] = useState(liveMode ? null : DEMO_REPORT);
   const [options, setOptions] = useState({
     categories: [],
@@ -460,8 +448,8 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
         </div>
       </header>
 
-      {/* Compact Filter Toolbar + Collapsible Advanced Filter Drawer */}
-      <form className="sn-toolbar" onSubmit={handleApplyFilters} aria-label="فیلترهای گزارش مالی">
+      {/* Compact Filter Toolbar (Advanced Filters open in a true accessible Modal Drawer) */}
+      <div className="sn-toolbar" role="region" aria-label="فیلترهای گزارش مالی">
         <div className="sn-toolbar-row">
           <div className="sn-presets" role="group" aria-label="بازه‌های زمانی سریع">
             <button
@@ -492,13 +480,13 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
               ref={filterToggleRef}
               type="button"
               className="sn-btn sn-btn-sm"
+              aria-haspopup="dialog"
               aria-expanded={filtersOpen}
-              aria-controls="reports-advanced-filters"
-              onClick={() => setFiltersOpen((v) => !v)}
+              onClick={() => setFiltersOpen(true)}
               data-testid="reports-toggle-filters"
             >
               <span>فیلترهای پیشرفته{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
-              <Icon name={filtersOpen ? 'up' : 'down'} size={16} />
+              <Icon name="down" size={16} />
             </button>
             {activeFilterCount > 0 && (
               <button
@@ -513,90 +501,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
             )}
           </div>
         </div>
-
-        {filtersOpen && (
-          <div id="reports-advanced-filters" className="sn-filter-drawer" data-testid="reports-filter-drawer">
-            <div className="sn-field">
-              <label htmlFor="report-date-from">از تاریخ (شمسی یا میلادی)</label>
-              <input
-                id="report-date-from"
-                type="text"
-                placeholder="مثلاً 1405-09-01"
-                value={filters.date_from}
-                onChange={(e) => setFilters((prev) => ({ ...prev, date_from: e.target.value }))}
-              />
-            </div>
-            <div className="sn-field">
-              <label htmlFor="report-date-to">تا تاریخ (شمسی یا میلادی)</label>
-              <input
-                id="report-date-to"
-                type="text"
-                placeholder="مثلاً 1405-10-01"
-                value={filters.date_to}
-                onChange={(e) => setFilters((prev) => ({ ...prev, date_to: e.target.value }))}
-              />
-            </div>
-            <div className="sn-field">
-              <label htmlFor="report-category">دسته‌بندی محصول</label>
-              <select
-                id="report-category"
-                value={filters.category}
-                onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value }))}
-              >
-                <option value="">همه دسته‌بندی‌ها</option>
-                {(options.categories || []).map((c) => (
-                  <option key={c.id} value={String(c.id)}>{c.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="sn-field">
-              <label htmlFor="report-product">محصول</label>
-              <select
-                id="report-product"
-                value={filters.product}
-                onChange={(e) => setFilters((prev) => ({ ...prev, product: e.target.value }))}
-              >
-                <option value="">همه محصولات</option>
-                {(options.products || []).map((p) => (
-                  <option key={p.id} value={String(p.id)}>{p.name}</option>
-                ))}
-              </select>
-            </div>
-            <div className="sn-field">
-              <label htmlFor="report-payment-method">روش پرداخت</label>
-              <select
-                id="report-payment-method"
-                value={filters.payment_method}
-                onChange={(e) => setFilters((prev) => ({ ...prev, payment_method: e.target.value }))}
-              >
-                {(options.payment_methods || []).map((pm) => (
-                  <option key={pm.value || 'all'} value={pm.value}>{pm.label}</option>
-                ))}
-              </select>
-            </div>
-            <div className="sn-field">
-              <label htmlFor="report-expense-scope">حوزه هزینه</label>
-              <select
-                id="report-expense-scope"
-                value={filters.expense_scope}
-                onChange={(e) => setFilters((prev) => ({ ...prev, expense_scope: e.target.value }))}
-              >
-                {(options.expense_scopes || []).map((sc) => (
-                  <option key={sc.value} value={sc.value}>{sc.label}</option>
-                ))}
-              </select>
-            </div>
-            <div className="rep-filter-actions">
-              <button type="submit" className="sn-btn sn-btn-primary" disabled={loading} data-testid="reports-apply-filters">
-                اعمال فیلتر
-              </button>
-              <button type="button" className="sn-btn" onClick={handleResetFilters} disabled={loading}>
-                بازنشانی
-              </button>
-            </div>
-          </div>
-        )}
-      </form>
+      </div>
 
       {loading && (
         <div className="sn-state" role="status" aria-live="polite" data-testid="reports-loading">
@@ -1072,6 +977,104 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
             )}
           </article>
         </>
+      )}
+
+      {/* Advanced Filters Modal Drawer */}
+      {filtersOpen && (
+        <Modal title="فیلترهای پیشرفته گزارش مالی" onClose={() => setFiltersOpen(false)}>
+          <form onSubmit={handleApplyFilters} className="sn-modal-form" data-testid="reports-filter-drawer">
+            <div className="sn-modal-body">
+              <div className="sn-grid-2">
+                <div className="sn-field">
+                  <label htmlFor="report-date-from">از تاریخ (شمسی یا میلادی)</label>
+                  <input
+                    id="report-date-from"
+                    type="text"
+                    placeholder="مثلاً 1405-09-01"
+                    value={filters.date_from}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, date_from: e.target.value }))}
+                  />
+                </div>
+                <div className="sn-field">
+                  <label htmlFor="report-date-to">تا تاریخ (شمسی یا میلادی)</label>
+                  <input
+                    id="report-date-to"
+                    type="text"
+                    placeholder="مثلاً 1405-10-01"
+                    value={filters.date_to}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, date_to: e.target.value }))}
+                  />
+                </div>
+                <div className="sn-field">
+                  <label htmlFor="report-category">دسته‌بندی محصول</label>
+                  <select
+                    id="report-category"
+                    value={filters.category}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, category: e.target.value }))}
+                  >
+                    <option value="">همه دسته‌بندی‌ها</option>
+                    {(options.categories || []).map((c) => (
+                      <option key={c.id} value={String(c.id)}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sn-field">
+                  <label htmlFor="report-product">محصول</label>
+                  <select
+                    id="report-product"
+                    value={filters.product}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, product: e.target.value }))}
+                  >
+                    <option value="">همه محصولات</option>
+                    {(options.products || []).map((p) => (
+                      <option key={p.id} value={String(p.id)}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sn-field">
+                  <label htmlFor="report-payment-method">روش پرداخت</label>
+                  <select
+                    id="report-payment-method"
+                    value={filters.payment_method}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, payment_method: e.target.value }))}
+                  >
+                    {(options.payment_methods || []).map((pm) => (
+                      <option key={pm.value || 'all'} value={pm.value}>{pm.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="sn-field">
+                  <label htmlFor="report-expense-scope">حوزه هزینه</label>
+                  <select
+                    id="report-expense-scope"
+                    value={filters.expense_scope}
+                    onChange={(e) => setFilters((prev) => ({ ...prev, expense_scope: e.target.value }))}
+                  >
+                    {(options.expense_scopes || []).map((sc) => (
+                      <option key={sc.value} value={sc.value}>{sc.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+            <div className="sn-modal-footer">
+              <button type="submit" className="sn-btn sn-btn-primary" disabled={loading} data-testid="reports-apply-filters">
+                اعمال فیلتر
+              </button>
+              <button
+                type="button"
+                className="sn-btn"
+                onClick={() => { handleResetFilters(); setFiltersOpen(false); }}
+                disabled={loading}
+              >
+                بازنشانی
+              </button>
+              <button type="button" className="sn-btn" onClick={() => setFiltersOpen(false)}>
+                بستن
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
 
       {/* Transaction Detail Modal */}

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error JS admin page module has no .d.ts declarations
 import ReportsPage from '../admin-panel/src/pages/ReportsPage.jsx';
 
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
 const SAMPLE_REPORT = {
   generated_at_jalali: '۱۴۰۵-۱۰-۰۱',
   filters: {
@@ -190,6 +192,7 @@ describe('PR10 ReportsPage unit & contract tests', () => {
     const revokeObjUrl = vi.fn();
     Object.defineProperty(URL, 'createObjectURL', { value: createObjUrl, configurable: true });
     Object.defineProperty(URL, 'revokeObjectURL', { value: revokeObjUrl, configurable: true });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
 
     await act(async () => {
       root.render(
