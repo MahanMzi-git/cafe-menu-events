@@ -1,10 +1,12 @@
-"""Persian RTL Editorial PDF financial report generator for Sinadia (PR10).
+"""Persian RTL Heritage Editorial PDF financial report generator for Sinadia (PR10).
 
-Art Direction: Traditional Persian x Refined Modern Editorial
+Art Direction: Traditional Persian x Refined Modern Editorial x Nostalgic Iranian Cafe
 - Dominant Brand Colors: Royal Navy (#16325B) & Iranian Cobalt (#1F4A84)
-- Paper & Surfaces: Warm Ivory Paper (#FAF6EE), Cream Panel (#F3EBDC), Crisp White (#FFFFFF)
-- Restrained Accents: Antique Gold (#B58C44) hairlines & subtle geometric Persian corner frames
-- Typography: Bundled Vazirmatn TTF (Regular / SemiBold / Bold) with full Arabic Presentation
+- Paper & Surfaces: Warm Ivory Paper (#FAF6EE), Cream Stationery (#F5EDE0),
+  Soft Lapis Ledger Header (#E6EEF7), Crisp White (#FFFFFF)
+- Restrained Accents: Antique Gold (#B58C44) hairlines, stepped Iranian tilework corners,
+  and subtle Persian diamond medallions
+- Typography: Bundled Vazirmatn TTF (Regular / SemiBold / Bold) with 100% Arabic Presentation
   Forms coverage (0 missing Persian glyphs), arabic-reshaper + python-bidi, and logical-first
   multi-line RTL wrapping so multi-line paragraphs never reverse line order.
 - Brand Mark: Exact original sinadia-logo-blue.png (1:1 aspect ratio, unedited).
@@ -26,6 +28,7 @@ from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as rl_canvas
 from reportlab.platypus import (
+    CondPageBreak,
     Flowable,
     Image as RLImage,
     KeepTogether,
@@ -50,27 +53,29 @@ FONT_SEMIBOLD = "SinadiaVazirSemiBold"
 FONT_BOLD = "SinadiaVazirBold"
 
 # ---------------------------------------------------------------------------
-# Sinadia Editorial Color Tokens (aligned with design-system.css)
+# Sinadia Heritage Editorial Color Tokens (aligned with design-system.css)
 # ---------------------------------------------------------------------------
 
 ROYAL_NAVY = colors.HexColor("#16325B")
 COBALT = colors.HexColor("#1F4A84")
-LAPIS_SOFT = colors.HexColor("#EBF1F8")
+LAPIS_HEADER = colors.HexColor("#E6EEF7")
+LAPIS_TINT = colors.HexColor("#EEF4FA")
 IVORY_PAPER = colors.HexColor("#FAF6EE")
+CREAM_STATIONERY = colors.HexColor("#F5EDE0")
 CREAM_PANEL = colors.HexColor("#F3EBDC")
 CREAM_ROW = colors.HexColor("#F8F3E9")
 SURFACE_WHITE = colors.HexColor("#FFFFFF")
 ANTIQUE_GOLD = colors.HexColor("#B58C44")
-GOLD_HAIRLINE = colors.HexColor("#D8C39E")
+GOLD_HAIRLINE = colors.HexColor("#D6C098")
 WOOD_BORDER = colors.HexColor("#DFD3BF")
 INK_DARK = colors.HexColor("#1C2633")
 INK_MUTED = colors.HexColor("#5A6573")
 BURGUNDY_MUTED = colors.HexColor("#8C2D2D")
 
 PAGE_W, PAGE_H = A4
-MARGIN_X = 18 * mm
-MARGIN_TOP = 19 * mm
-MARGIN_BOTTOM = 21 * mm
+MARGIN_X = 17.5 * mm
+MARGIN_TOP = 20.5 * mm
+MARGIN_BOTTOM = 20.5 * mm
 CONTENT_W = PAGE_W - (2 * MARGIN_X)
 
 _FONTS_REGISTERED = False
@@ -168,7 +173,7 @@ class RTLText(Flowable):
         text: str,
         *,
         font_name: str = FONT_REGULAR,
-        font_size: float = 9.5,
+        font_size: float = 9.2,
         leading: float | None = None,
         color=INK_DARK,
         align: int = TA_RIGHT,
@@ -178,7 +183,7 @@ class RTLText(Flowable):
         self.text = str(text or "")
         self.font_name = font_name
         self.font_size = font_size
-        self.leading = leading if leading is not None else round(font_size * 1.48, 2)
+        self.leading = leading if leading is not None else round(font_size * 1.46, 2)
         self.color = color
         self.align = align
         self.space_after = space_after
@@ -199,8 +204,7 @@ class RTLText(Flowable):
         total_lines = len(self._lines)
         for idx, logical_line in enumerate(self._lines):
             visual_line = fa_rtl(logical_line)
-            # Top line sits highest; subsequent lines descend by self.leading
-            y = self.space_after + (total_lines - 1 - idx) * self.leading + (self.leading - self.font_size) * 0.35
+            y = self.space_after + (total_lines - 1 - idx) * self.leading + (self.leading - self.font_size) * 0.34
             if self.align == TA_RIGHT:
                 c.drawRightString(self._avail_width, y, visual_line)
             elif self.align == TA_CENTER:
@@ -210,14 +214,32 @@ class RTLText(Flowable):
         c.restoreState()
 
 
+# ---------------------------------------------------------------------------
+# Restrained Persian Geometric Vector Ornaments
+# ---------------------------------------------------------------------------
+
+
+def _draw_diamond(c: rl_canvas.Canvas, cx: float, cy: float, r: float, *, fill=ANTIQUE_GOLD, stroke=ROYAL_NAVY, lw: float = 0.45) -> None:
+    path = c.beginPath()
+    path.moveTo(cx, cy + r)
+    path.lineTo(cx + r, cy)
+    path.lineTo(cx, cy - r)
+    path.lineTo(cx - r, cy)
+    path.close()
+    c.setFillColor(fill)
+    c.setStrokeColor(stroke)
+    c.setLineWidth(lw)
+    c.drawPath(path, fill=1, stroke=1 if lw > 0 else 0)
+
+
 class OrnamentalDivider(Flowable):
-    """Fine cobalt & antique gold Persian editorial rule with a restrained central diamond."""
+    """Iranian cobalt & antique gold editorial rule with a delicate central tilework medallion."""
 
     def __init__(self, width: float = CONTENT_W, *, double: bool = True) -> None:
         super().__init__()
         self._width = width
         self._double = double
-        self.height = 6.5 * mm if double else 3.5 * mm
+        self.height = 5.6 * mm if double else 3.2 * mm
 
     def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
         self._width = min(self._width, availWidth)
@@ -228,38 +250,83 @@ class OrnamentalDivider(Flowable):
         c.saveState()
         mid_x = self._width / 2.0
         mid_y = self.height / 2.0
-        gap = 5.5 * mm
+        gap = 7.2 * mm
 
-        # Primary cobalt rule
+        # Outer cobalt rule
         c.setStrokeColor(COBALT)
-        c.setLineWidth(0.85 if self._double else 0.6)
-        c.line(0, mid_y + (0.7 * mm if self._double else 0), mid_x - gap, mid_y + (0.7 * mm if self._double else 0))
-        c.line(mid_x + gap, mid_y + (0.7 * mm if self._double else 0), self._width, mid_y + (0.7 * mm if self._double else 0))
+        c.setLineWidth(0.85 if self._double else 0.55)
+        y_top = mid_y + (0.65 * mm if self._double else 0)
+        c.line(0, y_top, mid_x - gap, y_top)
+        c.line(mid_x + gap, y_top, self._width, y_top)
 
         # Secondary antique gold rule
         if self._double:
             c.setStrokeColor(ANTIQUE_GOLD)
-            c.setLineWidth(0.55)
-            c.line(0, mid_y - 0.7 * mm, mid_x - gap, mid_y - 0.7 * mm)
-            c.line(mid_x + gap, mid_y - 0.7 * mm, self._width, mid_y - 0.7 * mm)
+            c.setLineWidth(0.5)
+            y_bot = mid_y - 0.65 * mm
+            c.line(0, y_bot, mid_x - gap, y_bot)
+            c.line(mid_x + gap, y_bot, self._width, y_bot)
 
-        # Restrained central Persian diamond motif
-        r = 1.7 * mm
-        path = c.beginPath()
-        path.moveTo(mid_x, mid_y + r)
-        path.lineTo(mid_x + r, mid_y)
-        path.lineTo(mid_x, mid_y - r)
-        path.lineTo(mid_x - r, mid_y)
-        path.close()
+        # Central delicate Persian 3-diamond tilework motif
+        _draw_diamond(c, mid_x, mid_y, 1.85 * mm, fill=ANTIQUE_GOLD, stroke=ROYAL_NAVY, lw=0.5)
+        _draw_diamond(c, mid_x, mid_y, 0.72 * mm, fill=IVORY_PAPER, stroke=ROYAL_NAVY, lw=0.0)
+        _draw_diamond(c, mid_x - 3.9 * mm, mid_y, 0.95 * mm, fill=COBALT, stroke=COBALT, lw=0.0)
+        _draw_diamond(c, mid_x + 3.9 * mm, mid_y, 0.95 * mm, fill=COBALT, stroke=COBALT, lw=0.0)
         c.setFillColor(ANTIQUE_GOLD)
-        c.setStrokeColor(ROYAL_NAVY)
-        c.setLineWidth(0.5)
-        c.drawPath(path, fill=1, stroke=1)
+        c.circle(mid_x - 6.0 * mm, mid_y, 0.45 * mm, fill=1, stroke=0)
+        c.circle(mid_x + 6.0 * mm, mid_y, 0.45 * mm, fill=1, stroke=0)
+        c.restoreState()
 
-        # Flanking tiny dots
-        c.setFillColor(COBALT)
-        c.circle(mid_x - 3.6 * mm, mid_y, 0.55 * mm, fill=1, stroke=0)
-        c.circle(mid_x + 3.6 * mm, mid_y, 0.55 * mm, fill=1, stroke=0)
+
+class SectionMedallion(Flowable):
+    """Miniature Persian geometric diamond emblem anchoring each heritage section heading."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.width = 4.6 * mm
+        self.height = 4.6 * mm
+
+    def draw(self) -> None:
+        c = self.canv
+        c.saveState()
+        cx, cy = self.width / 2.0, self.height / 2.0
+        _draw_diamond(c, cx, cy, 1.95 * mm, fill=COBALT, stroke=ROYAL_NAVY, lw=0.45)
+        _draw_diamond(c, cx, cy, 0.95 * mm, fill=ANTIQUE_GOLD, stroke=ANTIQUE_GOLD, lw=0.0)
+        c.restoreState()
+
+
+class EndColophon(Flowable):
+    """Restrained printed-ledger closing ornament at the end of the report."""
+
+    def __init__(self, width: float = CONTENT_W) -> None:
+        super().__init__()
+        self._width = width
+        self.height = 8.5 * mm
+
+    def wrap(self, availWidth: float, availHeight: float) -> tuple[float, float]:
+        self._width = min(self._width, availWidth)
+        return (self._width, self.height)
+
+    def draw(self) -> None:
+        c = self.canv
+        c.saveState()
+        mid_x = self._width / 2.0
+        mid_y = self.height / 2.0
+        label = fa_rtl("خانه سینادیا  ·  پایان دفتر گزارش مالی")
+        text_w = pdfmetrics.stringWidth(label, FONT_REGULAR, 7.8)
+        half_gap = text_w / 2.0 + 7.0 * mm
+
+        c.setStrokeColor(GOLD_HAIRLINE)
+        c.setLineWidth(0.55)
+        c.line(18 * mm, mid_y, mid_x - half_gap, mid_y)
+        c.line(mid_x + half_gap, mid_y, self._width - 18 * mm, mid_y)
+
+        _draw_diamond(c, mid_x - half_gap + 2.2 * mm, mid_y, 1.0 * mm, fill=ANTIQUE_GOLD, stroke=ROYAL_NAVY, lw=0.35)
+        _draw_diamond(c, mid_x + half_gap - 2.2 * mm, mid_y, 1.0 * mm, fill=ANTIQUE_GOLD, stroke=ROYAL_NAVY, lw=0.35)
+
+        c.setFont(FONT_REGULAR, 7.8)
+        c.setFillColor(INK_MUTED)
+        c.drawCentredString(mid_x, mid_y - 0.95 * mm, label)
         c.restoreState()
 
 
@@ -275,12 +342,10 @@ class ShareBar(Flowable):
     def draw(self) -> None:
         c = self.canv
         c.saveState()
-        # Track
         c.setFillColor(CREAM_PANEL)
         c.setStrokeColor(GOLD_HAIRLINE)
         c.setLineWidth(0.4)
         c.roundRect(0, 0.4 * mm, self.width, self.height - 0.8 * mm, 1.2 * mm, fill=1, stroke=1)
-        # Fill from right (RTL visual direction)
         fill_w = (self.width * self.percent) / 100.0
         if fill_w > 0.6 * mm:
             c.setFillColor(COBALT)
@@ -289,35 +354,50 @@ class ShareBar(Flowable):
 
 
 # ---------------------------------------------------------------------------
-# Two-Pass Editorial Canvas (Ivory Paper, Persian Tilework Corners, X of Y)
+# Two-Pass Heritage Canvas (Ivory Paper, Tilework Corners, Mini Logo, X of Y)
 # ---------------------------------------------------------------------------
 
 
 def _draw_persian_corner(c: rl_canvas.Canvas, x: float, y: float, sx: int, sy: int) -> None:
-    """Draw a delicate stepped Iranian geometric corner bracket in cobalt & antique gold."""
-    arm = 6.2 * mm
-    step = 2.4 * mm
+    """Draw a delicate multi-stepped Iranian tilework corner motif in cobalt & antique gold."""
+    arm_outer = 8.0 * mm
+    step1 = 2.6 * mm
+    step2 = 4.5 * mm
 
+    # Outer stepped cobalt frame notch
     c.setStrokeColor(COBALT)
     c.setLineWidth(0.95)
     p = c.beginPath()
-    p.moveTo(x, y + sy * arm)
-    p.lineTo(x, y + sy * step)
-    p.lineTo(x + sx * step, y + sy * step)
-    p.lineTo(x + sx * step, y)
-    p.lineTo(x + sx * arm, y)
+    p.moveTo(x, y + sy * arm_outer)
+    p.lineTo(x, y + sy * step1)
+    p.lineTo(x + sx * step1, y + sy * step1)
+    p.lineTo(x + sx * step1, y)
+    p.lineTo(x + sx * arm_outer, y)
     c.drawPath(p, fill=0, stroke=1)
 
-    # Small antique gold square accent inside corner notch
-    c.setFillColor(ANTIQUE_GOLD)
-    sq = 1.15 * mm
-    cx = x + sx * (step * 0.5)
-    cy = y + sy * (step * 0.5)
-    c.rect(cx - sq / 2, cy - sq / 2, sq, sq, fill=1, stroke=0)
+    # Inner antique-gold filigree echo
+    c.setStrokeColor(ANTIQUE_GOLD)
+    c.setLineWidth(0.55)
+    p2 = c.beginPath()
+    p2.moveTo(x + sx * 1.4 * mm, y + sy * (arm_outer - 1.2 * mm))
+    p2.lineTo(x + sx * 1.4 * mm, y + sy * step2)
+    p2.lineTo(x + sx * step2, y + sy * step2)
+    p2.lineTo(x + sx * step2, y + sy * 1.4 * mm)
+    p2.lineTo(x + sx * (arm_outer - 1.2 * mm), y + sy * 1.4 * mm)
+    c.drawPath(p2, fill=0, stroke=1)
+
+    # Miniature antique-gold diamond star nested inside the corner tile
+    cx = x + sx * (step1 * 0.5)
+    cy = y + sy * (step1 * 0.5)
+    _draw_diamond(c, cx, cy, 0.95 * mm, fill=ANTIQUE_GOLD, stroke=ROYAL_NAVY, lw=0.3)
+
+    # Subtle cobalt corner pinpoint
+    c.setFillColor(COBALT)
+    c.circle(x + sx * (step2 - 0.85 * mm), y + sy * (step2 - 0.85 * mm), 0.38 * mm, fill=1, stroke=0)
 
 
 class SinadiaNumberedCanvas(rl_canvas.Canvas):
-    """Two-pass canvas rendering warm ivory paper, Persian frame, running header, and X of Y footer."""
+    """Two-pass heritage canvas with warm ivory paper, Persian tilework frame, mini logo header, and X of Y footer."""
 
     def __init__(self, *args, generated_jalali: str = "", period_label: str = "", **kwargs):
         super().__init__(*args, **kwargs)
@@ -340,59 +420,68 @@ class SinadiaNumberedCanvas(rl_canvas.Canvas):
     def _draw_chrome(self, total_pages: int) -> None:
         self.saveState()
 
-        # Subtle outer cobalt & inner antique gold page border (transparent interior so content shows)
-        inset_outer = 9.5 * mm
-        inset_inner = 11.4 * mm
+        # Subtle outer cobalt & inner antique gold page border
+        inset_outer = 9.0 * mm
+        inset_inner = 11.2 * mm
 
         self.setStrokeColor(COBALT)
         self.setLineWidth(0.75)
-        self.rect(
-            inset_outer,
-            inset_outer,
-            PAGE_W - 2 * inset_outer,
-            PAGE_H - 2 * inset_outer,
-            fill=0,
-            stroke=1,
-        )
+        self.rect(inset_outer, inset_outer, PAGE_W - 2 * inset_outer, PAGE_H - 2 * inset_outer, fill=0, stroke=1)
 
         self.setStrokeColor(GOLD_HAIRLINE)
         self.setLineWidth(0.45)
-        self.rect(
-            inset_inner,
-            inset_inner,
-            PAGE_W - 2 * inset_inner,
-            PAGE_H - 2 * inset_inner,
-            fill=0,
-            stroke=1,
-        )
+        self.rect(inset_inner, inset_inner, PAGE_W - 2 * inset_inner, PAGE_H - 2 * inset_inner, fill=0, stroke=1)
 
-        # Delicate Persian geometric corner ornaments
+        # Delicate Persian tilework corner ornaments on all 4 corners
         _draw_persian_corner(self, inset_outer, inset_outer, 1, 1)
         _draw_persian_corner(self, PAGE_W - inset_outer, inset_outer, -1, 1)
         _draw_persian_corner(self, inset_outer, PAGE_H - inset_outer, 1, -1)
         _draw_persian_corner(self, PAGE_W - inset_outer, PAGE_H - inset_outer, -1, -1)
 
-        # Running header on continuation pages (page 2+)
+        # Compact, visually connected continuation header on pages 2+
         if self._pageNumber > 1:
-            hdr_y = PAGE_H - 15.2 * mm
+            hdr_line_y = PAGE_H - 18.2 * mm
+            hdr_text_y = PAGE_H - 15.6 * mm
+            # Subtle cobalt + antique gold double hairline
+            self.setStrokeColor(COBALT)
+            self.setLineWidth(0.55)
+            self.line(MARGIN_X, hdr_line_y + 0.45 * mm, PAGE_W - MARGIN_X, hdr_line_y + 0.45 * mm)
             self.setStrokeColor(GOLD_HAIRLINE)
-            self.setLineWidth(0.5)
-            self.line(MARGIN_X, hdr_y - 1.8 * mm, PAGE_W - MARGIN_X, hdr_y - 1.8 * mm)
+            self.setLineWidth(0.45)
+            self.line(MARGIN_X, hdr_line_y, PAGE_W - MARGIN_X, hdr_line_y)
+            _draw_diamond(self, PAGE_W / 2.0, hdr_line_y + 0.2 * mm, 1.0 * mm, fill=ANTIQUE_GOLD, stroke=ROYAL_NAVY, lw=0.35)
+
+            # Miniature original Sinadia logo on top-right
+            right_text_x = PAGE_W - MARGIN_X
+            if LOGO_PATH.is_file():
+                logo_sz = 5.4 * mm
+                self.drawImage(
+                    str(LOGO_PATH),
+                    PAGE_W - MARGIN_X - logo_sz,
+                    hdr_line_y + 1.1 * mm,
+                    width=logo_sz,
+                    height=logo_sz,
+                    mask="auto",
+                )
+                right_text_x = PAGE_W - MARGIN_X - logo_sz - 2.2 * mm
+
             self.setFont(FONT_SEMIBOLD, 8.2)
             self.setFillColor(ROYAL_NAVY)
-            self.drawRightString(PAGE_W - MARGIN_X, hdr_y, fa_rtl("خانه سینادیا — دفتر گزارش مدیریتی مالی"))
-            self.setFont(FONT_REGULAR, 8)
-            self.setFillColor(INK_MUTED)
-            self.drawString(MARGIN_X, hdr_y, fa_rtl(self._period_label))
+            self.drawRightString(right_text_x, hdr_text_y, fa_rtl("خانه سینادیا  ·  دفتر گزارش مدیریتی مالی"))
 
-        # Running footer on every page
-        ftr_line_y = 16.8 * mm
-        ftr_text_y = 13.4 * mm
+            self.setFont(FONT_REGULAR, 7.9)
+            self.setFillColor(INK_MUTED)
+            self.drawString(MARGIN_X, hdr_text_y, fa_rtl(self._period_label))
+
+        # Consistent heritage footer on every page
+        ftr_line_y = 16.6 * mm
+        ftr_text_y = 13.1 * mm
         self.setStrokeColor(GOLD_HAIRLINE)
         self.setLineWidth(0.55)
         self.line(MARGIN_X, ftr_line_y, PAGE_W - MARGIN_X, ftr_line_y)
+        _draw_diamond(self, PAGE_W / 2.0, ftr_line_y, 0.9 * mm, fill=ANTIQUE_GOLD, stroke=ROYAL_NAVY, lw=0.3)
 
-        self.setFont(FONT_REGULAR, 8)
+        self.setFont(FONT_REGULAR, 7.9)
         self.setFillColor(INK_MUTED)
         footer_right = fa_rtl(f"خانه سینادیا  ·  گزارش مدیریتی مالی  ·  تاریخ تهیه: {self._generated_jalali}")
         footer_left = fa_rtl(
@@ -405,7 +494,7 @@ class SinadiaNumberedCanvas(rl_canvas.Canvas):
 
 
 def _paint_ivory_background(c: rl_canvas.Canvas, doc) -> None:
-    """Paint warm ivory café journal paper background BEFORE story flowables are drawn."""
+    """Paint warm ivory cafe journal paper background BEFORE story flowables are drawn."""
     c.saveState()
     c.setFillColor(IVORY_PAPER)
     c.rect(0, 0, PAGE_W, PAGE_H, fill=1, stroke=0)
@@ -413,18 +502,18 @@ def _paint_ivory_background(c: rl_canvas.Canvas, doc) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Editorial Component Builders
+# Heritage Editorial Component Builders
 # ---------------------------------------------------------------------------
 
 
 def _section_heading(number_fa: str, title: str, subtitle: str = "") -> Flowable:
-    """Refined editorial section header with antique gold numeral badge and subtle rule."""
+    """Heritage-inspired section title with subtle cream band, Persian diamond medallion, and gold rule."""
     title_block: list[Flowable] = [
         RTLText(
             f"{number_fa}. {title}",
             font_name=FONT_BOLD,
-            font_size=11.5,
-            leading=16,
+            font_size=10.8,
+            leading=15.0,
             color=ROYAL_NAVY,
         )
     ]
@@ -433,31 +522,39 @@ def _section_heading(number_fa: str, title: str, subtitle: str = "") -> Flowable
             RTLText(
                 subtitle,
                 font_name=FONT_REGULAR,
-                font_size=8.2,
-                leading=12,
+                font_size=8.0,
+                leading=11.5,
                 color=INK_MUTED,
             )
         )
 
-    tbl = Table([[title_block]], colWidths=[CONTENT_W])
+    tbl = Table(
+        [[title_block, SectionMedallion()]],
+        colWidths=[CONTENT_W - 7.5 * mm, 7.5 * mm],
+    )
     tbl.setStyle(
         TableStyle(
             [
+                ("BACKGROUND", (0, 0), (-1, -1), CREAM_STATIONERY),
                 ("LINEBELOW", (0, 0), (-1, -1), 0.75, ANTIQUE_GOLD),
-                ("LINEAFTER", (0, 0), (0, 0), 2.4, COBALT),
-                ("TOPPADDING", (0, 0), (-1, -1), 2),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
-                ("LEFTPADDING", (0, 0), (-1, -1), 2),
+                ("LINEABOVE", (0, 0), (-1, -1), 0.35, GOLD_HAIRLINE),
+                ("TOPPADDING", (0, 0), (-1, -1), 3.2),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.4),
+                ("RIGHTPADDING", (0, 0), (0, 0), 3),
+                ("LEFTPADDING", (0, 0), (0, 0), 6),
+                ("RIGHTPADDING", (1, 0), (1, 0), 3),
+                ("LEFTPADDING", (1, 0), (1, 0), 1),
+                ("ALIGN", (1, 0), (1, 0), "CENTER"),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
             ]
         )
     )
+    tbl.keepWithNext = True
     return tbl
 
 
 def _build_masthead(report: dict) -> list[Flowable]:
-    """Page 1 editorial header featuring the exact original Sinadia logo and factual period metadata."""
+    """Page 1 nostalgic cafe stationery masthead featuring the exact original Sinadia logo."""
     filters = report["filters"]
     generated_jalali = report.get("generated_at_jalali", "")
 
@@ -480,95 +577,103 @@ def _build_masthead(report: dict) -> list[Flowable]:
         scope_fa = "کافه" if filters["expense_scope"] == "cafe" else "رویداد"
         filter_parts.append(f"حوزه هزینه: {scope_fa}")
 
-    # Left metadata card (cream paper card with gold border)
+    # Left metadata ledger stamp
     meta_rows = [
-        [RTLText("بازه گزارش", font_name=FONT_SEMIBOLD, font_size=8, color=ANTIQUE_GOLD)],
-        [RTLText(period_line, font_name=FONT_BOLD, font_size=9.2, color=ROYAL_NAVY)],
-        [RTLText(f"تاریخ تهیه: {generated_jalali}", font_name=FONT_REGULAR, font_size=8.2, color=INK_MUTED)],
+        [RTLText("بازه گزارش", font_name=FONT_SEMIBOLD, font_size=7.8, leading=11.0, color=ANTIQUE_GOLD)],
+        [RTLText(period_line, font_name=FONT_BOLD, font_size=8.9, leading=12.8, color=ROYAL_NAVY)],
+        [RTLText(f"تاریخ تهیه: {generated_jalali}", font_name=FONT_REGULAR, font_size=8.0, leading=11.5, color=INK_MUTED)],
     ]
     if filter_parts:
         meta_rows.append(
-            [RTLText("فیلترها: " + " · ".join(filter_parts), font_name=FONT_REGULAR, font_size=7.8, color=COBALT)]
+            [RTLText("فیلترها: " + " · ".join(filter_parts), font_name=FONT_REGULAR, font_size=7.6, leading=10.8, color=COBALT)]
         )
-    meta_box = Table(meta_rows, colWidths=[64 * mm])
+    meta_box = Table(meta_rows, colWidths=[62 * mm])
     meta_box.setStyle(
         TableStyle(
             [
-                ("BACKGROUND", (0, 0), (-1, -1), CREAM_PANEL),
-                ("BOX", (0, 0), (-1, -1), 0.65, GOLD_HAIRLINE),
-                ("LINEABOVE", (0, 0), (-1, 0), 1.8, ANTIQUE_GOLD),
-                ("TOPPADDING", (0, 0), (-1, -1), 3),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
-                ("LEFTPADDING", (0, 0), (-1, -1), 7),
+                ("BACKGROUND", (0, 0), (-1, -1), SURFACE_WHITE),
+                ("BOX", (0, 0), (-1, -1), 0.55, GOLD_HAIRLINE),
+                ("LINEABOVE", (0, 0), (-1, 0), 1.4, ANTIQUE_GOLD),
+                ("TOPPADDING", (0, 0), (-1, -1), 2.6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.6),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 6.5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 6.5),
             ]
         )
     )
 
-    # Center-right brand identity title block
+    # Center-right brand identity typography
     title_col = [
-        RTLText("دفتر گزارش مدیریتی و مالی", font_name=FONT_SEMIBOLD, font_size=8.5, leading=12, color=ANTIQUE_GOLD),
-        RTLText("خانه سینادیا", font_name=FONT_BOLD, font_size=18, leading=24, color=ROYAL_NAVY),
+        RTLText("دفتر گزارش مدیریتی و مالی", font_name=FONT_SEMIBOLD, font_size=8.3, leading=11.8, color=ANTIQUE_GOLD),
+        RTLText("خانه سینادیا", font_name=FONT_BOLD, font_size=17.5, leading=23.0, color=ROYAL_NAVY),
         RTLText(
             "گزارش جامع فروش کافه، هزینه‌های عملیاتی و عملکرد دوره‌ای",
             font_name=FONT_REGULAR,
-            font_size=9.2,
-            leading=13.5,
+            font_size=8.8,
+            leading=12.8,
             color=INK_MUTED,
         ),
     ]
 
-    # Exact original Sinadia logo (500x500 -> 21mm x 21mm, 1:1 aspect ratio, untouched)
+    # Exact original Sinadia logo (500x500 -> 21mm x 21mm, 1:1 proportional, untouched)
     logo_flowable: Flowable
     if LOGO_PATH.is_file():
         logo_flowable = RLImage(str(LOGO_PATH), width=21 * mm, height=21 * mm, kind="proportional", mask="auto")
     else:
         logo_flowable = Spacer(21 * mm, 21 * mm)
 
+    # Stationery cartouche framing the masthead
     masthead = Table(
         [[meta_box, title_col, logo_flowable]],
-        colWidths=[66 * mm, CONTENT_W - 66 * mm - 24 * mm, 24 * mm],
+        colWidths=[64 * mm, CONTENT_W - 64 * mm - 24 * mm, 24 * mm],
     )
     masthead.setStyle(
         TableStyle(
             [
+                ("BACKGROUND", (0, 0), (-1, -1), CREAM_STATIONERY),
+                ("BOX", (0, 0), (-1, -1), 0.65, GOLD_HAIRLINE),
+                ("LINEABOVE", (0, 0), (-1, 0), 1.6, ROYAL_NAVY),
+                ("LINEBELOW", (0, 0), (-1, -1), 0.85, ANTIQUE_GOLD),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("ALIGN", (2, 0), (2, 0), "RIGHT"),
-                ("TOPPADDING", (0, 0), (-1, -1), 1),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                ("RIGHTPADDING", (1, 0), (1, 0), 6),
+                ("ALIGN", (2, 0), (2, 0), "CENTER"),
+                ("TOPPADDING", (0, 0), (-1, -1), 5.5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
+                ("LEFTPADDING", (0, 0), (0, 0), 6),
+                ("RIGHTPADDING", (0, 0), (0, 0), 4),
+                ("RIGHTPADDING", (1, 0), (1, 0), 5),
+                ("LEFTPADDING", (1, 0), (1, 0), 4),
+                ("RIGHTPADDING", (2, 0), (2, 0), 5),
+                ("LEFTPADDING", (2, 0), (2, 0), 2),
             ]
         )
     )
 
-    return [masthead, Spacer(1, 2.5 * mm), OrnamentalDivider(CONTENT_W, double=True), Spacer(1, 4 * mm)]
+    return [masthead, Spacer(1, 2.2 * mm), OrnamentalDivider(CONTENT_W, double=True), Spacer(1, 3.0 * mm)]
 
 
 def _kpi_card(label: str, value: str, subtext: str, *, accent=COBALT, bg=SURFACE_WHITE, value_color=ROYAL_NAVY) -> Table:
     card = Table(
         [
-            [RTLText(label, font_name=FONT_SEMIBOLD, font_size=8.5, leading=12.5, color=INK_MUTED)],
-            [RTLText(value, font_name=FONT_BOLD, font_size=12.5, leading=17.5, color=value_color)],
-            [RTLText(subtext, font_name=FONT_REGULAR, font_size=7.8, leading=11.5, color=INK_MUTED)],
+            [RTLText(label, font_name=FONT_SEMIBOLD, font_size=8.2, leading=11.6, color=INK_MUTED)],
+            [RTLText(value, font_name=FONT_BOLD, font_size=12.0, leading=16.4, color=value_color)],
+            [RTLText(subtext, font_name=FONT_REGULAR, font_size=7.6, leading=10.8, color=INK_MUTED)],
         ],
-        colWidths=[(CONTENT_W - 4 * mm) / 2.0],
+        colWidths=[(CONTENT_W - 3.6 * mm) / 2.0],
     )
     card.setStyle(
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, -1), bg),
-                ("BOX", (0, 0), (-1, -1), 0.6, GOLD_HAIRLINE),
-                ("LINEABOVE", (0, 0), (-1, 0), 2.2, accent),
-                ("TOPPADDING", (0, 0), (-1, 0), 6),
-                ("BOTTOMPADDING", (0, 0), (-1, 0), 1),
-                ("TOPPADDING", (0, 1), (-1, 1), 1),
-                ("BOTTOMPADDING", (0, 1), (-1, 1), 1),
-                ("TOPPADDING", (0, 2), (-1, 2), 1),
-                ("BOTTOMPADDING", (0, 2), (-1, 2), 6),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 9),
-                ("LEFTPADDING", (0, 0), (-1, -1), 9),
+                ("BOX", (0, 0), (-1, -1), 0.55, GOLD_HAIRLINE),
+                ("LINEABOVE", (0, 0), (-1, 0), 1.9, accent),
+                ("TOPPADDING", (0, 0), (-1, 0), 4.5),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 0.8),
+                ("TOPPADDING", (0, 1), (-1, 1), 0.8),
+                ("BOTTOMPADDING", (0, 1), (-1, 1), 0.8),
+                ("TOPPADDING", (0, 2), (-1, 2), 0.8),
+                ("BOTTOMPADDING", (0, 2), (-1, 2), 4.8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
             ]
         )
     )
@@ -596,8 +701,7 @@ def _build_executive_kpis(report: dict) -> list[Flowable]:
     balance_color = BURGUNDY_MUTED if balance_val < 0 else ROYAL_NAVY
     balance_sub = "فروش خالص وصول‌شده منهای هزینه‌های فعال (تقریبی)"
 
-    # RTL grid: right column is primary (Sales, Expenses), left column is companion (Purchases, Balance)
-    col_w = (CONTENT_W - 4 * mm) / 2.0
+    col_w = (CONTENT_W - 3.6 * mm) / 2.0
     grid = Table(
         [
             [
@@ -620,7 +724,7 @@ def _build_executive_kpis(report: dict) -> list[Flowable]:
                     format_toman_fa(balance_val),
                     balance_sub,
                     accent=ANTIQUE_GOLD,
-                    bg=CREAM_PANEL,
+                    bg=CREAM_STATIONERY,
                     value_color=balance_color,
                 ),
                 _kpi_card(
@@ -632,18 +736,16 @@ def _build_executive_kpis(report: dict) -> list[Flowable]:
             ],
         ],
         colWidths=[col_w, col_w],
-        spaceBefore=0,
-        spaceAfter=0,
     )
     grid.setStyle(
         TableStyle(
             [
                 ("LEFTPADDING", (0, 0), (-1, -1), 0),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                ("RIGHTPADDING", (0, 0), (0, -1), 2 * mm),
-                ("LEFTPADDING", (1, 0), (1, -1), 2 * mm),
+                ("RIGHTPADDING", (0, 0), (0, -1), 1.8 * mm),
+                ("LEFTPADDING", (1, 0), (1, -1), 1.8 * mm),
                 ("TOPPADDING", (0, 0), (-1, -1), 0),
-                ("BOTTOMPADDING", (0, 0), (-1, 0), 3 * mm),
+                ("BOTTOMPADDING", (0, 0), (-1, 0), 2.4 * mm),
                 ("BOTTOMPADDING", (0, 1), (-1, 1), 0),
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
             ]
@@ -656,8 +758,8 @@ def _build_executive_kpis(report: dict) -> list[Flowable]:
                 RTLText(
                     f"توضیح شفافیت مالی: {overview['disclaimer']}",
                     font_name=FONT_REGULAR,
-                    font_size=8.0,
-                    leading=12.5,
+                    font_size=7.8,
+                    leading=11.8,
                     color=INK_MUTED,
                 )
             ]
@@ -669,16 +771,16 @@ def _build_executive_kpis(report: dict) -> list[Flowable]:
             [
                 ("BACKGROUND", (0, 0), (-1, -1), CREAM_PANEL),
                 ("BOX", (0, 0), (-1, -1), 0.5, GOLD_HAIRLINE),
-                ("LINEAFTER", (0, 0), (0, 0), 2.5, ANTIQUE_GOLD),
-                ("TOPPADDING", (0, 0), (-1, -1), 5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
-                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("LINEAFTER", (0, 0), (0, 0), 2.2, ANTIQUE_GOLD),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 7.5),
+                ("LEFTPADDING", (0, 0), (-1, -1), 7.5),
             ]
         )
     )
 
-    return [grid, Spacer(1, 3 * mm), disclaimer, Spacer(1, 5 * mm)]
+    return [grid, Spacer(1, 2.4 * mm), disclaimer, Spacer(1, 3.8 * mm)]
 
 
 def _editorial_table(
@@ -687,39 +789,41 @@ def _editorial_table(
     *,
     highlight_rows: list[int] | None = None,
 ) -> Table:
+    """Refined Iranian cafe ledger table with soft lapis-ivory header (no heavy corporate dark blocks)."""
     tbl = Table(rows, colWidths=col_widths, repeatRows=1, splitByRow=1)
     style_cmds: list[tuple] = [
-        ("BACKGROUND", (0, 0), (-1, 0), COBALT),
-        ("LINEBELOW", (0, 0), (-1, 0), 1.1, ANTIQUE_GOLD),
+        ("BACKGROUND", (0, 0), (-1, 0), LAPIS_HEADER),
+        ("LINEABOVE", (0, 0), (-1, 0), 1.5, ROYAL_NAVY),
+        ("LINEBELOW", (0, 0), (-1, 0), 0.95, ANTIQUE_GOLD),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [SURFACE_WHITE, CREAM_ROW]),
         ("LINEBELOW", (0, 1), (-1, -1), 0.4, WOOD_BORDER),
-        ("BOX", (0, 0), (-1, -1), 0.6, GOLD_HAIRLINE),
+        ("BOX", (0, 0), (-1, -1), 0.55, GOLD_HAIRLINE),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, 0), 5.5),
-        ("BOTTOMPADDING", (0, 0), (-1, 0), 5.5),
-        ("TOPPADDING", (0, 1), (-1, -1), 4.5),
-        ("BOTTOMPADDING", (0, 1), (-1, -1), 4.5),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 6.5),
-        ("LEFTPADDING", (0, 0), (-1, -1), 6.5),
+        ("TOPPADDING", (0, 0), (-1, 0), 5.0),
+        ("BOTTOMPADDING", (0, 0), (-1, 0), 5.0),
+        ("TOPPADDING", (0, 1), (-1, -1), 4.0),
+        ("BOTTOMPADDING", (0, 1), (-1, -1), 4.0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6.0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6.0),
     ]
     for r_idx in highlight_rows or []:
-        style_cmds.append(("BACKGROUND", (0, r_idx), (-1, r_idx), CREAM_PANEL))
-        style_cmds.append(("LINEABOVE", (0, r_idx), (-1, r_idx), 0.6, ANTIQUE_GOLD))
-        style_cmds.append(("LINEBELOW", (0, r_idx), (-1, r_idx), 0.6, ANTIQUE_GOLD))
+        style_cmds.append(("BACKGROUND", (0, r_idx), (-1, r_idx), CREAM_STATIONERY))
+        style_cmds.append(("LINEABOVE", (0, r_idx), (-1, r_idx), 0.55, ANTIQUE_GOLD))
+        style_cmds.append(("LINEBELOW", (0, r_idx), (-1, r_idx), 0.55, ANTIQUE_GOLD))
     tbl.setStyle(TableStyle(style_cmds))
     return tbl
 
 
 def _hdr(text: str, align: int = TA_RIGHT) -> RTLText:
-    return RTLText(text, font_name=FONT_BOLD, font_size=8.6, leading=12.5, color=SURFACE_WHITE, align=align)
+    return RTLText(text, font_name=FONT_BOLD, font_size=8.4, leading=12.0, color=ROYAL_NAVY, align=align)
 
 
-def _cell(text: str, *, bold: bool = False, color=INK_DARK, align: int = TA_RIGHT, size: float = 8.6) -> RTLText:
+def _cell(text: str, *, bold: bool = False, color=INK_DARK, align: int = TA_RIGHT, size: float = 8.4) -> RTLText:
     return RTLText(
         text,
         font_name=FONT_SEMIBOLD if bold else FONT_REGULAR,
         font_size=size,
-        leading=round(size * 1.44, 2),
+        leading=round(size * 1.42, 2),
         color=color,
         align=align,
     )
@@ -728,19 +832,20 @@ def _cell(text: str, *, bold: bool = False, color=INK_DARK, align: int = TA_RIGH
 def _build_trend_chart(daily_trend: list[dict]) -> Drawing:
     """Restrained vector bar chart of Sales (Royal Navy) vs Expenses (Antique Gold)."""
     width = CONTENT_W
-    height = 56 * mm
+    height = 54 * mm
     d = Drawing(width, height)
 
-    # Chart card container
+    # Chart card container with fine cobalt top accent
     d.add(Rect(0, 0, width, height, fillColor=SURFACE_WHITE, strokeColor=GOLD_HAIRLINE, strokeWidth=0.6))
+    d.add(Line(0, height, width, height, strokeColor=ROYAL_NAVY, strokeWidth=1.2))
 
     # Legend at top-right
-    legend_y = height - 7.5 * mm
-    d.add(Rect(width - 10 * mm, legend_y, 3.2 * mm, 2.8 * mm, fillColor=ROYAL_NAVY, strokeWidth=0))
+    legend_y = height - 7.2 * mm
+    d.add(Rect(width - 10 * mm, legend_y, 3.2 * mm, 2.7 * mm, fillColor=ROYAL_NAVY, strokeWidth=0))
     d.add(
         String(
             width - 12 * mm,
-            legend_y + 0.4 * mm,
+            legend_y + 0.35 * mm,
             fa_rtl("فروش خالص"),
             fontName=FONT_SEMIBOLD,
             fontSize=7.8,
@@ -748,11 +853,11 @@ def _build_trend_chart(daily_trend: list[dict]) -> Drawing:
             textAnchor="end",
         )
     )
-    d.add(Rect(width - 34 * mm, legend_y, 3.2 * mm, 2.8 * mm, fillColor=ANTIQUE_GOLD, strokeWidth=0))
+    d.add(Rect(width - 34 * mm, legend_y, 3.2 * mm, 2.7 * mm, fillColor=ANTIQUE_GOLD, strokeWidth=0))
     d.add(
         String(
             width - 36 * mm,
-            legend_y + 0.4 * mm,
+            legend_y + 0.35 * mm,
             fa_rtl("هزینه‌های فعال"),
             fontName=FONT_SEMIBOLD,
             fontSize=7.8,
@@ -763,8 +868,8 @@ def _build_trend_chart(daily_trend: list[dict]) -> Drawing:
 
     plot_left = 15 * mm
     plot_right = width - 6 * mm
-    plot_bottom = 11 * mm
-    plot_top = height - 12.5 * mm
+    plot_bottom = 10.5 * mm
+    plot_top = height - 12.0 * mm
     plot_w = plot_right - plot_left
     plot_h = plot_top - plot_bottom
 
@@ -772,7 +877,6 @@ def _build_trend_chart(daily_trend: list[dict]) -> Drawing:
         [max(int(row["net_sales_toman"]), int(row["expenses_toman"])) for row in daily_trend] + [1]
     )
 
-    # Horizontal gridlines (4 levels)
     for step in range(4):
         frac = step / 3.0
         y = plot_bottom + frac * plot_h
@@ -799,7 +903,6 @@ def _build_trend_chart(daily_trend: list[dict]) -> Drawing:
             )
         )
 
-    # Bars (chronological left-to-right or right-to-left; keep left-to-right chronological with Jalali ticks)
     n = len(daily_trend)
     slot_w = plot_w / max(n, 1)
     pair_w = min(slot_w * 0.74, 7.2 * mm)
@@ -812,37 +915,17 @@ def _build_trend_chart(daily_trend: list[dict]) -> Drawing:
         sales_h = (max(0, int(row["net_sales_toman"])) / max_val) * plot_h
         exp_h = (max(0, int(row["expenses_toman"])) / max_val) * plot_h
 
-        # Sales bar (Royal Navy)
         if sales_h > 0.3:
-            d.add(
-                Rect(
-                    center_x - bar_w - gap_w / 2,
-                    plot_bottom,
-                    bar_w,
-                    sales_h,
-                    fillColor=ROYAL_NAVY,
-                    strokeWidth=0,
-                )
-            )
-        # Expense bar (Antique Gold)
+            d.add(Rect(center_x - bar_w - gap_w / 2, plot_bottom, bar_w, sales_h, fillColor=ROYAL_NAVY, strokeWidth=0))
         if exp_h > 0.3:
-            d.add(
-                Rect(
-                    center_x + gap_w / 2,
-                    plot_bottom,
-                    bar_w,
-                    exp_h,
-                    fillColor=ANTIQUE_GOLD,
-                    strokeWidth=0,
-                )
-            )
+            d.add(Rect(center_x + gap_w / 2, plot_bottom, bar_w, exp_h, fillColor=ANTIQUE_GOLD, strokeWidth=0))
 
         if idx % tick_every == 0 or idx == n - 1:
             short_date = row["date_jalali"][5:] if len(row["date_jalali"]) >= 10 else row["date_jalali"]
             d.add(
                 String(
                     center_x,
-                    plot_bottom - 4.4 * mm,
+                    plot_bottom - 4.3 * mm,
                     fa_rtl(short_date),
                     fontName=FONT_REGULAR,
                     fontSize=6.8,
@@ -860,7 +943,7 @@ def _build_trend_chart(daily_trend: list[dict]) -> Drawing:
 
 
 def render_financial_report_pdf(report: dict) -> bytes:
-    """Render the financial dashboard report dict as a Sinadia editorial Persian RTL A4 PDF."""
+    """Render the financial dashboard report dict as a Sinadia heritage editorial Persian RTL A4 PDF."""
     _ensure_fonts()
     buffer = BytesIO()
 
@@ -887,7 +970,7 @@ def render_financial_report_pdf(report: dict) -> bytes:
 
     story: list[Flowable] = []
 
-    # 1. Editorial Masthead & Executive KPI Summary
+    # 1. Stationery Masthead & Executive KPI Summary
     story.extend(_build_masthead(report))
     story.extend(_build_executive_kpis(report))
 
@@ -934,35 +1017,14 @@ def render_financial_report_pdf(report: dict) -> bytes:
         KeepTogether(
             [
                 _section_heading("۱", "خلاصه فروش، هزینه‌ها و مقایسه دوره‌ای"),
-                Spacer(1, 2.5 * mm),
+                Spacer(1, 2.0 * mm),
                 summary_table,
-                Spacer(1, 5.5 * mm),
+                Spacer(1, 4.2 * mm),
             ]
         )
     )
 
-    section_no = 2
-
-    # 3. Optional Trend Chart (only when multi-day trend exists)
-    daily_trend = report.get("daily_trend") or []
-    if len(daily_trend) >= 2:
-        story.append(
-            KeepTogether(
-                [
-                    _section_heading(
-                        to_persian_digits(str(section_no)),
-                        "نمودار روند روزانه فروش و هزینه‌ها",
-                        "مقایسه روزبه‌روز فروش خالص وصول‌شده در برابر هزینه‌های فعال ثبت‌شده",
-                    ),
-                    Spacer(1, 2.5 * mm),
-                    _build_trend_chart(daily_trend),
-                    Spacer(1, 5.5 * mm),
-                ]
-            )
-        )
-        section_no += 1
-
-    # 4. Payment Method Breakdown (+ Peak Hour note when present)
+    # 3. Section 2: Payment Method Breakdown (naturally completes Page 1 on BOTH 1-day and 1-month reports!)
     pay_rows: list[list[Flowable]] = [
         [
             _hdr("نمودار سهم", align=TA_CENTER),
@@ -986,7 +1048,7 @@ def render_financial_report_pdf(report: dict) -> bytes:
         pay_rows,
         col_widths=[28 * mm, 19 * mm, 18 * mm, 52 * mm, CONTENT_W - 117 * mm],
     )
-    pay_notes = []
+    pay_notes: list[Flowable] = []
     mixed_count = int(report.get("mixed_purchase_count", 0))
     peak_hour = report.get("peak_hour")
     note_parts = []
@@ -997,21 +1059,41 @@ def render_financial_report_pdf(report: dict) -> bytes:
             f"ساعت اوج فروش: {peak_hour['label']} ({to_persian_digits(str(peak_hour['purchase_count']))} خرید · {format_toman_fa(peak_hour['net_sales_toman'])})"
         )
     if note_parts:
-        pay_notes.append(Spacer(1, 2 * mm))
-        pay_notes.append(RTLText("  |  ".join(note_parts), font_name=FONT_REGULAR, font_size=8.2, color=INK_MUTED))
+        pay_notes.append(Spacer(1, 1.6 * mm))
+        pay_notes.append(RTLText("  |  ".join(note_parts), font_name=FONT_REGULAR, font_size=7.9, color=INK_MUTED))
 
     story.append(
         KeepTogether(
             [
-                _section_heading(to_persian_digits(str(section_no)), "تفکیک روش‌های پرداخت"),
-                Spacer(1, 2.5 * mm),
+                _section_heading("۲", "تفکیک روش‌های پرداخت"),
+                Spacer(1, 2.0 * mm),
                 pay_table,
                 *pay_notes,
-                Spacer(1, 5.5 * mm),
+                Spacer(1, 4.5 * mm),
             ]
         )
     )
-    section_no += 1
+
+    section_no = 3
+
+    # 4. Daily Sales vs. Expenses Trend Chart (when multi-day series exists)
+    daily_trend = report.get("daily_trend") or []
+    if len(daily_trend) >= 2:
+        story.append(
+            KeepTogether(
+                [
+                    _section_heading(
+                        to_persian_digits(str(section_no)),
+                        "نمودار روند روزانه فروش و هزینه‌ها",
+                        "مقایسه روزبه‌روز فروش خالص وصول‌شده در برابر هزینه‌های فعال ثبت‌شده",
+                    ),
+                    Spacer(1, 2.0 * mm),
+                    _build_trend_chart(daily_trend),
+                    Spacer(1, 4.5 * mm),
+                ]
+            )
+        )
+        section_no += 1
 
     # 5. Top Categories (when available)
     top_categories = report.get("top_categories") or []
@@ -1038,17 +1120,18 @@ def render_financial_report_pdf(report: dict) -> bytes:
             KeepTogether(
                 [
                     _section_heading(to_persian_digits(str(section_no)), "عملکرد دسته‌بندی‌های منو"),
-                    Spacer(1, 2.5 * mm),
+                    Spacer(1, 2.0 * mm),
                     cat_table,
-                    Spacer(1, 5.5 * mm),
+                    Spacer(1, 4.5 * mm),
                 ]
             )
         )
         section_no += 1
 
-    # 6. Top-Selling Products (allows clean multi-page table continuation with repeated headers)
+    # 6. Top-Selling Products (repeatable header across pages; never orphan heading)
+    story.append(CondPageBreak(36 * mm))
     story.append(_section_heading(to_persian_digits(str(section_no)), "پرفروش‌ترین محصولات"))
-    story.append(Spacer(1, 2.5 * mm))
+    story.append(Spacer(1, 2.0 * mm))
     top_products = report.get("top_products") or []
     if top_products:
         prod_rows = [
@@ -1071,13 +1154,14 @@ def render_financial_report_pdf(report: dict) -> bytes:
         prod_table = _editorial_table(prod_rows, col_widths=[42 * mm, 18 * mm, 44 * mm, CONTENT_W - 104 * mm])
         story.append(prod_table)
     else:
-        story.append(RTLText("در بازه انتخابی هیچ فروش محصولی ثبت نشده است.", font_size=8.6, color=INK_MUTED))
-    story.append(Spacer(1, 5.5 * mm))
+        story.append(RTLText("در بازه انتخابی هیچ فروش محصولی ثبت نشده است.", font_size=8.4, color=INK_MUTED))
+    story.append(Spacer(1, 4.5 * mm))
     section_no += 1
 
-    # 7. Expenses Breakdown by Category
+    # 7. Expenses Breakdown by Category (never orphan heading)
+    story.append(CondPageBreak(36 * mm))
     story.append(_section_heading(to_persian_digits(str(section_no)), "تفکیک هزینه‌های فعال بر اساس دسته‌بندی"))
-    story.append(Spacer(1, 2.5 * mm))
+    story.append(Spacer(1, 2.0 * mm))
     exp_by_cat = expenses.get("by_category") or []
     if exp_by_cat:
         exp_rows = [
@@ -1100,12 +1184,44 @@ def render_financial_report_pdf(report: dict) -> bytes:
         exp_table = _editorial_table(exp_rows, col_widths=[44 * mm, 18 * mm, 24 * mm, CONTENT_W - 86 * mm])
         story.append(exp_table)
     else:
-        story.append(RTLText("در بازه انتخابی هیچ هزینه فعالی ثبت نشده است.", font_size=8.6, color=INK_MUTED))
-    story.append(Spacer(1, 5.5 * mm))
+        story.append(RTLText("در بازه انتخابی هیچ هزینه فعالی ثبت نشده است.", font_size=8.4, color=INK_MUTED))
+    story.append(Spacer(1, 4.5 * mm))
     section_no += 1
 
-    # 8. Daily Sales & Expenses Ledger Table (for multi-day reports — exercises clean multi-page continuation)
+    # 8. Busy Sales Hours (actual Asia/Tehran hourly demand already computed by services.py)
+    busy_hours = report.get("busy_hours") or []
+    if busy_hours:
+        hour_rows = [
+            [
+                _hdr("فروش خالص", align=TA_LEFT),
+                _hdr("تعداد خرید", align=TA_CENTER),
+                _hdr("بازه ساعتی (تهران)"),
+            ]
+        ]
+        for h_row in busy_hours:
+            hour_rows.append(
+                [
+                    _cell(format_toman_fa(h_row["net_sales_toman"]), align=TA_LEFT),
+                    _cell(to_persian_digits(str(h_row["purchase_count"])), align=TA_CENTER),
+                    _cell(h_row["label"], bold=True, color=ROYAL_NAVY),
+                ]
+            )
+        hour_table = _editorial_table(hour_rows, col_widths=[56 * mm, 32 * mm, CONTENT_W - 88 * mm])
+        story.append(
+            KeepTogether(
+                [
+                    _section_heading(to_persian_digits(str(section_no)), "ساعات پرتردد فروش"),
+                    Spacer(1, 2.0 * mm),
+                    hour_table,
+                    Spacer(1, 4.5 * mm),
+                ]
+            )
+        )
+        section_no += 1
+
+    # 9. Daily Sales & Expenses Ledger Table (multi-day reports; never orphan heading)
     if len(daily_trend) >= 2:
+        story.append(CondPageBreak(42 * mm))
         story.append(
             _section_heading(
                 to_persian_digits(str(section_no)),
@@ -1113,7 +1229,7 @@ def render_financial_report_pdf(report: dict) -> bytes:
                 "جزئیات روزانه فروش خالص، هزینه‌های فعال و تراز روزانه در بازه گزارش",
             )
         )
-        story.append(Spacer(1, 2.5 * mm))
+        story.append(Spacer(1, 2.0 * mm))
         day_rows = [
             [
                 _hdr("تراز روزانه", align=TA_LEFT),
@@ -1132,16 +1248,20 @@ def render_financial_report_pdf(report: dict) -> bytes:
                         align=TA_LEFT,
                         color=BURGUNDY_MUTED if day_bal < 0 else ROYAL_NAVY,
                         bold=True,
-                        size=8.2,
+                        size=8.1,
                     ),
-                    _cell(format_toman_fa(row["expenses_toman"]), align=TA_LEFT, size=8.2),
-                    _cell(format_toman_fa(row["net_sales_toman"]), align=TA_LEFT, size=8.2),
-                    _cell(to_persian_digits(str(row["purchase_count"])), align=TA_CENTER, size=8.2),
-                    _cell(row["date_jalali"], align=TA_CENTER, bold=True, color=ROYAL_NAVY, size=8.2),
+                    _cell(format_toman_fa(row["expenses_toman"]), align=TA_LEFT, size=8.1),
+                    _cell(format_toman_fa(row["net_sales_toman"]), align=TA_LEFT, size=8.1),
+                    _cell(to_persian_digits(str(row["purchase_count"])), align=TA_CENTER, size=8.1),
+                    _cell(row["date_jalali"], align=TA_CENTER, bold=True, color=ROYAL_NAVY, size=8.1),
                 ]
             )
         day_table = _editorial_table(day_rows, col_widths=[40 * mm, 38 * mm, 40 * mm, 20 * mm, CONTENT_W - 138 * mm])
         story.append(day_table)
+        story.append(Spacer(1, 4.0 * mm))
+
+    # Closing heritage ledger colophon
+    story.append(EndColophon(CONTENT_W))
 
     doc.build(
         story,
