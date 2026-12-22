@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
+import Modal from '../components/Modal.jsx';
 import { formatTomanEN } from '../services/content.js';
 
 const DEMO_REPORT = {
@@ -195,6 +196,20 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
   });
   const [activePreset, setActivePreset] = useState('30d');
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [selectedTx, setSelectedTx] = useState(null);
+  const filterToggleRef = useRef(null);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setFiltersOpen(false);
+        filterToggleRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [filtersOpen]);
 
   const [report, setReport] = useState(liveMode ? null : DEMO_REPORT);
   const [options, setOptions] = useState({
@@ -474,6 +489,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
 
           <div className="rep-filter-actions">
             <button
+              ref={filterToggleRef}
               type="button"
               className="sn-btn sn-btn-sm"
               aria-expanded={filtersOpen}
@@ -964,6 +980,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
                         <th>وضعیت</th>
                         <th>تخفیف (تومان)</th>
                         <th>مبلغ نهایی (تومان)</th>
+                        <th>جزئیات</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -977,6 +994,16 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
                             <td><span className={`sn-badge ${st.tone}`}>{st.label}</span></td>
                             <td><bdi>{formatTomanEN(tx.total_discount_toman || 0)}</bdi></td>
                             <td><strong><bdi>{formatTomanEN(tx.final_payable_toman || 0)}</bdi></strong></td>
+                            <td>
+                              <button
+                                type="button"
+                                className="sn-btn sn-btn-sm"
+                                onClick={() => setSelectedTx(tx)}
+                                data-testid={`tx-detail-btn-${tx.receipt_code}`}
+                              >
+                                جزئیات
+                              </button>
+                            </td>
                           </tr>
                         );
                       })}
@@ -1006,6 +1033,13 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
                           <span>مبلغ نهایی</span>
                           <strong><bdi>{formatTomanEN(tx.final_payable_toman || 0)}</bdi> تومان</strong>
                         </div>
+                        <button
+                          type="button"
+                          className="sn-btn sn-btn-sm"
+                          onClick={() => setSelectedTx(tx)}
+                        >
+                          مشاهده جزئیات فاکتور
+                        </button>
                       </div>
                     );
                   })}
@@ -1038,6 +1072,47 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
             )}
           </article>
         </>
+      )}
+
+      {/* Transaction Detail Modal */}
+      {selectedTx && (
+        <Modal title={`جزئیات فاکتور ${selectedTx.receipt_code}`} small onClose={() => setSelectedTx(null)}>
+          <div className="sn-modal-form" data-testid="tx-detail-modal">
+            <div className="sn-modal-body">
+              <dl className="sn-detail-dl">
+                <div>
+                  <dt>کد رسید</dt>
+                  <dd><bdi>{selectedTx.receipt_code}</bdi></dd>
+                </div>
+                <div>
+                  <dt>وضعیت مالی</dt>
+                  <dd>{(STATUS_LABELS[selectedTx.financial_status] || { label: selectedTx.financial_status }).label}</dd>
+                </div>
+                <div>
+                  <dt>مشتری</dt>
+                  <dd>{selectedTx.customer_name_snapshot || 'مشتری حضوری'}</dd>
+                </div>
+                <div>
+                  <dt>روش پرداخت</dt>
+                  <dd>{PAYMENT_LABELS[selectedTx.payment_method_summary] || selectedTx.payment_method_summary}</dd>
+                </div>
+                <div>
+                  <dt>مجموع تخفیف</dt>
+                  <dd><bdi>{formatTomanEN(selectedTx.total_discount_toman || 0)}</bdi> تومان</dd>
+                </div>
+                <div>
+                  <dt>مبلغ نهایی</dt>
+                  <dd><bdi>{formatTomanEN(selectedTx.final_payable_toman || 0)}</bdi> تومان</dd>
+                </div>
+              </dl>
+            </div>
+            <div className="sn-modal-footer">
+              <button type="button" className="sn-btn sn-btn-primary" onClick={() => setSelectedTx(null)}>
+                بستن
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
     </section>
   );

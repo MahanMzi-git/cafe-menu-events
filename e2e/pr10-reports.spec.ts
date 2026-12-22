@@ -74,14 +74,17 @@ test.describe('PR10 Management Financial Reports & Persian PDF Export Live E2E',
       fullPage: true,
     });
 
-    // 2. Expand filter drawer, capture screenshot, apply filter, and reset
+    // 2. Expand filter drawer, capture screenshot, verify Escape closes it, then apply filter and reset
     await page.getByTestId('reports-toggle-filters').click();
     await expect(page.getByTestId('reports-filter-drawer')).toBeVisible();
     await page.screenshot({
       path: path.join(SCREENSHOT_DIR, 'pr10-reports-filters-expanded.png'),
       fullPage: false,
     });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('reports-filter-drawer')).not.toBeVisible();
 
+    await page.getByTestId('reports-toggle-filters').click();
     await page.locator('#report-expense-scope').selectOption('cafe');
     const filterRespPromise = page.waitForResponse(
       (res) => res.url().includes('/api/v1/manage/reports/financial/') && res.url().includes('expense_scope=cafe')
@@ -92,6 +95,21 @@ test.describe('PR10 Management Financial Reports & Persian PDF Export Live E2E',
     expect(filterResp.headers()['cache-control']).toBe('no-store');
 
     await page.getByTestId('reports-reset-filters').click();
+
+    // 2b. Open Transaction Detail Modal, verify viewport fit, capture screenshot, close with Escape
+    const firstTxBtn = page.locator('[data-testid^="tx-detail-btn-"]').first();
+    if (await firstTxBtn.count()) {
+      await firstTxBtn.click();
+      await expect(page.getByTestId('tx-detail-modal')).toBeVisible();
+      const box = await page.locator('dialog.sn-modal[open]').boundingBox();
+      expect(box && box.width <= 1440 && box.height <= 900).toBe(true);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, 'pr10-tx-detail-modal-desktop.png'),
+        fullPage: false,
+      });
+      await page.keyboard.press('Escape');
+      await expect(page.getByTestId('tx-detail-modal')).not.toBeVisible();
+    }
 
     // 3. Download Persian PDF & verify valid %PDF- response + no-store
     const pdfRespPromise = page.waitForResponse(

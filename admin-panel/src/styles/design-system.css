@@ -38,6 +38,173 @@
 
   --sn-shadow-sm: 0 1px 3px rgba(22, 50, 91, 0.06), 0 1px 2px rgba(22, 50, 91, 0.04);
   --sn-shadow-md: 0 10px 28px rgba(22, 50, 91, 0.12);
+
+  /* Unified Overlay Layering Hierarchy */
+  --sn-z-sticky: 10;
+  --sn-z-nav: 30;
+  --sn-z-scrim: 35;
+  --sn-z-drawer: 40;
+  --sn-z-popover: 50;
+  --sn-z-toast: 70;
+}
+
+/* Modal & Dialog Layout (Top-Layer Safe, Viewport-Bounded, Scrollable Body, Pinned Footer) */
+.modal.sn-modal {
+  background: var(--sn-surface);
+  color: var(--sn-ink);
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-lg);
+  width: min(620px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  overflow: hidden;
+  padding: 0;
+  box-shadow: var(--sn-shadow-md);
+}
+
+.modal.sn-modal[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.modal.sn-modal.modal-small {
+  width: min(460px, calc(100vw - 24px));
+}
+
+.modal.sn-modal .modal-heading {
+  position: static;
+  flex-shrink: 0;
+  padding: 16px 22px;
+  background: var(--sn-surface);
+  border-bottom: 1px solid var(--sn-border);
+}
+
+.modal.sn-modal .modal-heading h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--sn-navy);
+  margin: 0;
+  line-height: 1.35;
+}
+
+.sn-modal-form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sn-modal-body {
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sn-s4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.sn-modal-footer {
+  padding: 14px 22px;
+  border-top: 1px solid var(--sn-border);
+  background: var(--sn-surface-warm);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--sn-s3);
+  flex-shrink: 0;
+}
+
+.sn-sensitive-confirm {
+  background: var(--sn-warn-soft);
+  border: 1px solid #f3d79b;
+  border-inline-start: 4px solid var(--sn-warn);
+  border-radius: var(--sn-radius-md);
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  color: var(--sn-warn);
+  line-height: 1.55;
+}
+
+.sn-detail-dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sn-s3);
+}
+
+.sn-detail-dl div {
+  background: var(--sn-surface-warm);
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-sm);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sn-detail-dl dt {
+  font-size: 0.82rem;
+  color: var(--sn-muted);
+}
+
+.sn-detail-dl dd {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--sn-ink);
+  word-break: break-word;
+}
+
+/* Non-obstructive Sinadia Toast Positioning (never overlaps bottom-nav or modal footers) */
+.toast {
+  background: var(--sn-navy);
+  color: #ffffff;
+  z-index: var(--sn-z-toast);
+  left: auto;
+  inset-inline-end: 24px;
+  bottom: 24px;
+  transform: none;
+  max-width: min(420px, calc(100vw - 32px));
+}
+
+@media (max-width: 1023px) {
+  .toast {
+    top: 14px;
+    bottom: auto;
+    left: 50%;
+    inset-inline-end: auto;
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 520px) {
+  .modal.sn-modal {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 20px);
+    border-radius: var(--sn-radius-md);
+  }
+  .modal.sn-modal .modal-heading {
+    padding: 14px 16px;
+  }
+  .sn-modal-body {
+    padding: 14px 16px;
+  }
+  .sn-modal-footer {
+    padding: 12px 16px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sn-modal-footer .sn-btn {
+    width: 100%;
+  }
+  .sn-detail-dl {
+    grid-template-columns: 1fr;
+  }
 }
 
 .sn-page {
