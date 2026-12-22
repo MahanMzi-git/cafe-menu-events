@@ -8,6 +8,8 @@ import { describe, expect, it } from 'vitest';
 import { RouteSeo } from '../src/components/RouteSeo';
 import { PAGE_SEO, resolveCanonicalUrl, resolvePageSeoKey } from '../src/lib/seo';
 
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
 const ROOT = process.cwd();
 
 describe('PR12 Public Website SEO, Metadata & Structured Data', () => {
@@ -71,6 +73,11 @@ describe('PR12 Public Website SEO, Metadata & Structured Data', () => {
       const parsed = JSON.parse(ldMatch![1]);
       expect(parsed['@context']).toBe('https://schema.org');
       expect(parsed['@type']).toBeTruthy();
+      expect(parsed.priceRange).toBeUndefined();
+      expect(parsed.aggregateRating).toBeUndefined();
+      if (file === 'index.html') {
+        expect(parsed.telephone).toBe('+989158585443');
+      }
     }
   });
 

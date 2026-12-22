@@ -5,16 +5,32 @@ import path from 'node:path';
 const PUBLIC_URL = process.env.E2E_PUBLIC_MODEA_URL || 'http://127.0.0.1:5188';
 const SCREENSHOT_DIR = process.env.E2E_SCREENSHOT_DIR || '.tmp-playwright-results/screenshots';
 
+const RESPONSIVE_VIEWPORTS = [
+  { name: 'small-mobile', width: 320, height: 720 },
+  { name: 'mobile', width: 375, height: 812 },
+  { name: 'large-mobile', width: 430, height: 932 },
+  { name: 'tablet-portrait', width: 768, height: 1024 },
+  { name: 'tablet-landscape', width: 1024, height: 768 },
+  { name: 'laptop', width: 1366, height: 768 },
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'large-desktop', width: 1920, height: 1080 },
+];
+
 function ensureScreenshotDir() {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
 }
 
 test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
-  test('all 4 public pages expose valid Persian SEO metadata, JSON-LD, robots/sitemap, RTL, and zero overflow on desktop & mobile', async ({
+  test('all 4 public pages pass 8-viewport zero-overflow, Persian SEO metadata, JSON-LD, robots/sitemap, and visual captures', async ({
     page,
     request,
   }) => {
     ensureScreenshotDir();
+
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
 
     // Verify robots.txt and sitemap.xml are served cleanly
     const robotsRes = await request.get(`${PUBLIC_URL}/robots.txt`);
@@ -42,14 +58,18 @@ test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
         const ogTitle = document.head.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
         const canonical = document.head.querySelector('link[rel="canonical"]')?.getAttribute('href') || '';
         const ld = document.head.querySelector('script[type="application/ld+json"]')?.textContent || '';
+        const parsedLd = ld ? JSON.parse(ld) : null;
+        const brokenImages = [...document.querySelectorAll('img')]
+          .filter((img) => img.complete && img.offsetParent !== null && img.naturalWidth === 0)
+          .map((img) => img.src);
         return {
           lang: document.documentElement.lang,
           dir: document.documentElement.dir,
           descLen: desc.length,
           ogTitle,
           canonical,
-          ldValid: Boolean(ld && JSON.parse(ld)['@context'] === 'https://schema.org'),
-          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          ldValid: Boolean(parsedLd && parsedLd['@context'] === 'https://schema.org' && !parsedLd.priceRange),
+          brokenImages,
         };
       });
 
@@ -59,29 +79,34 @@ test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
       expect(seoInfo.ogTitle.length).toBeGreaterThan(5);
       expect(seoInfo.canonical).toContain(entry.path.slice(1));
       expect(seoInfo.ldValid).toBe(true);
-      expect(seoInfo.overflow).toBeLessThanOrEqual(1);
+      expect(seoInfo.brokenImages, `Broken images on ${entry.name}`).toEqual([]);
 
-      if (entry.name === 'home' || entry.name === 'menu') {
-        await page.screenshot({
-          path: path.join(SCREENSHOT_DIR, `pr12-public-${entry.name}-desktop.png`),
-          fullPage: false,
-        });
-      }
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, `pr12-public-${entry.name}-desktop.png`),
+        fullPage: false,
+      });
 
-      // Mobile 375x812 check
-      await page.setViewportSize({ width: 375, height: 812 });
-      await page.waitForTimeout(120);
-      const mobileOverflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
-      );
-      expect(mobileOverflow).toBeLessThanOrEqual(1);
+      // Verify all 8 viewports for zero horizontal overflow
+      for (const vp of RESPONSIVE_VIEWPORTS) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.waitForTimeout(80);
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+        );
+        expect(
+          overflow,
+          `Horizontal overflow on ${entry.name} at ${vp.name} (${vp.width}x${vp.height})`
+        ).toBeLessThanOrEqual(1);
 
-      if (entry.name === 'home') {
-        await page.screenshot({
-          path: path.join(SCREENSHOT_DIR, 'pr12-public-home-mobile.png'),
-          fullPage: false,
-        });
+        if (vp.name === 'mobile') {
+          await page.screenshot({
+            path: path.join(SCREENSHOT_DIR, `pr12-public-${entry.name}-mobile.png`),
+            fullPage: false,
+          });
+        }
       }
     }
+
+    expect(consoleErrors, `Unexpected console errors: ${consoleErrors.join('; ')}`).toEqual([]);
   });
 });
