@@ -184,7 +184,15 @@
 .acc-diff-kv div {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--sn-border);
+}
+
+.acc-diff-kv div:last-child {
+  border-bottom: 0;
 }
 
 .acc-diff-kv dt {

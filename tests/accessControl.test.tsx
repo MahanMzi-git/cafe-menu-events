@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // @ts-expect-error JS admin page module has no .d.ts declarations
 import AccessControlPage from '../admin-panel/src/pages/AccessControlPage.jsx';
 
+(globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
 describe('PR11 AccessControlPage unit & security tests', () => {
   let container: HTMLDivElement;
   let root: ReturnType<typeof createRoot>;

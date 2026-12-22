@@ -77,20 +77,46 @@ function permissionAccessType(permKey) {
   return { label: 'مدیریت (Manage)', tone: 'gold' };
 }
 
-function formatSnapshotPairs(snapshot) {
+const SNAPSHOT_KEY_LABELS = {
+  id: 'شناسه',
+  name: 'نام نقش',
+  permissions: 'مجوزها',
+  is_protected: 'نقش سیستمی',
+  member_count: 'تعداد اعضا',
+  roles: 'نقش‌ها',
+  amount_toman: 'مبلغ (تومان)',
+  status: 'وضعیت',
+  title: 'عنوان',
+};
+
+function formatSnapshotPairs(snapshot, permissionsCatalog = []) {
   if (!snapshot || typeof snapshot !== 'object' || Object.keys(snapshot).length === 0) {
     return [{ k: 'وضعیت', v: 'مقدار قبلی ثبت نشده' }];
   }
+  const permMap = new Map((permissionsCatalog || []).map((p) => [p.key, p.label]));
   return Object.entries(snapshot).map(([k, v]) => {
+    const label = SNAPSHOT_KEY_LABELS[k] || k;
     let display = '';
-    if (Array.isArray(v)) {
-      display = v.length === 0 ? 'خالی' : v.map((item) => (typeof item === 'object' && item?.name ? item.name : String(item))).join('، ');
+    if (typeof v === 'boolean') {
+      display = v ? 'بله' : 'خیر';
+    } else if (Array.isArray(v)) {
+      display =
+        v.length === 0
+          ? 'بدون مورد'
+          : v
+              .map((item) => {
+                if (typeof item === 'object' && item?.name) return item.name;
+                return permMap.get(String(item)) || String(item);
+              })
+              .join('، ');
     } else if (typeof v === 'object' && v !== null) {
-      display = Object.entries(v).map(([sk, sv]) => `${sk}: ${sv}`).join(' · ');
+      display = Object.entries(v)
+        .map(([sk, sv]) => `${SNAPSHOT_KEY_LABELS[sk] || sk}: ${sv}`)
+        .join(' · ');
     } else {
       display = String(v);
     }
-    return { k, v: display };
+    return { k: label, v: display };
   });
 }
 
@@ -766,16 +792,16 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                                   <div className="acc-diff-col">
                                     <h4>قبل از تغییر</h4>
                                     <dl className="acc-diff-kv">
-                                      {formatSnapshotPairs(entry.before_snapshot).map((pair) => (
-                                        <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                                      {formatSnapshotPairs(entry.before_snapshot, permissions).map((pair) => (
+                                        <div key={pair.k}><dt>{pair.k}</dt><dd><bdi>{pair.v}</bdi></dd></div>
                                       ))}
                                     </dl>
                                   </div>
                                   <div className="acc-diff-col">
                                     <h4>پس از تغییر</h4>
                                     <dl className="acc-diff-kv">
-                                      {formatSnapshotPairs(entry.after_snapshot).map((pair) => (
-                                        <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                                      {formatSnapshotPairs(entry.after_snapshot, permissions).map((pair) => (
+                                        <div key={pair.k}><dt>{pair.k}</dt><dd><bdi>{pair.v}</bdi></dd></div>
                                       ))}
                                       {entry.amount_delta_toman !== null && entry.amount_delta_toman !== undefined && (
                                         <div>
@@ -1061,16 +1087,16 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                 <div className="acc-diff-col">
                   <h4>قبل از تغییر</h4>
                   <dl className="acc-diff-kv">
-                    {formatSnapshotPairs(selectedAudit.before_snapshot).map((pair) => (
-                      <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                    {formatSnapshotPairs(selectedAudit.before_snapshot, permissions).map((pair) => (
+                      <div key={pair.k}><dt>{pair.k}</dt><dd><bdi>{pair.v}</bdi></dd></div>
                     ))}
                   </dl>
                 </div>
                 <div className="acc-diff-col">
                   <h4>پس از تغییر</h4>
                   <dl className="acc-diff-kv">
-                    {formatSnapshotPairs(selectedAudit.after_snapshot).map((pair) => (
-                      <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                    {formatSnapshotPairs(selectedAudit.after_snapshot, permissions).map((pair) => (
+                      <div key={pair.k}><dt>{pair.k}</dt><dd><bdi>{pair.v}</bdi></dd></div>
                     ))}
                     {selectedAudit.amount_delta_toman !== null && selectedAudit.amount_delta_toman !== undefined && (
                       <div>
