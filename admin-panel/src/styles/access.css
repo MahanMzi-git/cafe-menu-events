@@ -1,0 +1,247 @@
+/* PR11 RBAC Permission Management & Immutable Audit Log Styles (Sinadia Navy / Cream / White) */
+
+.access-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.access-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.5rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #0f2942 0%, #1c456b 100%);
+  color: #ffffff;
+}
+
+.access-header h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.45rem;
+  color: #ffffff;
+}
+
+.access-header p {
+  margin: 0;
+  color: #dce7f2;
+  font-size: 0.94rem;
+}
+
+.access-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  border-bottom: 1px solid #d5dce3;
+  padding-bottom: 0.75rem;
+}
+
+.access-tab-btn {
+  min-height: 44px;
+  padding: 0.55rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f2942;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.access-tab-btn.active {
+  background: #0f2942;
+  color: #ffffff;
+  border-color: #0f2942;
+}
+
+.access-card {
+  background: #ffffff;
+  border: 1px solid #d5dce3;
+  border-radius: 14px;
+  padding: 1.2rem 1.3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.access-card h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: #0f2942;
+}
+
+.access-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.access-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.access-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.access-table th,
+.access-table td {
+  padding: 0.7rem 0.75rem;
+  border-bottom: 1px solid #e5e7eb;
+  text-align: right;
+  vertical-align: top;
+}
+
+.access-table th {
+  background: #f8fafc;
+  color: #0f2942;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.access-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.access-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  background: #edf2f7;
+  color: #0f2942;
+}
+
+.access-badge.super {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.access-badge.sensitive {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.access-badge.critical {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.access-perm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.85rem;
+}
+
+.access-perm-item {
+  border: 1px solid #d5dce3;
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  background: #faf7f2;
+  display: flex;
+  gap: 0.7rem;
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.access-perm-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.access-perm-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.access-perm-meta small {
+  color: #526477;
+  line-height: 1.5;
+}
+
+.access-form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.access-form-row label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #172330;
+}
+
+.access-form-row input,
+.access-form-row textarea,
+.access-form-row select {
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #172330;
+  font-size: 0.92rem;
+}
+
+.access-notice {
+  background: #f7f2e9;
+  border: 1px solid #d6c8b0;
+  border-right: 4px solid #0f2942;
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  color: #374151;
+  font-size: 0.9rem;
+}
+
+.access-state-box {
+  background: #ffffff;
+  border: 1px solid #d5dce3;
+  border-radius: 14px;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.access-state-box.forbidden {
+  border-color: #fcd34d;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.access-state-box.error {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.access-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .access-header {
+    padding: 1rem;
+  }
+  .access-perm-grid {
+    grid-template-columns: 1fr;
+  }
+}

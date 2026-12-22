@@ -13,6 +13,7 @@ class IsStaffUser(BasePermission):
 
 SALES_MANAGER_PERMISSION = "sales.manage_sales_financials"
 EXPENSE_MANAGER_PERMISSION = "expenses.manage_expenses"
+RBAC_MANAGER_PERMISSION = "accounts.manage_rbac"
 SALES_MANAGER_GROUPS = ("sales_manager", "manager")
 
 
@@ -38,6 +39,15 @@ def is_expense_manager(user) -> bool:
     return is_sales_manager(user)
 
 
+def is_rbac_manager(user) -> bool:
+    """Return True ONLY for active staff superusers or explicit accounts.manage_rbac holders."""
+    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+        return False
+    if user.is_superuser:
+        return True
+    return user.has_perm(RBAC_MANAGER_PERMISSION)
+
+
 class IsManagerUser(BasePermission):
     """Allow access to authorized sales/general managers (explicit sales permission/group) or superusers."""
 
@@ -54,3 +64,12 @@ class IsExpenseManagerUser(BasePermission):
 
     def has_permission(self, request, view) -> bool:
         return is_expense_manager(request.user)
+
+
+class IsRbacManagerUser(BasePermission):
+    """Allow access ONLY to superusers or staff with explicit accounts.manage_rbac permission."""
+
+    message = "دسترسی مدیریت نقش‌ها، مجوزها و گزارش ممیزی فقط برای مدیر دسترسی یا سوپرکاربر مجاز است."
+
+    def has_permission(self, request, view) -> bool:
+        return is_rbac_manager(request.user)
