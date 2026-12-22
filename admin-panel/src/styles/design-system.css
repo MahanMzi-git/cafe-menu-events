@@ -159,25 +159,34 @@
   word-break: break-word;
 }
 
-/* Non-obstructive Sinadia Toast Positioning (never overlaps bottom-nav or modal footers) */
-.toast {
+/* Non-obstructive Sinadia Toast Positioning (higher specificity than app.css .toast so top+bottom never collide) */
+.toast.visible {
   background: var(--sn-navy);
   color: #ffffff;
   z-index: var(--sn-z-toast);
   left: auto;
   inset-inline-end: 24px;
+  top: auto;
   bottom: 24px;
+  height: fit-content;
+  max-height: 96px;
   transform: none;
   max-width: min(420px, calc(100vw - 32px));
 }
 
 @media (max-width: 1023px) {
-  .toast {
-    top: 14px;
+  .toast.visible {
+    top: 12px;
     bottom: auto;
-    left: 50%;
-    inset-inline-end: auto;
-    transform: translateX(-50%);
+    left: 12px;
+    right: 12px;
+    inset-inline: 12px;
+    transform: none;
+    width: auto;
+    max-width: none;
+    height: fit-content;
+    max-height: 96px;
+    justify-content: space-between;
   }
 }
 

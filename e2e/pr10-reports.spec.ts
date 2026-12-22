@@ -144,6 +144,16 @@ test.describe('PR10 Management Financial Reports & Persian PDF Export Live E2E',
         });
       }
       if (vp.name === 'mobile') {
+        // Verify any visible toast stays compact (< 100px), fits inside 375px width, and dismisses cleanly
+        const toast = page.locator('.toast.visible');
+        if (await toast.isVisible()) {
+          const tBox = await toast.boundingBox();
+          expect(tBox && tBox.height <= 100 && tBox.x >= 0 && tBox.x + tBox.width <= 376, `Mobile toast bounds invalid: ${JSON.stringify(tBox)}`).toBe(true);
+          await toast.locator('button').click();
+          await expect(toast).not.toBeVisible();
+        }
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(150);
         await page.screenshot({
           path: path.join(SCREENSHOT_DIR, 'pr10-reports-mobile.png'),
           fullPage: true,
