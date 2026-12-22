@@ -28,6 +28,10 @@ export const nav = [{
   label: 'منوی کافه',
   icon: 'coffee'
 }, {
+  id: 'expenses',
+  label: 'هزینه‌ها',
+  icon: 'wallet'
+}, {
   id: 'events',
   label: 'رویدادها',
   icon: 'calendar'

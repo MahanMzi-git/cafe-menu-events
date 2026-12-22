@@ -1925,6 +1925,72 @@ class SalesFoundationAPITests(TestCase):
         fp_cat_pos = compute_catalog_fingerprint()
         self.assertNotEqual(fp_cat_pos, fp_cat_name)
 
+    def test_pr09_sec01_sales_no_store_and_data01_purchase_pagination_over_100(self):
+        # SEC-01: Cache-Control: no-store on success and error responses across sales endpoints
+        anon = APIClient()
+        anon_res = anon.get("/api/v1/manage/sales/purchases/")
+        self.assertEqual(anon_res.status_code, 403)
+        self.assertEqual(anon_res["Cache-Control"], "no-store")
+
+        bad_page = self.client.get("/api/v1/manage/sales/purchases/?page=0")
+        self.assertEqual(bad_page.status_code, 400)
+        self.assertEqual(bad_page["Cache-Control"], "no-store")
+
+        bad_size = self.client.get("/api/v1/manage/sales/purchases/?page_size=101")
+        self.assertEqual(bad_size.status_code, 400)
+        self.assertEqual(bad_size["Cache-Control"], "no-store")
+
+        bad_dates = self.client.get("/api/v1/manage/sales/purchases/?date_from=2026-12-25&date_to=2026-12-20")
+        self.assertEqual(bad_dates.status_code, 400)
+        self.assertEqual(bad_dates["Cache-Control"], "no-store")
+
+        not_found = self.client.get("/api/v1/manage/sales/purchases/999999/")
+        self.assertEqual(not_found.status_code, 404)
+        self.assertEqual(not_found["Cache-Control"], "no-store")
+
+        # DATA-01: Create 105 purchases and verify pagination beyond 100 + date range filters
+        now = timezone.now()
+        bulk_rows = []
+        for idx in range(1, 106):
+            bulk_rows.append(
+                Purchase(
+                    purchase_number=idx,
+                    receipt_code=f"SN-{idx:06d}",
+                    is_anonymous=True,
+                    financial_status=Purchase.FinancialStatus.PAID,
+                    payment_method_summary=Purchase.PaymentSummary.CASH,
+                    subtotal_toman=100000,
+                    final_payable_toman=100000,
+                    paid_amount_toman=100000,
+                    remaining_balance_toman=0,
+                    created_by=self.staff,
+                    updated_by=self.staff,
+                )
+            )
+        Purchase.objects.bulk_create(bulk_rows)
+
+        p1 = self.client.get("/api/v1/manage/sales/purchases/?page=1&page_size=25")
+        self.assertEqual(p1.status_code, 200)
+        self.assertEqual(p1["Cache-Control"], "no-store")
+        self.assertEqual(p1.data["pagination"]["total_filtered"], 105)
+        self.assertEqual(p1.data["pagination"]["total_pages"], 5)
+        self.assertEqual(len(p1.data["purchases"]), 25)
+
+        p5 = self.client.get("/api/v1/manage/sales/purchases/?page=5&page_size=25")
+        self.assertEqual(p5.status_code, 200)
+        self.assertEqual(len(p5.data["purchases"]), 5)
+
+        # Date-range filtering (ISO today returns all 105; past date returns 0)
+        today_iso = timezone.localdate(now).isoformat()
+        same_day = self.client.get(f"/api/v1/manage/sales/purchases/?date_from={today_iso}&date_to={today_iso}")
+        self.assertEqual(same_day.status_code, 200)
+        self.assertEqual(same_day.data["pagination"]["total_filtered"], 105)
+
+        past_day = self.client.get("/api/v1/manage/sales/purchases/?date_from=2020-01-01&date_to=2020-01-02")
+        self.assertEqual(past_day.status_code, 200)
+        self.assertEqual(past_day.data["pagination"]["total_filtered"], 0)
+        self.assertEqual(len(past_day.data["purchases"]), 0)
+
 
 class SalesConcurrencyIdempotencyTests(TransactionTestCase):
     """Genuine multi-threaded PostgreSQL concurrency tests for F-01 idempotency safety."""

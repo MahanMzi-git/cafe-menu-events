@@ -473,12 +473,56 @@ class ManagementAPITests(TestCase):
             405,
         )
 
-        # Singleton site settings update preserves 1 row and rejects DELETE
-        patch_site = client.patch(
+        # Ordinary staff can read site settings, but cannot mutate them (SEC-02)
+        self.assertEqual(client.get("/api/v1/manage/site-settings/").status_code, 200)
+        self.assertEqual(
+            client.patch(
+                "/api/v1/manage/site-settings/",
+                {"name": "تلاش کارمند عادی"},
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf,
+            ).status_code,
+            403,
+        )
+        self.assertEqual(
+            client.put(
+                "/api/v1/manage/site-settings/",
+                {
+                    "name": "تلاش کارمند عادی",
+                    "phone": "021-88887777",
+                    "address": "تهران",
+                    "hours": "۹ تا ۲۲",
+                    "instagram": "sinadia",
+                },
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf,
+            ).status_code,
+            403,
+        )
+
+        # Unauthenticated requests are denied
+        anon = APIClient()
+        self.assertEqual(anon.get("/api/v1/manage/site-settings/").status_code, 403)
+        self.assertEqual(anon.patch("/api/v1/manage/site-settings/", {"name": "x"}, format="json").status_code, 403)
+
+        # Authorized non-superuser sales manager can PATCH and PUT site settings; DELETE is 405
+        from django.contrib.auth.models import Group
+
+        mgr_user = User.objects.create_user(
+            username="site_mgr_user",
+            password=self.staff_password,
+            is_staff=True,
+            is_superuser=False,
+        )
+        mgr_group, _ = Group.objects.get_or_create(name="sales_manager")
+        mgr_user.groups.add(mgr_group)
+        mgr_client, mgr_csrf = self._staff_client(mgr_user)
+
+        patch_site = mgr_client.patch(
             "/api/v1/manage/site-settings/",
             {"name": "کافه گالری سینادیا", "phone": "021-88887777", "instagram": "@sinadia.gallery"},
             format="json",
-            HTTP_X_CSRFTOKEN=csrf,
+            HTTP_X_CSRFTOKEN=mgr_csrf,
         )
         self.assertEqual(patch_site.status_code, 200)
         self.assertEqual(PublicSiteSettings.objects.count(), 1)
@@ -487,8 +531,21 @@ class ManagementAPITests(TestCase):
             patch_site.json()["settings"]["instagram_url"],
             "https://www.instagram.com/sinadia.gallery/",
         )
+        put_site = mgr_client.put(
+            "/api/v1/manage/site-settings/",
+            {
+                "name": "کافه گالری سینادیا",
+                "phone": "021-88887777",
+                "address": "مشهد، بلوار احمدآباد",
+                "hours": "۹ تا ۲۳",
+                "instagram": "@sinadia.gallery",
+            },
+            format="json",
+            HTTP_X_CSRFTOKEN=mgr_csrf,
+        )
+        self.assertEqual(put_site.status_code, 200)
         self.assertEqual(
-            client.delete("/api/v1/manage/site-settings/", HTTP_X_CSRFTOKEN=csrf).status_code,
+            mgr_client.delete("/api/v1/manage/site-settings/", HTTP_X_CSRFTOKEN=mgr_csrf).status_code,
             405,
         )
 

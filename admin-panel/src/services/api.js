@@ -433,6 +433,49 @@ export function createAdminApiClient({
     return request('/manage/sales/campaigns/preview/', { method: 'POST', body: payload, ...opts });
   }
 
+  async function listExpenseCategories(params = {}, opts = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/manage/expenses/categories/${suffix}`, { method: 'GET', ...opts });
+  }
+
+  async function createExpenseCategory(payload, opts = {}) {
+    return request('/manage/expenses/categories/', { method: 'POST', body: payload, ...opts });
+  }
+
+  async function updateExpenseCategory(id, payload, opts = {}) {
+    return request(`/manage/expenses/categories/${encodeURIComponent(id)}/`, { method: 'PATCH', body: payload, ...opts });
+  }
+
+  async function listExpenses(params = {}, opts = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/manage/expenses/${suffix}`, { method: 'GET', ...opts });
+  }
+
+  async function createExpense(payload, { idempotencyKey = '', ...opts } = {}) {
+    const extraHeaders = idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined;
+    return request('/manage/expenses/', { method: 'POST', body: payload, headers: extraHeaders, ...opts });
+  }
+
+  async function getExpense(id, opts = {}) {
+    return request(`/manage/expenses/${encodeURIComponent(id)}/`, { method: 'GET', ...opts });
+  }
+
+  async function updateExpense(id, payload, opts = {}) {
+    return request(`/manage/expenses/${encodeURIComponent(id)}/`, { method: 'PATCH', body: payload, ...opts });
+  }
+
+  async function voidExpense(id, payload, opts = {}) {
+    return request(`/manage/expenses/${encodeURIComponent(id)}/void/`, { method: 'POST', body: payload, ...opts });
+  }
+
   return {
     baseUrl,
     request,
@@ -459,5 +502,13 @@ export function createAdminApiClient({
     createDiscountCampaign,
     updateDiscountCampaign,
     previewDiscountCampaign,
+    listExpenseCategories,
+    createExpenseCategory,
+    updateExpenseCategory,
+    listExpenses,
+    createExpense,
+    getExpense,
+    updateExpense,
+    voidExpense,
   };
 }
