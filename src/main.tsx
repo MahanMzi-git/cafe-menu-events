@@ -6,6 +6,7 @@ import { MenuPage } from './pages/MenuPage';
 import { EventsPage } from './pages/EventsPage';
 import { ShopPage } from './pages/ShopPage';
 import { RouteScroll } from './components/RouteScroll';
+import { RouteSeo } from './components/RouteSeo';
 import { basenameFromBaseUrl, routes } from './app/routes';
 import { CatalogProvider } from './lib/catalog';
 import './styles.css';
@@ -28,6 +29,7 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter basename={basenameFromBaseUrl(import.meta.env.BASE_URL)}>
       <CatalogProvider>
         <RouteScroll />
+        <RouteSeo />
         <App />
       </CatalogProvider>
     </BrowserRouter>
