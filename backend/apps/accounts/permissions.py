@@ -13,6 +13,7 @@ class IsStaffUser(BasePermission):
 
 SALES_MANAGER_PERMISSION = "sales.manage_sales_financials"
 EXPENSE_MANAGER_PERMISSION = "expenses.manage_expenses"
+REPORTS_VIEW_PERMISSION = "reports.view_management_reports"
 SALES_MANAGER_GROUPS = ("sales_manager", "manager")
 
 
@@ -38,6 +39,17 @@ def is_expense_manager(user) -> bool:
     return is_sales_manager(user)
 
 
+def is_reports_viewer(user) -> bool:
+    """Return True for active staff users authorized to view financial reports and export PDFs."""
+    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+        return False
+    if user.is_superuser:
+        return True
+    if user.has_perm(REPORTS_VIEW_PERMISSION):
+        return True
+    return is_sales_manager(user) or is_expense_manager(user)
+
+
 class IsManagerUser(BasePermission):
     """Allow access to authorized sales/general managers (explicit sales permission/group) or superusers."""
 
@@ -54,3 +66,12 @@ class IsExpenseManagerUser(BasePermission):
 
     def has_permission(self, request, view) -> bool:
         return is_expense_manager(request.user)
+
+
+class IsReportsViewerUser(BasePermission):
+    """Allow access to authorized financial report viewers (managers, expense managers, explicit perm, or superusers)."""
+
+    message = "دسترسی به گزارش‌های مالی فقط برای مدیران مجاز است."
+
+    def has_permission(self, request, view) -> bool:
+        return is_reports_viewer(request.user)

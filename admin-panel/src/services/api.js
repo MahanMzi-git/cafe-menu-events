@@ -476,6 +476,70 @@ export function createAdminApiClient({
     return request(`/manage/expenses/${encodeURIComponent(id)}/void/`, { method: 'POST', body: payload, ...opts });
   }
 
+  function buildQueryString(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v));
+    });
+    const encoded = qs.toString();
+    return encoded ? `?${encoded}` : '';
+  }
+
+  async function getFinancialReport(params = {}, opts = {}) {
+    return request(`/manage/reports/financial/${buildQueryString(params)}`, {
+      method: 'GET',
+      suppressExpiryCallback: true,
+      ...opts,
+    });
+  }
+
+  async function getFinancialReportFilterOptions(opts = {}) {
+    return request('/manage/reports/filter-options/', {
+      method: 'GET',
+      suppressExpiryCallback: true,
+      ...opts,
+    });
+  }
+
+  async function downloadFinancialReportPdf(params = {}, { signal = undefined } = {}) {
+    let response;
+    try {
+      response = await effectiveFetch(`${baseUrl}/manage/reports/financial/pdf/${buildQueryString(params)}`, {
+        method: 'GET',
+        credentials: 'include',
+        headers: { Accept: 'application/pdf, application/json' },
+        signal,
+      });
+    } catch (err) {
+      if (signal?.aborted || err?.name === 'AbortError') {
+        throw new AdminApiError('درخواست لغو شد.', { status: 0, code: 'ABORTED' });
+      }
+      throw new AdminApiError('ارتباط با سرور برای دریافت PDF برقرار نشد.', {
+        status: 0,
+        code: 'NETWORK_ERROR',
+      });
+    }
+
+    if (!response.ok) {
+      let errData = null;
+      const ct = response.headers?.get?.('content-type') || '';
+      if (ct.includes('application/json')) {
+        try {
+          errData = await response.json();
+        } catch {
+          errData = null;
+        }
+      }
+      throw mapHttpError(response.status, errData, { suppressExpiryCallback: true });
+    }
+
+    const blob = await response.blob();
+    const disposition = response.headers?.get?.('content-disposition') || '';
+    const match = disposition.match(/filename="?([^";]+)"?/i);
+    const filename = match ? match[1] : 'sinadia-financial-report.pdf';
+    return { blob, filename };
+  }
+
   return {
     baseUrl,
     request,
@@ -510,5 +574,8 @@ export function createAdminApiClient({
     getExpense,
     updateExpense,
     voidExpense,
+    getFinancialReport,
+    getFinancialReportFilterOptions,
+    downloadFinancialReportPdf,
   };
 }

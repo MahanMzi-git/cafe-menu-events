@@ -9,6 +9,7 @@ import Content from './pages/Content.jsx';
 import Settings from './pages/Settings.jsx';
 import SalesRegister from './pages/SalesRegister.jsx';
 import ExpensesPage from './pages/ExpensesPage.jsx';
+import ReportsPage from './pages/ReportsPage.jsx';
 import RecordEditor from './components/RecordEditor.jsx';
 import CategoryManager from './components/CategoryManager.jsx';
 import LoginView from './components/LoginView.jsx';
@@ -17,6 +18,7 @@ import Icon from './components/Icon.jsx';
 import useRoute from './hooks/useRoute.js';
 import './styles/menu.css';
 import './styles/sales.css';
+import './styles/reports.css';
 import { asset, nav, normalize, statusLabel } from './services/content.js';
 import {
   AdminApiError,
@@ -580,6 +582,14 @@ export default function App() {
             {page === 'expenses' && (
               <ExpensesPage
                 events={data.events}
+                apiClient={apiClient}
+                liveMode={liveMode}
+                currentUser={authUser}
+                onNotify={notify}
+              />
+            )}
+            {page === 'reports' && (
+              <ReportsPage
                 apiClient={apiClient}
                 liveMode={liveMode}
                 currentUser={authUser}
