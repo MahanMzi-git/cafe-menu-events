@@ -1,247 +1,213 @@
-/* PR11 RBAC Permission Management & Immutable Audit Log Styles (Sinadia Navy / Cream / White) */
+/* PR11 — Access Control & Security Audit Page Styles (extends design-system.css) */
 
-.access-page {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.access-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 1.5rem;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #0f2942 0%, #1c456b 100%);
-  color: #ffffff;
-}
-
-.access-header h1 {
-  margin: 0 0 0.25rem;
-  font-size: 1.45rem;
-  color: #ffffff;
-}
-
-.access-header p {
-  margin: 0;
-  color: #dce7f2;
-  font-size: 0.94rem;
-}
-
-.access-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  border-bottom: 1px solid #d5dce3;
-  padding-bottom: 0.75rem;
-}
-
-.access-tab-btn {
-  min-height: 44px;
-  padding: 0.55rem 1.1rem;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #0f2942;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.access-tab-btn.active {
-  background: #0f2942;
-  color: #ffffff;
-  border-color: #0f2942;
-}
-
-.access-card {
-  background: #ffffff;
-  border: 1px solid #d5dce3;
-  border-radius: 14px;
-  padding: 1.2rem 1.3rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.access-card h2 {
-  margin: 0;
-  font-size: 1.12rem;
-  color: #0f2942;
-}
-
-.access-card-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.access-table-wrap {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.access-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-}
-
-.access-table th,
-.access-table td {
-  padding: 0.7rem 0.75rem;
-  border-bottom: 1px solid #e5e7eb;
-  text-align: right;
-  vertical-align: top;
-}
-
-.access-table th {
-  background: #f8fafc;
-  color: #0f2942;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.access-badge-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-}
-
-.access-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.2rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
-  background: #edf2f7;
-  color: #0f2942;
-}
-
-.access-badge.super {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.access-badge.sensitive {
-  background: #e0f2fe;
-  color: #075985;
-}
-
-.access-badge.critical {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.access-perm-grid {
+.acc-roles-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: var(--sn-s4);
 }
 
-.access-perm-item {
-  border: 1px solid #d5dce3;
-  border-radius: 12px;
-  padding: 0.85rem 1rem;
-  background: #faf7f2;
+.acc-role-card {
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-md);
+  background: var(--sn-surface-warm);
+  padding: var(--sn-s4);
   display: flex;
-  gap: 0.7rem;
+  flex-direction: column;
+  gap: var(--sn-s3);
+  justify-content: space-between;
+}
+
+.acc-role-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sn-s2);
+}
+
+.acc-role-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--sn-navy);
+}
+
+.acc-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.acc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sn-s2);
+  align-items: center;
+}
+
+/* Expandable Categorized Permission Groups */
+.acc-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sn-s3);
+}
+
+.acc-group {
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-md);
+  background: var(--sn-surface);
+  overflow: hidden;
+}
+
+.acc-group-toggle {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 0;
+  background: var(--sn-surface-warm);
+  color: var(--sn-navy);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sn-s3);
+  font-weight: 700;
+  font-size: 0.96rem;
+  cursor: pointer;
+  text-align: start;
+}
+
+.acc-group-toggle:hover {
+  background: var(--sn-navy-soft);
+}
+
+.acc-group-body {
+  padding: var(--sn-s4);
+  border-top: 1px solid var(--sn-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sn-s3);
+}
+
+.acc-perm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sn-s3);
+  padding-bottom: var(--sn-s3);
+  border-bottom: 1px solid var(--sn-border);
+}
+
+.acc-perm-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.acc-perm-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 260px;
+}
+
+.acc-perm-info small {
+  color: var(--sn-muted);
+  line-height: 1.5;
+}
+
+/* Modal Checkboxes */
+.acc-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sn-s2);
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.acc-check-item {
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-md);
+  padding: 10px 12px;
+  background: var(--sn-surface-warm);
+  display: flex;
+  gap: var(--sn-s3);
   align-items: flex-start;
   cursor: pointer;
 }
 
-.access-perm-item input[type="checkbox"] {
+.acc-check-item input[type="checkbox"] {
   width: 20px;
   height: 20px;
   margin-top: 2px;
   flex-shrink: 0;
+  accent-color: var(--sn-navy);
 }
 
-.access-perm-meta {
+/* Audit Filter Bar & Structured Before/After Diff Box */
+.acc-audit-filters {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
+  gap: var(--sn-s3);
+  align-items: end;
+}
+
+.acc-diff-box {
+  background: var(--sn-surface-warm);
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-md);
+  padding: var(--sn-s4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sn-s4);
+  margin-top: var(--sn-s2);
+}
+
+.acc-diff-col {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 6px;
 }
 
-.access-perm-meta small {
-  color: #526477;
-  line-height: 1.5;
+.acc-diff-col h4 {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--sn-navy);
 }
 
-.access-form-row {
+.acc-diff-kv {
+  margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-}
-
-.access-form-row label {
+  gap: 4px;
   font-size: 0.86rem;
-  font-weight: 700;
-  color: #172330;
 }
 
-.access-form-row input,
-.access-form-row textarea,
-.access-form-row select {
-  min-height: 44px;
-  padding: 0.55rem 0.75rem;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #172330;
-  font-size: 0.92rem;
-}
-
-.access-notice {
-  background: #f7f2e9;
-  border: 1px solid #d6c8b0;
-  border-right: 4px solid #0f2942;
-  border-radius: 12px;
-  padding: 0.85rem 1rem;
-  color: #374151;
-  font-size: 0.9rem;
-}
-
-.access-state-box {
-  background: #ffffff;
-  border: 1px solid #d5dce3;
-  border-radius: 14px;
-  padding: 2rem 1.5rem;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.access-state-box.forbidden {
-  border-color: #fcd34d;
-  background: #fffbeb;
-  color: #92400e;
-}
-
-.access-state-box.error {
-  border-color: #fca5a5;
-  background: #fef2f2;
-  color: #991b1b;
-}
-
-.access-actions-row {
+.acc-diff-kv div {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.55rem;
-  align-items: center;
+  gap: 6px;
+}
+
+.acc-diff-kv dt {
+  color: var(--sn-muted);
+  font-weight: 600;
+}
+
+.acc-diff-kv dd {
+  margin: 0;
+  color: var(--sn-ink);
+  word-break: break-word;
+}
+
+@media (max-width: 960px) {
+  .acc-audit-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 640px) {
-  .access-header {
-    padding: 1rem;
-  }
-  .access-perm-grid {
+  .acc-roles-grid,
+  .acc-audit-filters,
+  .acc-diff-box {
     grid-template-columns: 1fr;
   }
 }

@@ -34,7 +34,9 @@ describe('PR11 AccessControlPage unit & security tests', () => {
         })
       );
     });
-    expect(container.textContent).toContain('مدیریت نقش‌ها، مجوزها و گزارش ممیزی');
+    expect(container.textContent).toContain('مدیریت دسترسی و گزارش ممیزی');
+    expect(container.querySelector('[data-testid="rbac-roles-panel"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="rbac-permission-matrix"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="rbac-users-panel"]')).not.toBeNull();
   });
 

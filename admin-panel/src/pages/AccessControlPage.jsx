@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
 import { formatTomanEN } from '../services/content.js';
@@ -10,7 +10,7 @@ const DEMO_PERMISSIONS = [
     category: 'sales',
     category_label: 'فروش و مشتریان',
     label: 'مدیریت مالی فروش، تخفیف‌ها و مشتریان',
-    description: 'اجازه اصلاح فاکتور، استرداد کامل/جزئی، تغییر شماره تماس مشتری، تنظیمات وفاداری و کمپین‌های تخفیف.',
+    description: 'اصلاح فاکتور، استرداد کامل/جزئی، تغییر شماره تماس مشتری، تنظیمات وفاداری و کمپین‌های تخفیف.',
     risk: 'sensitive',
   },
   {
@@ -19,16 +19,25 @@ const DEMO_PERMISSIONS = [
     category: 'expenses',
     category_label: 'هزینه‌های کافه و رویداد',
     label: 'مدیریت هزینه‌ها و دسته‌بندی هزینه‌ها',
-    description: 'اجازه ثبت، ویرایش با دلیل و ابطال هزینه‌های کافه و رویداد بدون دسترسی به مدیریت مالی فروش.',
+    description: 'ثبت، ویرایش با دلیل و ابطال هزینه‌های کافه و رویداد بدون دسترسی به مدیریت مالی فروش.',
     risk: 'sensitive',
   },
   {
     id: 3,
+    key: 'reports.view_management_reports',
+    category: 'reports',
+    category_label: 'گزارش‌های مدیریتی',
+    label: 'مشاهده گزارش‌های مالی و خروجی PDF',
+    description: 'مشاهده داشبورد فروش/هزینه‌ها، تراز عملیاتی تقریبی و دریافت فایل PDF گزارش.',
+    risk: 'standard',
+  },
+  {
+    id: 4,
     key: 'accounts.manage_rbac',
     category: 'access',
     category_label: 'امنیت، نقش‌ها و ممیزی',
     label: 'مدیریت نقش‌ها، مجوزها و گزارش ممیزی',
-    description: 'مجوز بسیار حساس: ایجاد و ویرایش نقش‌ها، تخصیص نقش به کارکنان و مشاهده تاریخچه ممیزی.',
+    description: 'ایجاد و ویرایش نقش‌ها، تخصیص نقش به کارکنان و مشاهده تاریخچه تغییرناپذیر ممیزی.',
     risk: 'critical',
   },
 ];
@@ -53,20 +62,57 @@ const DEMO_AUDIT = [
     target_label: 'expense_operator',
     reason: 'ایجاد نقش تفکیک‌شده مدیریت هزینه‌ها',
     amount_delta_toman: null,
+    before_snapshot: {},
+    after_snapshot: { name: 'expense_operator', permissions: ['expenses.manage_expenses'] },
     actor: 'owner_admin',
+    created_at: '2026-12-22T10:15:00+03:30',
     created_at_jalali: '۱۴۰۵-۱۰-۰۱',
   },
 ];
 
+function permissionAccessType(permKey) {
+  if (String(permKey || '').includes('view_')) {
+    return { label: 'مشاهده (View)', tone: 'neutral' };
+  }
+  return { label: 'مدیریت (Manage)', tone: 'gold' };
+}
+
+function formatSnapshotPairs(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object' || Object.keys(snapshot).length === 0) {
+    return [{ k: 'وضعیت', v: 'مقدار قبلی ثبت نشده' }];
+  }
+  return Object.entries(snapshot).map(([k, v]) => {
+    let display = '';
+    if (Array.isArray(v)) {
+      display = v.length === 0 ? 'خالی' : v.map((item) => (typeof item === 'object' && item?.name ? item.name : String(item))).join('، ');
+    } else if (typeof v === 'object' && v !== null) {
+      display = Object.entries(v).map(([sk, sv]) => `${sk}: ${sv}`).join(' · ');
+    } else {
+      display = String(v);
+    }
+    return { k, v: display };
+  });
+}
+
 export default function AccessControlPage({ apiClient, liveMode, currentUser, onNotify }) {
-  const [activeTab, setActiveTab] = useState('users');
+  // Two focused views: 'roles' (Roles, Categorized Permission Matrix & Users) | 'audit' (Searchable Security Audit Log)
+  const [activeView, setActiveView] = useState('roles');
   const [permissions, setPermissions] = useState(liveMode ? [] : DEMO_PERMISSIONS);
   const [roles, setRoles] = useState(liveMode ? [] : DEMO_ROLES);
   const [users, setUsers] = useState(liveMode ? [] : DEMO_USERS);
   const [auditLogs, setAuditLogs] = useState(liveMode ? [] : DEMO_AUDIT);
+
+  // Audit filters & pagination
   const [auditSource, setAuditSource] = useState('all');
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditDateFrom, setAuditDateFrom] = useState('');
+  const [auditDateTo, setAuditDateTo] = useState('');
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
+  const [expandedAuditId, setExpandedAuditId] = useState(null);
+
+  // Expandable permission categories
+  const [openCategories, setOpenCategories] = useState({ sales: true, expenses: true, reports: true, access: true });
 
   const [loading, setLoading] = useState(Boolean(liveMode));
   const [error, setError] = useState('');
@@ -77,7 +123,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
   const [selectedRoleIds, setSelectedRoleIds] = useState([]);
   const [userReason, setUserReason] = useState('');
 
-  const [editingRole, setEditingRole] = useState(null); // null | { mode: 'create' | 'edit', role? }
+  const [editingRole, setEditingRole] = useState(null);
   const [roleName, setRoleName] = useState('');
   const [rolePerms, setRolePerms] = useState([]);
   const [roleReason, setRoleReason] = useState('');
@@ -108,7 +154,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       if (err?.status === 403) {
         setForbidden(true);
       } else {
-        setError(err?.message || 'خطا در دریافت اطلاعات دسترسی و نقش‌ها.');
+        setError(err?.message || 'دریافت اطلاعات نقش‌ها و دسترسی‌ها با خطا مواجه شد.');
       }
     } finally {
       setLoading(false);
@@ -125,7 +171,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       if (err?.status === 403) {
         setForbidden(true);
       } else {
-        setError(err?.message || 'خطا در دریافت گزارش ممیزی.');
+        setError(err?.message || 'دریافت گزارش ممیزی با خطا مواجه شد.');
       }
     }
   }, [apiClient, liveMode]);
@@ -139,6 +185,36 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       loadAudit(auditSource, auditPage);
     }
   }, [auditSource, auditPage, forbidden, liveMode, loadAudit]);
+
+  const groupedPermissions = useMemo(() => {
+    const map = new Map();
+    for (const perm of permissions) {
+      const key = perm.category || 'other';
+      if (!map.has(key)) {
+        map.set(key, {
+          category: key,
+          category_label: perm.category_label || 'سایر مجوزها',
+          items: [],
+        });
+      }
+      map.get(key).items.push(perm);
+    }
+    return Array.from(map.values());
+  }, [permissions]);
+
+  const filteredAuditLogs = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    return auditLogs.filter((entry) => {
+      if (q) {
+        const hay = `${entry.actor || ''} ${entry.action_label || ''} ${entry.target_label || ''} ${entry.reason || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      const isoDay = String(entry.created_at || '').slice(0, 10);
+      if (auditDateFrom && isoDay && isoDay < auditDateFrom) return false;
+      if (auditDateTo && isoDay && isoDay > auditDateTo) return false;
+      return true;
+    });
+  }, [auditLogs, auditSearch, auditDateFrom, auditDateTo]);
 
   const openUserModal = (user) => {
     setEditingUser(user);
@@ -171,7 +247,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       await loadAll();
       await loadAudit(auditSource, 1);
     } catch (err) {
-      setModalError(err?.message || 'خطا در ذخیره نقش‌های کاربر.');
+      setModalError(err?.message || 'ذخیره نقش‌های کاربر با خطا مواجه شد.');
     } finally {
       setSubmitting(false);
     }
@@ -201,7 +277,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       return;
     }
     if (roleReason.trim().length < 3) {
-      setModalError('ذکر دلیل ایجاد یا ویرایش نقش (حداقل ۳ کاراکتر) الزامی است.');
+      setModalError('ذکر دلیل تغییر امنیتی (حداقل ۳ کاراکتر) الزامی است.');
       return;
     }
     if (!liveMode || !apiClient) {
@@ -231,7 +307,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       await loadAll();
       await loadAudit(auditSource, 1);
     } catch (err) {
-      setModalError(err?.message || 'خطا در ذخیره نقش.');
+      setModalError(err?.message || 'ذخیره نقش با خطا مواجه شد.');
     } finally {
       setSubmitting(false);
     }
@@ -257,7 +333,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       await loadAll();
       await loadAudit(auditSource, 1);
     } catch (err) {
-      setModalError(err?.message || 'خطا در حذف نقش.');
+      setModalError(err?.message || 'حذف نقش با خطا مواجه شد.');
     } finally {
       setSubmitting(false);
     }
@@ -265,12 +341,12 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
 
   if (forbidden || (liveMode && !canManageRbac)) {
     return (
-      <section className="access-page" aria-labelledby="access-heading">
-        <div className="access-state-box forbidden" role="alert" data-testid="access-forbidden">
+      <section className="sn-page" aria-labelledby="access-heading">
+        <div className="sn-state forbidden" role="alert" data-testid="access-forbidden">
           <Icon name="lock" size={32} />
-          <h1 id="access-heading">دسترسی محدود به مدیر امنیت و سوپرکاربر</h1>
-          <p>
-            مدیریت نقش‌ها، ماتریس مجوزها و مشاهده گزارش ممیزی امنیتی فقط برای سوپرکاربران یا کارکنان دارای مجوز صریح مدیریت دسترسی (<code>accounts.manage_rbac</code>) مجاز است.
+          <h1 id="access-heading" className="sn-page-title">دسترسی محدود به مدیر امنیت و سوپرکاربر</h1>
+          <p className="sn-page-subtitle">
+            مدیریت نقش‌ها، مجوزها و مشاهده تاریخچه ممیزی فقط برای سوپرکاربران یا کارکنان دارای مجوز صریح مدیریت دسترسی مجاز است.
           </p>
         </div>
       </section>
@@ -278,192 +354,325 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
   }
 
   return (
-    <section className="access-page" aria-labelledby="access-heading" data-testid="access-page">
-      <header className="access-header">
-        <div>
-          <h1 id="access-heading">مدیریت نقش‌ها، مجوزها و گزارش ممیزی</h1>
-          <p>کنترل دسترسی چندنقشی، جلوگیری از افزایش غیرمجاز دسترسی و تاریخچه تغییرناپذیر ممیزی</p>
+    <section className="sn-page" aria-labelledby="access-heading" data-testid="access-page">
+      {/* Clean Page Header */}
+      <header className="sn-page-header">
+        <div className="sn-page-title-wrap">
+          <h1 id="access-heading" className="sn-page-title">مدیریت دسترسی و گزارش ممیزی</h1>
+          <p className="sn-page-subtitle">تعریف نقش‌ها، تفکیک مجوزهای مشاهده و مدیریت، و ردیابی تغییرناپذیر تغییرات امنیتی</p>
         </div>
-        <button type="button" className="primary-button" onClick={openCreateRole} data-testid="rbac-create-role-btn">
-          <Icon name="plus" size={18} />
-          <span>ایجاد نقش جدید</span>
-        </button>
+        <div className="sn-page-actions">
+          <button
+            type="button"
+            className="sn-btn sn-btn-primary"
+            onClick={openCreateRole}
+            data-testid="rbac-create-role-btn"
+          >
+            <Icon name="plus" size={18} />
+            <span>ایجاد نقش جدید</span>
+          </button>
+        </div>
       </header>
 
-      <nav className="access-tabs" aria-label="بخش‌های مدیریت دسترسی">
+      {/* Two Clearly Separated Views */}
+      <nav className="sn-segmented" aria-label="نمای مدیریت دسترسی">
         <button
           type="button"
-          className={`access-tab-btn ${activeTab === 'users' ? 'active' : ''}`}
-          onClick={() => setActiveTab('users')}
-          data-testid="tab-users"
-        >
-          کاربران و تخصیص نقش ({users.length})
-        </button>
-        <button
-          type="button"
-          className={`access-tab-btn ${activeTab === 'roles' ? 'active' : ''}`}
-          onClick={() => setActiveTab('roles')}
+          className={`sn-seg-btn ${activeView === 'roles' ? 'active' : ''}`}
+          aria-pressed={activeView === 'roles'}
+          onClick={() => setActiveView('roles')}
           data-testid="tab-roles"
         >
-          نقش‌ها و ماتریس مجوزها ({roles.length})
+          <Icon name="shield" size={17} />
+          <span>نقش‌ها و مجوزها ({roles.length})</span>
         </button>
         <button
           type="button"
-          className={`access-tab-btn ${activeTab === 'audit' ? 'active' : ''}`}
-          onClick={() => setActiveTab('audit')}
+          className={`sn-seg-btn ${activeView === 'audit' ? 'active' : ''}`}
+          aria-pressed={activeView === 'audit'}
+          onClick={() => setActiveView('audit')}
           data-testid="tab-audit"
         >
-          گزارش ممیزی تغییرناپذیر
+          <Icon name="history" size={17} />
+          <span>گزارش ممیزی امنیتی</span>
         </button>
       </nav>
 
       {loading && (
-        <div className="access-state-box" role="status">
-          <p>در حال بارگذاری اطلاعات دسترسی و ممیزی…</p>
+        <div className="sn-state" role="status" aria-live="polite">
+          <p>در حال بارگذاری نقش‌ها، کارکنان و مجوزها…</p>
         </div>
       )}
 
       {!loading && error && (
-        <div className="access-state-box error" role="alert">
+        <div className="sn-state error" role="alert">
           <p>{error}</p>
-          <button type="button" className="secondary-button" onClick={loadAll}>تلاش مجدد</button>
+          <button type="button" className="sn-btn" onClick={loadAll}>تلاش مجدد</button>
         </div>
       )}
 
-      {!loading && !error && activeTab === 'users' && (
-        <article className="access-card" data-testid="rbac-users-panel">
-          <h2>کارکنان و نقش‌های تخصیص‌داده‌شده</h2>
-          <div className="access-table-wrap">
-            <table className="access-table">
-              <thead>
-                <tr>
-                  <th>نام کاربری</th>
-                  <th>سطح دسترسی مؤثر</th>
-                  <th>نقش‌های فعلی</th>
-                  <th>عملیات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.id}>
-                    <td>
-                      <strong>{u.username}</strong>
-                      {(u.first_name || u.last_name) && <div><small>{`${u.first_name} ${u.last_name}`.trim()}</small></div>}
-                    </td>
-                    <td>
-                      <div className="access-badge-row">
-                        {u.is_superuser && <span className="access-badge super">سوپرکاربر</span>}
-                        {u.is_manager && <span className="access-badge sensitive">مدیر فروش</span>}
-                        {u.is_expense_manager && <span className="access-badge sensitive">مدیر هزینه</span>}
-                        {u.can_manage_rbac && <span className="access-badge critical">مدیر دسترسی</span>}
-                        {!u.is_superuser && !u.is_manager && !u.is_expense_manager && !u.can_manage_rbac && (
-                          <span className="access-badge">کارمند عادی</span>
-                        )}
-                      </div>
-                    </td>
-                    <td>
-                      <div className="access-badge-row">
-                        {(u.roles || []).length === 0 ? (
-                          <span className="access-badge">بدون نقش گروهی</span>
-                        ) : (
-                          u.roles.map((r) => <span key={r.id} className="access-badge">{r.name}</span>)
-                        )}
-                      </div>
-                    </td>
-                    <td>
+      {/* VIEW A — Roles, Categorized Permission Matrix & Assigned Users */}
+      {!loading && !error && activeView === 'roles' && (
+        <>
+          {/* Existing Roles Cards */}
+          <article className="sn-card" data-testid="rbac-roles-panel">
+            <div className="sn-card-header">
+              <div>
+                <h2 className="sn-card-title">نقش‌های تعریف‌شده</h2>
+                <p className="sn-card-subtitle">هر نقش مجموعه‌ای از مجوزهای مشخص است که به یک یا چند کارمند تخصیص می‌یابد</p>
+              </div>
+              <span className="sn-badge">{roles.length} نقش فعال</span>
+            </div>
+
+            <div className="acc-roles-grid">
+              {roles.map((r) => (
+                <div key={r.id} className="acc-role-card">
+                  <div>
+                    <div className="acc-role-head">
+                      <h3 className="acc-role-name">{r.name}</h3>
+                      {r.is_protected ? (
+                        <span className="sn-badge gold">نقش سیستمی</span>
+                      ) : (
+                        <span className="sn-badge neutral">{r.member_count} عضو</span>
+                      )}
+                    </div>
+                    <p className="sn-card-subtitle" style={{ marginTop: 6 }}>
+                      {r.is_protected
+                        ? `نقش پایه سیستم (${r.member_count} عضو)`
+                        : 'نقش سفارشی با مجوزهای تفکیک‌شده'}
+                    </p>
+                  </div>
+
+                  <div className="acc-badge-row">
+                    {r.permissions.length === 0 ? (
+                      <span className="sn-badge neutral">بدون مجوز مدیریتی</span>
+                    ) : (
+                      r.permissions.map((pKey) => {
+                        const meta = permissions.find((p) => p.key === pKey);
+                        const tone = meta?.risk === 'critical' ? 'danger' : meta?.risk === 'sensitive' ? 'gold' : '';
+                        return (
+                          <span key={pKey} className={`sn-badge ${tone}`}>
+                            {meta?.label || pKey}
+                          </span>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="acc-actions">
+                    <button
+                      type="button"
+                      className="sn-btn sn-btn-sm"
+                      onClick={() => openEditRole(r)}
+                      data-testid={`edit-role-${r.name}`}
+                    >
+                      ویرایش مجوزها
+                    </button>
+                    {!r.is_protected && (
                       <button
                         type="button"
-                        className="secondary-button"
-                        onClick={() => openUserModal(u)}
-                        data-testid={`edit-user-roles-${u.username}`}
+                        className="sn-btn sn-btn-sm sn-btn-danger"
+                        onClick={() => { setDeletingRole(r); setDeleteReason(''); setModalError(''); }}
+                        data-testid={`delete-role-${r.name}`}
                       >
-                        تغییر نقش‌ها
+                        حذف نقش
                       </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </article>
-      )}
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </article>
 
-      {!loading && !error && activeTab === 'roles' && (
-        <article className="access-card" data-testid="rbac-roles-panel">
-          <div className="access-card-header">
-            <h2>نقش‌ها و ماتریس مجوزها</h2>
-            <button type="button" className="primary-button" onClick={openCreateRole}>ایجاد نقش جدید</button>
-          </div>
-          <div className="access-table-wrap">
-            <table className="access-table">
-              <thead>
-                <tr>
-                  <th>نام نقش</th>
-                  <th>مجوزهای فعال</th>
-                  <th>تعداد اعضا</th>
-                  <th>عملیات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {roles.map((r) => (
-                  <tr key={r.id}>
-                    <td>
-                      <strong>{r.name}</strong>
-                      {r.is_protected && <div><span className="access-badge super">نقش سیستمی</span></div>}
-                    </td>
-                    <td>
-                      <div className="access-badge-row">
-                        {r.permissions.length === 0 ? (
-                          <span className="access-badge">بدون مجوز مدیریتی</span>
-                        ) : (
-                          r.permissions.map((pKey) => {
-                            const meta = permissions.find((p) => p.key === pKey);
-                            return (
-                              <span key={pKey} className={`access-badge ${meta?.risk || ''}`}>
-                                {meta?.label || pKey}
-                              </span>
-                            );
-                          })
-                        )}
+          {/* Categorized Expandable Permission Matrix */}
+          <article className="sn-card" data-testid="rbac-permission-matrix">
+            <div className="sn-card-header">
+              <div>
+                <h2 className="sn-card-title">ماتریس مجوزها به تفکیک بخش</h2>
+                <p className="sn-card-subtitle">تفکیک روشن میان مجوزهای مشاهده و مدیریت و نقش‌های دارای هر مجوز</p>
+              </div>
+            </div>
+
+            <div className="acc-group-list">
+              {groupedPermissions.map((grp) => {
+                const isOpen = Boolean(openCategories[grp.category]);
+                return (
+                  <div key={grp.category} className="acc-group">
+                    <button
+                      type="button"
+                      className="acc-group-toggle"
+                      aria-expanded={isOpen}
+                      onClick={() =>
+                        setOpenCategories((prev) => ({ ...prev, [grp.category]: !prev[grp.category] }))
+                      }
+                    >
+                      <span>{grp.category_label} ({grp.items.length})</span>
+                      <Icon name={isOpen ? 'up' : 'down'} size={16} />
+                    </button>
+                    {isOpen && (
+                      <div className="acc-group-body">
+                        {grp.items.map((perm) => {
+                          const accessType = permissionAccessType(perm.key);
+                          const holdingRoles = roles.filter((r) => (r.permissions || []).includes(perm.key));
+                          return (
+                            <div key={perm.key} className="acc-perm-row">
+                              <div className="acc-perm-info">
+                                <div className="acc-badge-row">
+                                  <strong>{perm.label}</strong>
+                                  <span className={`sn-badge ${accessType.tone}`}>{accessType.label}</span>
+                                  {perm.risk === 'critical' && <span className="sn-badge danger">بسیار حساس</span>}
+                                </div>
+                                <small>{perm.description}</small>
+                              </div>
+                              <div className="acc-badge-row" aria-label="نقش‌های دارای این مجوز">
+                                {holdingRoles.length === 0 ? (
+                                  <span className="sn-badge neutral">فقط سوپرکاربر</span>
+                                ) : (
+                                  holdingRoles.map((hr) => (
+                                    <span key={hr.id} className="sn-badge">{hr.name}</span>
+                                  ))
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    </td>
-                    <td>{r.member_count}</td>
-                    <td>
-                      <div className="access-actions-row">
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </article>
+
+          {/* Assigned Staff Users */}
+          <article className="sn-card" data-testid="rbac-users-panel">
+            <div className="sn-card-header">
+              <div>
+                <h2 className="sn-card-title">کارکنان و نقش‌های تخصیص‌داده‌شده</h2>
+                <p className="sn-card-subtitle">تخصیص یک یا چند نقش به هر کارمند با ثبت خودکار دلیل در گزارش ممیزی</p>
+              </div>
+              <span className="sn-badge">{users.length} کاربر فعال</span>
+            </div>
+
+            {/* Desktop Table */}
+            <div className="sn-table-wrap sn-table-desktop">
+              <table className="sn-table">
+                <thead>
+                  <tr>
+                    <th>کاربر</th>
+                    <th>سطح دسترسی مؤثر</th>
+                    <th>نقش‌های فعلی</th>
+                    <th>عملیات</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr key={u.id}>
+                      <td>
+                        <strong>{u.username}</strong>
+                        {(u.first_name || u.last_name) && (
+                          <div><small className="sn-kpi-label">{`${u.first_name} ${u.last_name}`.trim()}</small></div>
+                        )}
+                      </td>
+                      <td>
+                        <div className="acc-badge-row">
+                          {u.is_superuser && <span className="sn-badge gold">سوپرکاربر</span>}
+                          {u.is_manager && <span className="sn-badge">مدیر فروش</span>}
+                          {u.is_expense_manager && <span className="sn-badge">مدیر هزینه</span>}
+                          {u.can_manage_rbac && <span className="sn-badge danger">مدیر دسترسی</span>}
+                          {!u.is_superuser && !u.is_manager && !u.is_expense_manager && !u.can_manage_rbac && (
+                            <span className="sn-badge neutral">کارمند عادی</span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="acc-badge-row">
+                          {(u.roles || []).length === 0 ? (
+                            <span className="sn-badge neutral">بدون نقش گروهی</span>
+                          ) : (
+                            u.roles.map((r) => <span key={r.id} className="sn-badge">{r.name}</span>)
+                          )}
+                        </div>
+                      </td>
+                      <td>
                         <button
                           type="button"
-                          className="secondary-button"
-                          onClick={() => openEditRole(r)}
-                          data-testid={`edit-role-${r.name}`}
+                          className="sn-btn sn-btn-sm"
+                          onClick={() => openUserModal(u)}
+                          data-testid={`edit-user-roles-${u.username}`}
                         >
-                          ویرایش مجوزها
+                          تغییر نقش‌ها
                         </button>
-                        {!r.is_protected && (
-                          <button
-                            type="button"
-                            className="danger-button"
-                            onClick={() => { setDeletingRole(r); setDeleteReason(''); setModalError(''); }}
-                            data-testid={`delete-role-${r.name}`}
-                          >
-                            حذف
-                          </button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </article>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile User Record Cards (< 768px) */}
+            <div className="sn-mobile-list" aria-label="فهرست کاربران در نمای موبایل">
+              {users.map((u) => (
+                <div key={u.id} className="sn-mobile-item">
+                  <div className="sn-mobile-item-head">
+                    <strong>{u.username}</strong>
+                    {u.is_superuser ? (
+                      <span className="sn-badge gold">سوپرکاربر</span>
+                    ) : u.can_manage_rbac ? (
+                      <span className="sn-badge danger">مدیر دسترسی</span>
+                    ) : (
+                      <span className="sn-badge neutral">کارمند</span>
+                    )}
+                  </div>
+                  <div className="acc-badge-row">
+                    {(u.roles || []).length === 0 ? (
+                      <span className="sn-badge neutral">بدون نقش گروهی</span>
+                    ) : (
+                      u.roles.map((r) => <span key={r.id} className="sn-badge">{r.name}</span>)
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    className="sn-btn sn-btn-sm"
+                    onClick={() => openUserModal(u)}
+                  >
+                    تغییر نقش‌ها
+                  </button>
+                </div>
+              ))}
+            </div>
+          </article>
+        </>
       )}
 
-      {!loading && !error && activeTab === 'audit' && (
-        <article className="access-card" data-testid="rbac-audit-panel">
-          <div className="access-card-header">
-            <h2>گزارش ممیزی امنیتی و مالی</h2>
-            <div className="access-actions-row">
-              <label htmlFor="audit-source-filter">منبع:</label>
+      {/* VIEW B — Searchable Security Audit Log */}
+      {!loading && !error && activeView === 'audit' && (
+        <article className="sn-card" data-testid="rbac-audit-panel">
+          <div className="sn-card-header">
+            <div>
+              <h2 className="sn-card-title">گزارش ممیزی امنیتی و مالی</h2>
+              <p className="sn-card-subtitle">تاریخچه تغییرناپذیر عملیات نقش‌ها، فروش و هزینه‌ها</p>
+            </div>
+          </div>
+
+          <div className="sn-notice" role="note">
+            تمامی سوابق ممیزی در لایه سرور و پایگاه داده محافظت‌شده و تغییرناپذیر (غیرقابل ویرایش و غیرقابل حذف) هستند.
+          </div>
+
+          <div className="acc-audit-filters" role="search" aria-label="فیلترهای گزارش ممیزی">
+            <div className="sn-field">
+              <label htmlFor="audit-search-input">جست‌وجو (عامل، هدف یا دلیل)</label>
+              <input
+                id="audit-search-input"
+                type="search"
+                placeholder="مثلاً نام نقش یا نام کاربری…"
+                value={auditSearch}
+                onChange={(e) => setAuditSearch(e.target.value)}
+                data-testid="audit-search-input"
+              />
+            </div>
+            <div className="sn-field">
+              <label htmlFor="audit-source-filter">بخش / منبع</label>
               <select
                 id="audit-source-filter"
                 value={auditSource}
@@ -475,77 +684,194 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                 <option value="expenses">هزینه‌ها</option>
               </select>
             </div>
+            <div className="sn-field">
+              <label htmlFor="audit-date-from">از تاریخ (میلادی)</label>
+              <input
+                id="audit-date-from"
+                type="date"
+                value={auditDateFrom}
+                onChange={(e) => setAuditDateFrom(e.target.value)}
+              />
+            </div>
+            <div className="sn-field">
+              <label htmlFor="audit-date-to">تا تاریخ (میلادی)</label>
+              <input
+                id="audit-date-to"
+                type="date"
+                value={auditDateTo}
+                onChange={(e) => setAuditDateTo(e.target.value)}
+              />
+            </div>
           </div>
 
-          <div className="access-notice" role="note">
-            تمامی سوابق ممیزی در لایه سرور و پایگاه داده محافظت‌شده و تغییرناپذیر (غیرقابل ویرایش و غیرقابل حذف) هستند.
-          </div>
-
-          <div className="access-table-wrap">
-            <table className="access-table">
-              <thead>
-                <tr>
-                  <th>تاریخ</th>
-                  <th>منبع</th>
-                  <th>عملیات</th>
-                  <th>هدف</th>
-                  <th>تغییر مبلغ</th>
-                  <th>دلیل</th>
-                  <th>عامل</th>
-                </tr>
-              </thead>
-              <tbody>
-                {auditLogs.length === 0 ? (
-                  <tr>
-                    <td colSpan={7}>سابقه ممیزی در این فیلتر ثبت نشده است.</td>
-                  </tr>
-                ) : (
-                  auditLogs.map((entry) => (
-                    <tr key={entry.id}>
-                      <td>{entry.created_at_jalali}</td>
-                      <td><span className="access-badge">{entry.source_label}</span></td>
-                      <td><strong>{entry.action_label}</strong></td>
-                      <td>{entry.target_label}</td>
-                      <td>
-                        {entry.amount_delta_toman !== null && entry.amount_delta_toman !== undefined
-                          ? `${formatTomanEN(entry.amount_delta_toman)} تومان`
-                          : '—'}
-                      </td>
-                      <td>{entry.reason || '—'}</td>
-                      <td>{entry.actor}</td>
+          {filteredAuditLogs.length === 0 ? (
+            <div className="sn-state">
+              <p>سابقه ممیزی مطابق فیلتر انتخابی یافت نشد.</p>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Audit Table with Expandable Before/After Row */}
+              <div className="sn-table-wrap sn-table-desktop">
+                <table className="sn-table">
+                  <thead>
+                    <tr>
+                      <th>تاریخ</th>
+                      <th>بخش</th>
+                      <th>عملیات</th>
+                      <th>هدف</th>
+                      <th>عامل</th>
+                      <th>دلیل</th>
+                      <th>جزئیات</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  </thead>
+                  <tbody>
+                    {filteredAuditLogs.map((entry) => {
+                      const isExpanded = expandedAuditId === entry.id;
+                      return (
+                        <Fragment key={entry.id}>
+                          <tr>
+                            <td><bdi>{entry.created_at_jalali}</bdi></td>
+                            <td><span className="sn-badge">{entry.source_label}</span></td>
+                            <td><strong>{entry.action_label}</strong></td>
+                            <td><bdi>{entry.target_label}</bdi></td>
+                            <td><bdi>{entry.actor}</bdi></td>
+                            <td>{entry.reason || '—'}</td>
+                            <td>
+                              <button
+                                type="button"
+                                className="sn-btn sn-btn-sm"
+                                aria-expanded={isExpanded}
+                                onClick={() => setExpandedAuditId(isExpanded ? null : entry.id)}
+                                data-testid={`audit-detail-toggle-${entry.id}`}
+                              >
+                                {isExpanded ? 'بستن' : 'جزئیات تغییر'}
+                              </button>
+                            </td>
+                          </tr>
+                          {isExpanded && (
+                            <tr>
+                              <td colSpan={7}>
+                                <div className="acc-diff-box" data-testid={`audit-diff-${entry.id}`}>
+                                  <div className="acc-diff-col">
+                                    <h4>قبل از تغییر</h4>
+                                    <dl className="acc-diff-kv">
+                                      {formatSnapshotPairs(entry.before_snapshot).map((pair) => (
+                                        <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                                      ))}
+                                    </dl>
+                                  </div>
+                                  <div className="acc-diff-col">
+                                    <h4>پس از تغییر</h4>
+                                    <dl className="acc-diff-kv">
+                                      {formatSnapshotPairs(entry.after_snapshot).map((pair) => (
+                                        <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                                      ))}
+                                      {entry.amount_delta_toman !== null && entry.amount_delta_toman !== undefined && (
+                                        <div>
+                                          <dt>تغییر مبلغ:</dt>
+                                          <dd><bdi>{formatTomanEN(entry.amount_delta_toman)}</bdi> تومان</dd>
+                                        </div>
+                                      )}
+                                    </dl>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Audit Record Cards (< 768px) */}
+              <div className="sn-mobile-list" aria-label="سوابق ممیزی در نمای موبایل">
+                {filteredAuditLogs.map((entry) => {
+                  const isExpanded = expandedAuditId === entry.id;
+                  return (
+                    <div key={entry.id} className="sn-mobile-item">
+                      <div className="sn-mobile-item-head">
+                        <strong>{entry.action_label}</strong>
+                        <span className="sn-badge">{entry.source_label}</span>
+                      </div>
+                      <div className="sn-mobile-item-row">
+                        <span>هدف</span>
+                        <strong><bdi>{entry.target_label}</bdi></strong>
+                      </div>
+                      <div className="sn-mobile-item-row">
+                        <span>عامل / تاریخ</span>
+                        <span><bdi>{entry.actor}</bdi> · <bdi>{entry.created_at_jalali}</bdi></span>
+                      </div>
+                      {entry.reason && (
+                        <div className="sn-mobile-item-row">
+                          <span>دلیل</span>
+                          <span>{entry.reason}</span>
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        className="sn-btn sn-btn-sm"
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedAuditId(isExpanded ? null : entry.id)}
+                      >
+                        {isExpanded ? 'بستن جزئیات' : 'مشاهده قبل و بعد'}
+                      </button>
+                      {isExpanded && (
+                        <div className="acc-diff-box">
+                          <div className="acc-diff-col">
+                            <h4>قبل از تغییر</h4>
+                            <dl className="acc-diff-kv">
+                              {formatSnapshotPairs(entry.before_snapshot).map((pair) => (
+                                <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                              ))}
+                            </dl>
+                          </div>
+                          <div className="acc-diff-col">
+                            <h4>پس از تغییر</h4>
+                            <dl className="acc-diff-kv">
+                              {formatSnapshotPairs(entry.after_snapshot).map((pair) => (
+                                <div key={pair.k}><dt>{pair.k}:</dt><dd>{pair.v}</dd></div>
+                              ))}
+                            </dl>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
 
           {auditTotalPages > 1 && (
-            <div className="access-actions-row">
-              <button type="button" className="secondary-button" disabled={auditPage <= 1} onClick={() => setAuditPage((p) => p - 1)}>
-                صفحه قبل
-              </button>
-              <span>صفحه {auditPage} از {auditTotalPages}</span>
-              <button type="button" className="secondary-button" disabled={auditPage >= auditTotalPages} onClick={() => setAuditPage((p) => p + 1)}>
-                صفحه بعد
-              </button>
+            <div className="sn-pagination">
+              <span className="sn-kpi-label">صفحه {auditPage} از {auditTotalPages}</span>
+              <div className="acc-actions">
+                <button type="button" className="sn-btn sn-btn-sm" disabled={auditPage <= 1} onClick={() => setAuditPage((p) => p - 1)}>
+                  صفحه قبل
+                </button>
+                <button type="button" className="sn-btn sn-btn-sm" disabled={auditPage >= auditTotalPages} onClick={() => setAuditPage((p) => p + 1)}>
+                  صفحه بعد
+                </button>
+              </div>
             </div>
           )}
         </article>
       )}
 
-      {/* Modal: Assign Roles to User */}
+      {/* Modal: Assign Multiple Roles to User */}
       {editingUser && (
         <Modal title={`تغییر نقش‌های کاربر: ${editingUser.username}`} onClose={() => setEditingUser(null)}>
-          <form onSubmit={handleSaveUserRoles} className="access-page">
-            <p className="access-notice">
-              انتخاب چند نقش به صورت هم‌زمان مجاز است. تغییر نقش‌ها بلافاصله در سطح سرور اعمال و در گزارش ممیزی ثبت می‌شود.
-            </p>
-            <div className="access-perm-grid">
+          <form onSubmit={handleSaveUserRoles} className="sn-page">
+            <div className="sn-notice">
+              تغییر نقش‌ها بلافاصله در سطح سرور اعمال و همراه با دلیل در گزارش ممیزی ثبت می‌شود.
+            </div>
+            <div className="acc-check-list">
               {roles.map((r) => {
                 const checked = selectedRoleIds.includes(r.id);
                 return (
-                  <label key={r.id} className="access-perm-item">
+                  <label key={r.id} className="acc-check-item">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -555,7 +881,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                         )
                       }
                     />
-                    <span className="access-perm-meta">
+                    <span className="acc-perm-info">
                       <strong>{r.name}</strong>
                       <small>{r.permissions.length} مجوز فعال</small>
                     </span>
@@ -563,7 +889,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                 );
               })}
             </div>
-            <div className="access-form-row">
+            <div className="sn-field">
               <label htmlFor="user-roles-reason">دلیل تغییر دسترسی (الزامی)</label>
               <input
                 id="user-roles-reason"
@@ -575,24 +901,24 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
               />
             </div>
             {modalError && <p className="field-error" role="alert">{modalError}</p>}
-            <div className="access-actions-row">
-              <button type="submit" className="primary-button" disabled={submitting} data-testid="confirm-user-roles-btn">
+            <div className="acc-actions">
+              <button type="submit" className="sn-btn sn-btn-primary" disabled={submitting} data-testid="confirm-user-roles-btn">
                 {submitting ? 'در حال ذخیره…' : 'تأیید و ثبت تغییر'}
               </button>
-              <button type="button" className="secondary-button" onClick={() => setEditingUser(null)}>انصراف</button>
+              <button type="button" className="sn-btn" onClick={() => setEditingUser(null)}>انصراف</button>
             </div>
           </form>
         </Modal>
       )}
 
-      {/* Modal: Create / Edit Role */}
+      {/* Modal: Create / Edit Role with Categorized Permissions */}
       {editingRole && (
         <Modal
           title={editingRole.mode === 'create' ? 'ایجاد نقش جدید' : `ویرایش نقش: ${editingRole.role.name}`}
           onClose={() => setEditingRole(null)}
         >
-          <form onSubmit={handleSaveRole} className="access-page">
-            <div className="access-form-row">
+          <form onSubmit={handleSaveRole} className="sn-page">
+            <div className="sn-field">
               <label htmlFor="role-name-input">نام نقش</label>
               <input
                 id="role-name-input"
@@ -604,11 +930,12 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                 required
               />
             </div>
-            <div className="access-perm-grid">
+            <div className="acc-check-list">
               {permissions.map((perm) => {
                 const checked = rolePerms.includes(perm.key);
+                const accessType = permissionAccessType(perm.key);
                 return (
-                  <label key={perm.key} className="access-perm-item">
+                  <label key={perm.key} className="acc-check-item">
                     <input
                       type="checkbox"
                       checked={checked}
@@ -618,17 +945,20 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                         )
                       }
                     />
-                    <span className="access-perm-meta">
-                      <strong>{perm.label}</strong>
+                    <span className="acc-perm-info">
+                      <span className="acc-badge-row">
+                        <strong>{perm.label}</strong>
+                        <span className={`sn-badge ${accessType.tone}`}>{accessType.label}</span>
+                        {perm.risk === 'critical' && <span className="sn-badge danger">حساس</span>}
+                      </span>
                       <small>{perm.description}</small>
-                      <span className={`access-badge ${perm.risk}`}>{perm.category_label}</span>
                     </span>
                   </label>
                 );
               })}
             </div>
-            <div className="access-form-row">
-              <label htmlFor="role-reason-input">دلیل تغییر (الزامی برای ثبت در ممیزی)</label>
+            <div className="sn-field">
+              <label htmlFor="role-reason-input">دلیل تغییر امنیتی (الزامی)</label>
               <input
                 id="role-reason-input"
                 type="text"
@@ -639,11 +969,11 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
               />
             </div>
             {modalError && <p className="field-error" role="alert">{modalError}</p>}
-            <div className="access-actions-row">
-              <button type="submit" className="primary-button" disabled={submitting} data-testid="confirm-role-save-btn">
+            <div className="acc-actions">
+              <button type="submit" className="sn-btn sn-btn-primary" disabled={submitting} data-testid="confirm-role-save-btn">
                 {submitting ? 'در حال ذخیره…' : 'ذخیره نقش و ثبت ممیزی'}
               </button>
-              <button type="button" className="secondary-button" onClick={() => setEditingRole(null)}>انصراف</button>
+              <button type="button" className="sn-btn" onClick={() => setEditingRole(null)}>انصراف</button>
             </div>
           </form>
         </Modal>
@@ -652,9 +982,9 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       {/* Modal: Delete Role Confirmation */}
       {deletingRole && (
         <Modal title={`تأیید حذف نقش: ${deletingRole.name}`} small onClose={() => setDeletingRole(null)}>
-          <form onSubmit={handleDeleteRole} className="access-page">
-            <p>آیا از حذف نقش «{deletingRole.name}» اطمینان دارید؟ این عملیات در گزارش ممیزی ثبت خواهد شد.</p>
-            <div className="access-form-row">
+          <form onSubmit={handleDeleteRole} className="sn-page">
+            <p>آیا از حذف نقش «{deletingRole.name}» اطمینان دارید؟ این عملیات در تاریخچه ممیزی ثبت خواهد شد.</p>
+            <div className="sn-field">
               <label htmlFor="delete-role-reason">دلیل حذف نقش (الزامی)</label>
               <input
                 id="delete-role-reason"
@@ -665,9 +995,9 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
               />
             </div>
             {modalError && <p className="field-error" role="alert">{modalError}</p>}
-            <div className="access-actions-row">
-              <button type="submit" className="danger-button" disabled={submitting}>تأیید حذف نقش</button>
-              <button type="button" className="secondary-button" onClick={() => setDeletingRole(null)}>انصراف</button>
+            <div className="acc-actions">
+              <button type="submit" className="sn-btn sn-btn-danger" disabled={submitting}>تأیید حذف نقش</button>
+              <button type="button" className="sn-btn" onClick={() => setDeletingRole(null)}>انصراف</button>
             </div>
           </form>
         </Modal>
