@@ -77,6 +77,9 @@ describe('PR12 Public Website SEO, Metadata & Structured Data', () => {
       expect(parsed.aggregateRating).toBeUndefined();
       if (file === 'index.html') {
         expect(parsed.telephone).toBe('+989158585443');
+        expect(parsed.address?.addressLocality).toBe('مشهد');
+        expect(parsed.address?.streetAddress).toContain('پاستور ۹');
+        expect(parsed.openingHours).toBeUndefined();
       }
     }
   });
