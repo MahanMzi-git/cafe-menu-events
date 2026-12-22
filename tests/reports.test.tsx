@@ -2,6 +2,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// @ts-expect-error JS admin page module has no .d.ts declarations
 import ReportsPage from '../admin-panel/src/pages/ReportsPage.jsx';
 
 const SAMPLE_REPORT = {
