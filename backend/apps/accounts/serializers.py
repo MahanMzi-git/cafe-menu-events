@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from rest_framework import serializers
 
-from .permissions import is_expense_manager, is_reports_viewer, is_sales_manager
+from .permissions import is_expense_manager, is_rbac_manager, is_reports_viewer, is_sales_manager
 
 User = get_user_model()
 
@@ -15,6 +15,8 @@ class StaffUserSerializer(serializers.ModelSerializer):
     is_manager = serializers.SerializerMethodField()
     is_expense_manager = serializers.SerializerMethodField()
     can_view_reports = serializers.SerializerMethodField()
+    can_manage_rbac = serializers.SerializerMethodField()
+    roles = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -29,6 +31,8 @@ class StaffUserSerializer(serializers.ModelSerializer):
             "is_manager",
             "is_expense_manager",
             "can_view_reports",
+            "can_manage_rbac",
+            "roles",
         )
         read_only_fields = fields
 
@@ -40,3 +44,9 @@ class StaffUserSerializer(serializers.ModelSerializer):
 
     def get_can_view_reports(self, obj) -> bool:
         return is_reports_viewer(obj)
+
+    def get_can_manage_rbac(self, obj) -> bool:
+        return is_rbac_manager(obj)
+
+    def get_roles(self, obj) -> list[str]:
+        return list(obj.groups.order_by("name").values_list("name", flat=True))

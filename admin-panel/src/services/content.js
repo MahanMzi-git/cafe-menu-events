@@ -36,6 +36,10 @@ export const nav = [{
   label: 'گزارش‌های مالی',
   icon: 'chart'
 }, {
+  id: 'access',
+  label: 'دسترسی و ممیزی',
+  icon: 'shield'
+}, {
   id: 'events',
   label: 'رویدادها',
   icon: 'calendar'

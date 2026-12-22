@@ -11,6 +11,7 @@ urlpatterns = [
     path("api/v1/manage/sales/", include("apps.sales.urls")),
     path("api/v1/manage/expenses/", include("apps.expenses.urls")),
     path("api/v1/manage/reports/", include("apps.reports.urls")),
+    path("api/v1/manage/access/", include("apps.accounts.manage_urls")),
 ]
 
 if settings.DEBUG:

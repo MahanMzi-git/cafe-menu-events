@@ -10,6 +10,7 @@ import Settings from './pages/Settings.jsx';
 import SalesRegister from './pages/SalesRegister.jsx';
 import ExpensesPage from './pages/ExpensesPage.jsx';
 import ReportsPage from './pages/ReportsPage.jsx';
+import AccessControlPage from './pages/AccessControlPage.jsx';
 import RecordEditor from './components/RecordEditor.jsx';
 import CategoryManager from './components/CategoryManager.jsx';
 import LoginView from './components/LoginView.jsx';
@@ -20,6 +21,7 @@ import './styles/menu.css';
 import './styles/sales.css';
 import './styles/design-system.css';
 import './styles/reports.css';
+import './styles/access.css';
 import { asset, nav, normalize, statusLabel } from './services/content.js';
 import {
   AdminApiError,
@@ -591,6 +593,14 @@ export default function App() {
             )}
             {page === 'reports' && (
               <ReportsPage
+                apiClient={apiClient}
+                liveMode={liveMode}
+                currentUser={authUser}
+                onNotify={notify}
+              />
+            )}
+            {page === 'access' && (
+              <AccessControlPage
                 apiClient={apiClient}
                 liveMode={liveMode}
                 currentUser={authUser}

@@ -540,6 +540,38 @@ export function createAdminApiClient({
     return { blob, filename };
   }
 
+  async function listRbacPermissions(opts = {}) {
+    return request('/manage/access/permissions/', { method: 'GET', suppressExpiryCallback: true, ...opts });
+  }
+
+  async function listRbacRoles(opts = {}) {
+    return request('/manage/access/roles/', { method: 'GET', suppressExpiryCallback: true, ...opts });
+  }
+
+  async function createRbacRole(payload, opts = {}) {
+    return request('/manage/access/roles/', { method: 'POST', body: payload, suppressExpiryCallback: true, ...opts });
+  }
+
+  async function updateRbacRole(id, payload, opts = {}) {
+    return request(`/manage/access/roles/${encodeURIComponent(id)}/`, { method: 'PATCH', body: payload, suppressExpiryCallback: true, ...opts });
+  }
+
+  async function deleteRbacRole(id, payload, opts = {}) {
+    return request(`/manage/access/roles/${encodeURIComponent(id)}/`, { method: 'DELETE', body: payload, suppressExpiryCallback: true, ...opts });
+  }
+
+  async function listRbacUsers(opts = {}) {
+    return request('/manage/access/users/', { method: 'GET', suppressExpiryCallback: true, ...opts });
+  }
+
+  async function updateRbacUserRoles(id, payload, opts = {}) {
+    return request(`/manage/access/users/${encodeURIComponent(id)}/roles/`, { method: 'PATCH', body: payload, suppressExpiryCallback: true, ...opts });
+  }
+
+  async function listRbacAuditLogs(params = {}, opts = {}) {
+    return request(`/manage/access/audit-logs/${buildQueryString(params)}`, { method: 'GET', suppressExpiryCallback: true, ...opts });
+  }
+
   return {
     baseUrl,
     request,
@@ -577,5 +609,13 @@ export function createAdminApiClient({
     getFinancialReport,
     getFinancialReportFilterOptions,
     downloadFinancialReportPdf,
+    listRbacPermissions,
+    listRbacRoles,
+    createRbacRole,
+    updateRbacRole,
+    deleteRbacRole,
+    listRbacUsers,
+    updateRbacUserRoles,
+    listRbacAuditLogs,
   };
 }
