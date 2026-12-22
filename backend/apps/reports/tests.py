@@ -379,3 +379,69 @@ class FinancialReportsTests(TestCase):
         opts = opt_res.json()
         self.assertEqual(len(opts["categories"]), 2)
         self.assertEqual(len(opts["products"]), 2)
+
+    def test_pdf_editorial_design_persian_glyph_coverage_logo_and_multipage(self):
+        import arabic_reshaper
+        from reportlab.pdfbase.ttfonts import TTFontFile
+
+        from apps.reports.pdf_export import (
+            FONT_DIR,
+            FONT_REGULAR,
+            LOGO_PATH,
+            _ensure_fonts,
+            _wrap_rtl_lines,
+            render_financial_report_pdf,
+        )
+
+        # 1. Original Sinadia logo asset is bundled and non-empty
+        self.assertTrue(LOGO_PATH.is_file())
+        self.assertGreater(LOGO_PATH.stat().st_size, 10_000)
+
+        # 2. All bundled Vazirmatn TTFs cover 100% of reshaped Persian financial glyphs (regression for MarkaziText missing glyphs)
+        sample = "خانه سینادیا — گزارش جامع مدیریت مالی | فروش خالص، تخفیف، استرداد، کارت‌خوان، کارت‌به‌کارت، نقدی، دمنوش، رویداد، تومان، ۰۱۲۳۴۵۶۷۸۹٪،؛"
+        reshaped = arabic_reshaper.reshape(sample)
+        needed = {ord(ch) for ch in reshaped if not ch.isspace()}
+        for font_file in ("Vazirmatn-Regular.ttf", "Vazirmatn-SemiBold.ttf", "Vazirmatn-Bold.ttf"):
+            ff = TTFontFile(str(FONT_DIR / font_file), validate=0)
+            missing = needed - set(ff.charToGlyph.keys())
+            self.assertEqual(missing, set(), f"{font_file} is missing Persian presentation glyphs: {missing}")
+
+        # 3. Logical-first multi-line RTL wrapping keeps Line 1 at top (never reversed)
+        _ensure_fonts()
+        wrapped = _wrap_rtl_lines("تراز عملیاتی تقریبی صرفاً حاصل کسر هزینه‌های فعال از فروش خالص است.", FONT_REGULAR, 9.0, 120.0)
+        self.assertGreaterEqual(len(wrapped), 2)
+        self.assertTrue(wrapped[0].startswith("تراز عملیاتی"))
+        self.assertTrue(wrapped[-1].endswith("است."))
+
+        # 4. Multi-day report with purchases & expenses generates valid embedded-font PDF through the real API
+        for day_offset in range(12):
+            d = date(2026, 11, 25) + timedelta(days=day_offset)
+            self._make_purchase(
+                number=200 + day_offset,
+                created_at=datetime(d.year, d.month, d.day, 17, 15, tzinfo=TEHRAN),
+                items=[(self.item_latte, 2, 0), (self.item_cake, 1, 0)],
+                payments=[(PurchasePayment.Method.POS_TERMINAL, 330000)],
+                payment_summary=Purchase.PaymentSummary.POS_TERMINAL,
+            )
+            self._make_expense(
+                number=200 + day_offset,
+                category=self.exp_cat_cafe,
+                scope="cafe",
+                amount_toman=95000,
+                incurred_on=d,
+            )
+
+        client = self._client(self.sales_manager)
+        pdf_res = client.get("/api/v1/manage/reports/financial/pdf/?date_from=2026-11-25&date_to=2026-12-06")
+        self.assertEqual(pdf_res.status_code, 200)
+        self.assertEqual(pdf_res["Content-Type"], "application/pdf")
+        self.assertEqual(pdf_res.headers.get("Cache-Control"), "no-store")
+        self.assertTrue(pdf_res.content.startswith(b"%PDF-"))
+        self.assertIn(b"Vazirmatn-Regular", pdf_res.content)
+        self.assertIn(b"Vazirmatn-Bold", pdf_res.content)
+        self.assertGreater(len(pdf_res.content), 40_000)
+
+        # Direct renderer also handles empty-data report gracefully
+        empty_report = client.get("/api/v1/manage/reports/financial/?date_from=2026-01-01&date_to=2026-01-01").json()
+        empty_pdf = render_financial_report_pdf(empty_report)
+        self.assertTrue(empty_pdf.startswith(b"%PDF-"))
