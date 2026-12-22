@@ -69,6 +69,12 @@ test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
         const canonical = canonicalLinks[0]?.getAttribute('href') || '';
         const ld = document.head.querySelector('script[type="application/ld+json"]')?.textContent || '';
         const parsedLd = ld ? JSON.parse(ld) : null;
+        const graph = Array.isArray(parsedLd?.['@graph']) ? parsedLd['@graph'] : parsedLd ? [parsedLd] : [];
+        const webPageNode = graph.find((n: Record<string, unknown>) => n?.['@type'] === 'WebPage');
+        const hasFabricated = graph.some(
+          (n: Record<string, unknown>) =>
+            Boolean(n?.priceRange || n?.aggregateRating || n?.geo || n?.openingHours)
+        );
         const brokenImages = [...document.querySelectorAll('img')]
           .filter((img) => img.complete && img.offsetParent !== null && img.naturalWidth === 0)
           .map((img) => img.src);
@@ -82,8 +88,13 @@ test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
           twitterImage,
           canonicalCount: canonicalLinks.length,
           canonical,
-          ldUrl: parsedLd?.url || '',
-          ldValid: Boolean(parsedLd && parsedLd['@context'] === 'https://schema.org' && !parsedLd.priceRange),
+          ldUrl: (webPageNode?.url as string) || parsedLd?.url || '',
+          ldValid: Boolean(
+            parsedLd &&
+              parsedLd['@context'] === 'https://schema.org' &&
+              graph.length >= 4 &&
+              !hasFabricated
+          ),
           brokenImages,
         };
       });
