@@ -9,6 +9,7 @@ import Content from './pages/Content.jsx';
 import Settings from './pages/Settings.jsx';
 import SalesRegister from './pages/SalesRegister.jsx';
 import ExpensesPage from './pages/ExpensesPage.jsx';
+import ReportsPage from './pages/ReportsPage.jsx';
 import AccessControlPage from './pages/AccessControlPage.jsx';
 import RecordEditor from './components/RecordEditor.jsx';
 import CategoryManager from './components/CategoryManager.jsx';
@@ -19,6 +20,7 @@ import useRoute from './hooks/useRoute.js';
 import './styles/menu.css';
 import './styles/sales.css';
 import './styles/design-system.css';
+import './styles/reports.css';
 import './styles/access.css';
 import { asset, nav, normalize, statusLabel } from './services/content.js';
 import {
@@ -583,6 +585,14 @@ export default function App() {
             {page === 'expenses' && (
               <ExpensesPage
                 events={data.events}
+                apiClient={apiClient}
+                liveMode={liveMode}
+                currentUser={authUser}
+                onNotify={notify}
+              />
+            )}
+            {page === 'reports' && (
+              <ReportsPage
                 apiClient={apiClient}
                 liveMode={liveMode}
                 currentUser={authUser}
