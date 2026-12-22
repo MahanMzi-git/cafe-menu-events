@@ -96,13 +96,17 @@ class Command(BaseCommand):
 
         if options["sales_manager"]:
             mgr_group, _ = Group.objects.get_or_create(name="sales_manager")
-            perm = Permission.objects.filter(
-                content_type__app_label="sales",
-                codename="manage_sales_financials",
-            ).first()
-            if perm is not None:
-                mgr_group.permissions.add(perm)
-                user.user_permissions.add(perm)
+            for app_label, codename in (
+                ("sales", "manage_sales_financials"),
+                ("expenses", "manage_expenses"),
+            ):
+                perm = Permission.objects.filter(
+                    content_type__app_label=app_label,
+                    codename=codename,
+                ).first()
+                if perm is not None:
+                    mgr_group.permissions.add(perm)
+                    user.user_permissions.add(perm)
             user.groups.add(mgr_group)
 
         action = "Updated" if existing is not None else "Provisioned"

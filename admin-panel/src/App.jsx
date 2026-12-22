@@ -8,6 +8,7 @@ import Gallery from './pages/Gallery.jsx';
 import Content from './pages/Content.jsx';
 import Settings from './pages/Settings.jsx';
 import SalesRegister from './pages/SalesRegister.jsx';
+import ExpensesPage from './pages/ExpensesPage.jsx';
 import RecordEditor from './components/RecordEditor.jsx';
 import CategoryManager from './components/CategoryManager.jsx';
 import LoginView from './components/LoginView.jsx';
@@ -576,6 +577,15 @@ export default function App() {
                 onNotify={notify}
               />
             )}
+            {page === 'expenses' && (
+              <ExpensesPage
+                events={data.events}
+                apiClient={apiClient}
+                liveMode={liveMode}
+                currentUser={authUser}
+                onNotify={notify}
+              />
+            )}
             {['menu', 'events'].includes(page) && (
               <Management
                 key={page}
@@ -610,6 +620,7 @@ export default function App() {
                 settings={data.settings}
                 save={handleSaveSettings}
                 isLiveMode={liveMode}
+                isManager={Boolean(authUser?.is_manager || authUser?.is_superuser)}
                 saving={submitting}
               />
             )}

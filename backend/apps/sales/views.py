@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime, time, timedelta
+import re
+
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
 from django.shortcuts import get_object_or_404
@@ -11,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsManagerUser, IsStaffUser, is_sales_manager
+from apps.catalog.calendar import BUSINESS_TIME_ZONE, normalize_digits, parse_jalali_date
 from apps.catalog.locks import acquire_catalog_consistency_lock
 from apps.catalog.models import MenuItem
 from .models import (
@@ -60,6 +65,51 @@ from .services import (
 )
 
 
+class SalesManagementAPIView(APIView):
+    """Base API view ensuring Cache-Control: no-store on all sensitive sales/CRM responses (SEC-01)."""
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        response = super().finalize_response(request, response, *args, **kwargs)
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+MAX_PURCHASE_PAGE_SIZE = 100
+DEFAULT_PURCHASE_PAGE_SIZE = 20
+
+
+def _parse_filter_date(raw_value: str, field_name: str) -> date:
+    """Parse ISO YYYY-MM-DD or Jalali 13xx/14xx-MM-DD query date into a canonical Gregorian date."""
+    cleaned = normalize_digits((raw_value or "").strip())
+    match = re.fullmatch(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})", cleaned)
+    if not match:
+        raise ValueError(f"فرمت تاریخ {field_name} نامعتبر است (YYYY-MM-DD یا تاریخ شمسی).")
+    year = int(match.group(1))
+    if 1200 <= year <= 1599:
+        try:
+            return parse_jalali_date(cleaned)
+        except DjangoValidationError as exc:
+            raise ValueError(f"تاریخ شمسی {field_name} معتبر نیست.") from exc
+    try:
+        return date(year, int(match.group(2)), int(match.group(3)))
+    except ValueError as exc:
+        raise ValueError(f"تاریخ {field_name} معتبر نیست.") from exc
+
+
+def _parse_positive_int_param(raw_value: str | None, *, default: int, field_name: str, max_value: int | None = None) -> int:
+    if raw_value is None or str(raw_value).strip() == "":
+        return default
+    cleaned = normalize_digits(str(raw_value).strip())
+    if not cleaned.isdigit():
+        raise ValueError(f"مقدار {field_name} باید عدد صحیح مثبت باشد.")
+    parsed = int(cleaned)
+    if parsed < 1:
+        raise ValueError(f"مقدار {field_name} باید حداقل ۱ باشد.")
+    if max_value is not None and parsed > max_value:
+        raise ValueError(f"حداکثر مقدار مجاز برای {field_name} برابر {max_value} است.")
+    return parsed
+
+
 def _idempotency_conflict_response() -> Response:
     return Response(
         {"detail": "کلید یکتای ارسال قبلاً برای درخواست متفاوتی استفاده شده است."},
@@ -100,7 +150,7 @@ def _sales_summary_dict() -> dict:
     }
 
 
-class CustomerListCreateView(APIView):
+class CustomerListCreateView(SalesManagementAPIView):
     permission_classes = [IsStaffUser]
 
     def get(self, request):
@@ -221,7 +271,7 @@ class CustomerListCreateView(APIView):
         )
 
 
-class CustomerDetailView(APIView):
+class CustomerDetailView(SalesManagementAPIView):
     permission_classes = [IsStaffUser]
 
     def get(self, request, pk: int):
@@ -278,7 +328,7 @@ class CustomerDetailView(APIView):
         return Response({"customer": CustomerSerializer(customer, context={"metrics_map": metrics_map}).data})
 
 
-class CustomerMetricsView(APIView):
+class CustomerMetricsView(SalesManagementAPIView):
     permission_classes = [IsStaffUser]
 
     def get(self, request):
@@ -360,10 +410,31 @@ class CustomerMetricsView(APIView):
         )
 
 
-class PurchaseListCreateView(APIView):
+class PurchaseListCreateView(SalesManagementAPIView):
     permission_classes = [IsStaffUser]
 
     def get(self, request):
+        try:
+            page = _parse_positive_int_param(
+                request.query_params.get("page"),
+                default=1,
+                field_name="page",
+            )
+            page_size = _parse_positive_int_param(
+                request.query_params.get("page_size"),
+                default=DEFAULT_PURCHASE_PAGE_SIZE,
+                field_name="page_size",
+                max_value=MAX_PURCHASE_PAGE_SIZE,
+            )
+            raw_date_from = (request.query_params.get("date_from") or "").strip()
+            raw_date_to = (request.query_params.get("date_to") or "").strip()
+            parsed_from = _parse_filter_date(raw_date_from, "date_from") if raw_date_from else None
+            parsed_to = _parse_filter_date(raw_date_to, "date_to") if raw_date_to else None
+            if parsed_from and parsed_to and parsed_from > parsed_to:
+                raise ValueError("تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد.")
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
         qs = _purchase_queryset()
         fin_status = (request.query_params.get("status") or "").strip().lower()
         method = (request.query_params.get("payment_method") or "").strip().lower()
@@ -383,13 +454,30 @@ class PurchaseListCreateView(APIView):
                 | Q(customer_phone_snapshot__icontains=q)
                 | Q(note__icontains=q)
             )
+        if parsed_from is not None:
+            start_dt = datetime.combine(parsed_from, time.min, tzinfo=BUSINESS_TIME_ZONE)
+            qs = qs.filter(created_at__gte=start_dt)
+        if parsed_to is not None:
+            end_exclusive_dt = datetime.combine(parsed_to + timedelta(days=1), time.min, tzinfo=BUSINESS_TIME_ZONE)
+            qs = qs.filter(created_at__lt=end_exclusive_dt)
 
-        purchases = list(qs[:100])
+        total_filtered = qs.count()
+        total_pages = max(1, (total_filtered + page_size - 1) // page_size)
+        offset = (page - 1) * page_size
+        purchases = list(qs[offset : offset + page_size])
         return Response(
             {
                 "server_time": timezone.now().isoformat(),
                 "summary": _sales_summary_dict(),
                 "loyalty_settings": LoyaltySettingsSerializer(LoyaltySettings.get_solo()).data,
+                "pagination": {
+                    "page": page,
+                    "page_size": page_size,
+                    "total_filtered": total_filtered,
+                    "total_pages": total_pages,
+                    "date_from": parsed_from.isoformat() if parsed_from else None,
+                    "date_to": parsed_to.isoformat() if parsed_to else None,
+                },
                 "purchases": PurchaseSerializer(purchases, many=True).data,
             }
         )
@@ -591,7 +679,7 @@ class PurchaseListCreateView(APIView):
         )
 
 
-class PurchaseDetailView(APIView):
+class PurchaseDetailView(SalesManagementAPIView):
     permission_classes = [IsStaffUser]
 
     def get(self, request, pk: int):
@@ -599,7 +687,7 @@ class PurchaseDetailView(APIView):
         return Response({"purchase": PurchaseSerializer(purchase).data})
 
 
-class PurchasePaymentCreateView(APIView):
+class PurchasePaymentCreateView(SalesManagementAPIView):
     permission_classes = [IsStaffUser]
 
     def post(self, request, pk: int):
@@ -689,7 +777,7 @@ class PurchasePaymentCreateView(APIView):
         )
 
 
-class PurchaseCorrectView(APIView):
+class PurchaseCorrectView(SalesManagementAPIView):
     """Manager-only audited correction of a completed purchase."""
 
     permission_classes = [IsManagerUser]
@@ -818,7 +906,7 @@ class PurchaseCorrectView(APIView):
         )
 
 
-class PurchaseRefundView(APIView):
+class PurchaseRefundView(SalesManagementAPIView):
     """Manager-only full or partial refund with mandatory reason and loyalty reversal."""
 
     permission_classes = [IsManagerUser]
@@ -881,7 +969,7 @@ class PurchaseRefundView(APIView):
         )
 
 
-class LoyaltySettingsView(APIView):
+class LoyaltySettingsView(SalesManagementAPIView):
     def get_permissions(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsStaffUser()]
@@ -919,7 +1007,7 @@ _CAMPAIGN_RULE_FIELDS = frozenset(
 )
 
 
-class DiscountCampaignListCreateView(APIView):
+class DiscountCampaignListCreateView(SalesManagementAPIView):
     def get_permissions(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsStaffUser()]
@@ -952,7 +1040,7 @@ class DiscountCampaignListCreateView(APIView):
         return Response({"campaign": DiscountCampaignSerializer(campaign).data}, status=status.HTTP_201_CREATED)
 
 
-class DiscountCampaignDetailView(APIView):
+class DiscountCampaignDetailView(SalesManagementAPIView):
     def get_permissions(self):
         if self.request.method in ("GET", "HEAD", "OPTIONS"):
             return [IsStaffUser()]
@@ -1061,7 +1149,7 @@ class DiscountCampaignDetailView(APIView):
         return Response({"campaign": DiscountCampaignSerializer(updated).data})
 
 
-class DiscountCampaignPreviewView(APIView):
+class DiscountCampaignPreviewView(SalesManagementAPIView):
     """Read-only manager preview using the exact live compute_purchase_pricing() engine.
 
     Never mutates the database and never activates any campaign.

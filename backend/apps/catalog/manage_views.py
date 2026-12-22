@@ -14,7 +14,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsStaffUser
+from apps.accounts.permissions import IsManagerUser, IsStaffUser
 
 from .media_upload import (
     MediaStorageError,
@@ -952,6 +952,11 @@ class ManageEditorialBlockDetailView(StaffManagementAPIView):
 
 class ManageSiteSettingsView(StaffManagementAPIView):
     http_method_names = ["get", "put", "patch", "head", "options"]
+
+    def get_permissions(self):
+        if self.request.method in ("GET", "HEAD", "OPTIONS"):
+            return [IsStaffUser()]
+        return [IsManagerUser()]
 
     def _get_or_create_singleton(self) -> PublicSiteSettings:
         try:

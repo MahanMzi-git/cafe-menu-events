@@ -12,6 +12,7 @@ class IsStaffUser(BasePermission):
 
 
 SALES_MANAGER_PERMISSION = "sales.manage_sales_financials"
+EXPENSE_MANAGER_PERMISSION = "expenses.manage_expenses"
 SALES_MANAGER_GROUPS = ("sales_manager", "manager")
 
 
@@ -26,10 +27,30 @@ def is_sales_manager(user) -> bool:
     return user.groups.filter(name__in=SALES_MANAGER_GROUPS).exists()
 
 
+def is_expense_manager(user) -> bool:
+    """Return True for active staff users with explicit expense permission, sales-manager access, or superuser."""
+    if not (user and user.is_authenticated and user.is_active and user.is_staff):
+        return False
+    if user.is_superuser:
+        return True
+    if user.has_perm(EXPENSE_MANAGER_PERMISSION):
+        return True
+    return is_sales_manager(user)
+
+
 class IsManagerUser(BasePermission):
-    """Allow access to authorized café managers (explicit permission/group) or superusers."""
+    """Allow access to authorized sales/general managers (explicit sales permission/group) or superusers."""
 
     message = "Manager permission is required for this financial action."
 
     def has_permission(self, request, view) -> bool:
         return is_sales_manager(request.user)
+
+
+class IsExpenseManagerUser(BasePermission):
+    """Allow access to authorized expense managers, sales/general managers, or superusers."""
+
+    message = "Expense manager permission is required for this action."
+
+    def has_permission(self, request, view) -> bool:
+        return is_expense_manager(request.user)

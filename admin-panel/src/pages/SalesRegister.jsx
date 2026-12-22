@@ -105,9 +105,17 @@ export default function SalesRegister({
   const [menuQuery, setMenuQuery] = useState('');
   const [menuPage, setMenuPage] = useState(1);
 
-  // History filter & pagination
+  // History filter & server-side pagination (DATA-01)
   const [statusFilter, setStatusFilter] = useState('all');
+  const [historyDateFrom, setHistoryDateFrom] = useState('');
+  const [historyDateTo, setHistoryDateTo] = useState('');
   const [historyPage, setHistoryPage] = useState(1);
+  const [purchasePagination, setPurchasePagination] = useState({
+    page: 1,
+    page_size: HISTORY_PAGE_SIZE,
+    total_filtered: 0,
+    total_pages: 1,
+  });
 
   // Optional customer lookup state
   const [phoneSearch, setPhoneSearch] = useState('');
@@ -166,11 +174,30 @@ export default function SalesRegister({
     if (!liveMode || !apiClient) return;
     setLoading(true);
     try {
+      const purchaseParams = {
+        page: historyPage,
+        page_size: HISTORY_PAGE_SIZE,
+      };
+      if (statusFilter !== 'all') purchaseParams.status = statusFilter;
+      if (historyDateFrom.trim()) purchaseParams.date_from = historyDateFrom.trim();
+      if (historyDateTo.trim()) purchaseParams.date_to = historyDateTo.trim();
+
       const [pRes, cRes] = await Promise.all([
-        apiClient.listSalesPurchases(),
+        apiClient.listSalesPurchases(purchaseParams),
         apiClient.listDiscountCampaigns().catch(() => ({ campaigns: [] })),
       ]);
-      setPurchases(Array.isArray(pRes?.purchases) ? pRes.purchases : []);
+      const rows = Array.isArray(pRes?.purchases) ? pRes.purchases : [];
+      setPurchases(rows);
+      if (pRes?.pagination) {
+        setPurchasePagination(pRes.pagination);
+      } else {
+        setPurchasePagination({
+          page: historyPage,
+          page_size: HISTORY_PAGE_SIZE,
+          total_filtered: rows.length,
+          total_pages: Math.max(1, Math.ceil(rows.length / HISTORY_PAGE_SIZE)),
+        });
+      }
       if (pRes?.summary) setSummary(pRes.summary);
       if (pRes?.loyalty_settings) setLoyaltySettings(pRes.loyalty_settings);
       if (Array.isArray(cRes?.campaigns)) setCampaigns(cRes.campaigns);
@@ -180,7 +207,7 @@ export default function SalesRegister({
     } finally {
       setLoading(false);
     }
-  }, [liveMode, apiClient, loadCrmData]);
+  }, [liveMode, apiClient, loadCrmData, historyPage, statusFilter, historyDateFrom, historyDateTo]);
 
   useEffect(() => {
     loadSalesData();
@@ -202,7 +229,7 @@ export default function SalesRegister({
 
   useEffect(() => {
     setHistoryPage(1);
-  }, [statusFilter]);
+  }, [statusFilter, historyDateFrom, historyDateTo]);
 
   useEffect(() => {
     const q = phoneSearch.trim();
@@ -285,16 +312,8 @@ export default function SalesRegister({
     [paymentRows]
   );
 
-  const filteredPurchases = useMemo(
-    () => (statusFilter === 'all' ? purchases : purchases.filter((p) => p.financial_status === statusFilter)),
-    [purchases, statusFilter]
-  );
-
-  const pagedPurchases = useMemo(() => {
-    const totalPages = Math.max(1, Math.ceil(filteredPurchases.length / HISTORY_PAGE_SIZE));
-    const safe = Math.min(historyPage, totalPages);
-    return filteredPurchases.slice((safe - 1) * HISTORY_PAGE_SIZE, safe * HISTORY_PAGE_SIZE);
-  }, [filteredPurchases, historyPage]);
+  const totalHistoryItems = purchasePagination.total_filtered ?? purchases.length;
+  const pagedPurchases = purchases;
 
   function addToCart(item) {
     setCart((prev) => {
@@ -932,7 +951,7 @@ export default function SalesRegister({
           {/* Right: Purchase History */}
           <div className="sales-panel">
             <div className="sales-panel-head">
-              <h2>تاریخچه خریدها ({formatTomanEN(filteredPurchases.length)})</h2>
+              <h2>تاریخچه خریدها ({formatTomanEN(totalHistoryItems)})</h2>
               <SelectMenu
                 compact
                 ariaLabel="فیلتر وضعیت مالی"
@@ -946,6 +965,27 @@ export default function SalesRegister({
                   { value: 'partially_refunded', label: 'استرداد جزئی' },
                   { value: 'refunded', label: 'مستردشده' },
                 ]}
+              />
+            </div>
+
+            <div className="sales-form-grid" style={{ marginBottom: '0.65rem' }}>
+              <input
+                type="text"
+                dir="ltr"
+                value={historyDateFrom}
+                onChange={(e) => setHistoryDateFrom(e.target.value)}
+                placeholder="از تاریخ (1405-10-01)"
+                aria-label="فیلتر تاریخ شروع خریدها"
+                data-testid="sales-history-date-from"
+              />
+              <input
+                type="text"
+                dir="ltr"
+                value={historyDateTo}
+                onChange={(e) => setHistoryDateTo(e.target.value)}
+                placeholder="تا تاریخ (1405-10-30)"
+                aria-label="فیلتر تاریخ پایان خریدها"
+                data-testid="sales-history-date-to"
               />
             </div>
 
@@ -1013,7 +1053,7 @@ export default function SalesRegister({
                 </div>
                 <Pagination
                   page={historyPage}
-                  totalItems={filteredPurchases.length}
+                  totalItems={totalHistoryItems}
                   pageSize={HISTORY_PAGE_SIZE}
                   onPageChange={setHistoryPage}
                   label="صفحه‌بندی تاریخچه خریدها"
