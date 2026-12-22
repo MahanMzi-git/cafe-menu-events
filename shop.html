@@ -18,17 +18,82 @@
     <meta name="twitter:title" content="گالری زیورآلات دست‌ساز | خانه سینادیا" />
     <meta name="twitter:description" content="گالری زیورآلات دست‌ساز خانه سینادیا." />
     <meta name="twitter:image" content="https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png" />
+    <link rel="preload" as="image" href="assets/jewelry/sapphire-hero.webp" type="image/webp" fetchpriority="high" />
     <link rel="icon" href="assets/cafe/images/sinadia-logo-blue.png" type="image/png" />
     <title>گالری زیورآلات دست‌ساز | خانه سینادیا</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "Store",
-        "name": "گالری زیورآلات خانه سینادیا",
-        "url": "https://sinadia.ir/shop.html",
-        "image": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
-        "inLanguage": "fa",
-        "description": "گالری زیورآلات دست‌ساز زنانه و مردانه در خانه سینادیا."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://sinadia.ir/#organization",
+            "name": "کافه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "logo": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            }
+          },
+          {
+            "@type": "CafeOrCoffeeShop",
+            "@id": "https://sinadia.ir/#cafe",
+            "name": "کافه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            },
+            "parentOrganization": { "@id": "https://sinadia.ir/#organization" }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://sinadia.ir/#website",
+            "name": "خانه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "inLanguage": "fa",
+            "publisher": { "@id": "https://sinadia.ir/#organization" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://sinadia.ir/shop.html#webpage",
+            "url": "https://sinadia.ir/shop.html",
+            "name": "گالری زیورآلات دست‌ساز | خانه سینادیا",
+            "description": "مجموعه‌های گالری زیورآلات زنانه و مردانه خانه سینادیا؛ طراحی‌های اصیل و دست‌ساز با هویت هنری.",
+            "inLanguage": "fa",
+            "isPartOf": { "@id": "https://sinadia.ir/#website" },
+            "about": { "@id": "https://sinadia.ir/#cafe" },
+            "mainEntity": { "@id": "https://sinadia.ir/shop.html#store" }
+          },
+          {
+            "@type": "Store",
+            "@id": "https://sinadia.ir/shop.html#store",
+            "name": "گالری زیورآلات خانه سینادیا",
+            "url": "https://sinadia.ir/shop.html",
+            "image": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
+            "inLanguage": "fa",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            },
+            "description": "گالری زیورآلات دست‌ساز زنانه و مردانه در خانه سینادیا.",
+            "parentOrganization": { "@id": "https://sinadia.ir/#organization" },
+            "mainEntityOfPage": { "@id": "https://sinadia.ir/shop.html#webpage" }
+          }
+        ]
       }
     </script>
   </head>

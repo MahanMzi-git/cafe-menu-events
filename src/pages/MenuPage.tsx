@@ -32,9 +32,24 @@ export function MenuPage() {
     <main id="main">
       <section className="menu-hero">
         <div className="menu-welcome-copy"><h1>به طعمِ خانه</h1><p>منوی خانه سینادیا</p><span>{menuIntro}</span></div>
-        <div className="menu-welcome-art" aria-hidden="true"><img className="menu-musician" src={assetUrl('/assets/cafe/images/menu-art/supplied-girl.png')} alt="" width="354" height="669" /><img className="menu-cypress" src={assetUrl('/assets/cafe/images/menu-art/supplied-cypress.png')} alt="" width="128" height="664" /></div>
-        <img className="menu-cloud menu-cloud-primary" src={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.png')} alt="" width="474" height="166" />
-        <img className="menu-cloud menu-cloud-secondary" src={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.png')} alt="" width="474" height="166" />
+        <div className="menu-welcome-art" aria-hidden="true">
+          <picture>
+            <source srcSet={assetUrl('/assets/cafe/images/menu-art/supplied-girl.webp')} type="image/webp" />
+            <img className="menu-musician" src={assetUrl('/assets/cafe/images/menu-art/supplied-girl.png')} alt="" width="354" height="669" fetchPriority="high" decoding="async" />
+          </picture>
+          <picture>
+            <source srcSet={assetUrl('/assets/cafe/images/menu-art/supplied-cypress.webp')} type="image/webp" />
+            <img className="menu-cypress" src={assetUrl('/assets/cafe/images/menu-art/supplied-cypress.png')} alt="" width="128" height="664" decoding="async" />
+          </picture>
+        </div>
+        <picture>
+          <source srcSet={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.webp')} type="image/webp" />
+          <img className="menu-cloud menu-cloud-primary" src={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.png')} alt="" width="474" height="166" decoding="async" />
+        </picture>
+        <picture>
+          <source srcSet={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.webp')} type="image/webp" />
+          <img className="menu-cloud menu-cloud-secondary" src={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.png')} alt="" width="474" height="166" decoding="async" />
+        </picture>
       </section>
       <section className="menu-browser mx-auto max-w-[1160px] p-4" id="menu-browse" aria-label="فهرست منو">
         {menu.status !== 'ready' ? (
@@ -66,7 +81,7 @@ export function MenuPage() {
           </>
         )}
       </section>
-      <section className="menu-closing"><img src={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.png')} alt="" width="474" height="166" /><p>اینجا کمی بیشتر بمان.</p></section>
+      <section className="menu-closing"><picture><source srcSet={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.webp')} type="image/webp" /><img src={assetUrl('/assets/cafe/images/menu-art/supplied-cloud.png')} alt="" width="474" height="166" loading="lazy" decoding="async" /></picture><p>اینجا کمی بیشتر بمان.</p></section>
     </main>
     <Footer />
   </div>;

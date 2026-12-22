@@ -18,26 +18,69 @@
     <meta name="twitter:title" content="خانه سینادیا | کافه، رویدادهای فرهنگی و گالری زیورآلات" />
     <meta name="twitter:description" content="خانه‌ای برای نوشیدن، خواندن و شنیدن." />
     <meta name="twitter:image" content="https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png" />
+    <link rel="preload" as="image" href="assets/cafe/media/cinadia-poster.webp" type="image/webp" fetchpriority="high" />
     <link rel="icon" href="assets/cafe/images/sinadia-logo-blue.png" type="image/png" />
     <title>خانه سینادیا | کافه، رویدادهای فرهنگی و گالری زیورآلات</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "CafeOrCoffeeShop",
-        "name": "خانه سینادیا",
-        "alternateName": "Sinadia House",
-        "url": "https://sinadia.ir/",
-        "image": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
-        "logo": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
-        "inLanguage": "fa",
-        "telephone": "+989158585443",
-        "address": {
-          "@type": "PostalAddress",
-          "streetAddress": "بلوار احمدآباد، پاستور، پاستور ۹، پلاک ۴، محلهٔ بهشت",
-          "addressLocality": "مشهد",
-          "addressCountry": "IR"
-        },
-        "description": "خانه‌ای برای نوشیدن، خواندن و شنیدن؛ کافه، رویدادهای فرهنگی و گالری زیورآلات."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://sinadia.ir/#organization",
+            "name": "کافه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "logo": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            }
+          },
+          {
+            "@type": "CafeOrCoffeeShop",
+            "@id": "https://sinadia.ir/#cafe",
+            "name": "کافه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "image": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
+            "logo": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
+            "inLanguage": "fa",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            },
+            "hasMenu": { "@id": "https://sinadia.ir/menu.html#menu" },
+            "parentOrganization": { "@id": "https://sinadia.ir/#organization" },
+            "description": "خانه‌ای برای نوشیدن، خواندن و شنیدن؛ کافه، رویدادهای فرهنگی و گالری زیورآلات."
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://sinadia.ir/#website",
+            "name": "خانه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "inLanguage": "fa",
+            "publisher": { "@id": "https://sinadia.ir/#organization" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://sinadia.ir/#webpage",
+            "url": "https://sinadia.ir/",
+            "name": "خانه سینادیا | کافه، رویدادهای فرهنگی و گالری زیورآلات",
+            "description": "خانه سینادیا؛ فضایی آرام و هنری برای نوشیدن قهوه تخصصی، شرکت در رویدادهای فرهنگی و هنری، و بازدید از گالری زیورآلات دست‌ساز.",
+            "inLanguage": "fa",
+            "isPartOf": { "@id": "https://sinadia.ir/#website" },
+            "about": { "@id": "https://sinadia.ir/#cafe" },
+            "mainEntity": { "@id": "https://sinadia.ir/#cafe" }
+          }
+        ]
       }
     </script>
   </head>

@@ -18,17 +18,76 @@
     <meta name="twitter:title" content="رویدادها و برنامه‌های فرهنگی | خانه سینادیا" />
     <meta name="twitter:description" content="تقویم رویدادهای فرهنگی و هنری خانه سینادیا." />
     <meta name="twitter:image" content="https://sinadia.ir/assets/cafe/images/events-hero-1920-opt-960.webp" />
+    <link rel="preload" as="image" href="assets/cafe/images/events-hero-1920-opt-960.webp" imagesrcset="assets/cafe/images/events-hero-640.webp 640w, assets/cafe/images/events-hero-1920-opt-960.webp 960w" imagesizes="100vw" type="image/webp" fetchpriority="high" />
     <link rel="icon" href="assets/cafe/images/sinadia-logo-blue.png" type="image/png" />
     <title>رویدادها و برنامه‌های فرهنگی | خانه سینادیا</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "EventSeries",
-        "name": "رویدادهای فرهنگی و هنری خانه سینادیا",
-        "url": "https://sinadia.ir/events.html",
-        "image": "https://sinadia.ir/assets/cafe/images/events-hero-1920-opt-960.webp",
-        "inLanguage": "fa",
-        "description": "مجموعه کارگاه‌های هنری، نمایشنامه‌خوانی، شب‌های موسیقی و دورهمی‌های فرهنگی در خانه سینادیا."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://sinadia.ir/#organization",
+            "name": "کافه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "logo": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            }
+          },
+          {
+            "@type": "CafeOrCoffeeShop",
+            "@id": "https://sinadia.ir/#cafe",
+            "name": "کافه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            },
+            "parentOrganization": { "@id": "https://sinadia.ir/#organization" }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://sinadia.ir/#website",
+            "name": "خانه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "inLanguage": "fa",
+            "publisher": { "@id": "https://sinadia.ir/#organization" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://sinadia.ir/events.html#webpage",
+            "url": "https://sinadia.ir/events.html",
+            "name": "رویدادها و برنامه‌های فرهنگی | خانه سینادیا",
+            "description": "تقویم رویدادهای فرهنگی، کارگاه‌های هنری، نمایشنامه‌خوانی، موسیقی و دورهمی‌های خانه سینادیا.",
+            "inLanguage": "fa",
+            "isPartOf": { "@id": "https://sinadia.ir/#website" },
+            "about": { "@id": "https://sinadia.ir/#cafe" },
+            "mainEntity": { "@id": "https://sinadia.ir/events.html#events" }
+          },
+          {
+            "@type": "EventSeries",
+            "@id": "https://sinadia.ir/events.html#events",
+            "name": "رویدادهای فرهنگی و هنری خانه سینادیا",
+            "url": "https://sinadia.ir/events.html",
+            "image": "https://sinadia.ir/assets/cafe/images/events-hero-1920-opt-960.webp",
+            "inLanguage": "fa",
+            "description": "مجموعه کارگاه‌های هنری، نمایشنامه‌خوانی، شب‌های موسیقی و دورهمی‌های فرهنگی در خانه سینادیا.",
+            "location": { "@id": "https://sinadia.ir/#cafe" },
+            "organizer": { "@id": "https://sinadia.ir/#organization" },
+            "mainEntityOfPage": { "@id": "https://sinadia.ir/events.html#webpage" }
+          }
+        ]
       }
     </script>
   </head>

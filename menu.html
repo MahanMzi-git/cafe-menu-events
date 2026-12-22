@@ -18,16 +18,74 @@
     <meta name="twitter:title" content="منوی کافه | خانه سینادیا" />
     <meta name="twitter:description" content="منوی کامل کافه خانه سینادیا." />
     <meta name="twitter:image" content="https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png" />
+    <link rel="preload" as="image" href="assets/cafe/images/menu-art/supplied-carpet.webp" type="image/webp" fetchpriority="high" />
     <link rel="icon" href="assets/cafe/images/sinadia-logo-blue.png" type="image/png" />
     <title>منوی کافه | خانه سینادیا</title>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "Menu",
-        "name": "منوی کافه خانه سینادیا",
-        "url": "https://sinadia.ir/menu.html",
-        "inLanguage": "fa",
-        "description": "فهرست نوشیدنی‌های گرم و سرد بر پایه اسپرسو، چای، دمنوش و دسرهای خانگی خانه سینادیا."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://sinadia.ir/#organization",
+            "name": "کافه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "logo": "https://sinadia.ir/assets/cafe/images/sinadia-logo-blue.png",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            }
+          },
+          {
+            "@type": "CafeOrCoffeeShop",
+            "@id": "https://sinadia.ir/#cafe",
+            "name": "کافه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "telephone": "+989158585443",
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "مشهد، احمدآباد، پاستور ۹، پلاک ۴",
+              "addressLocality": "مشهد",
+              "addressCountry": "IR"
+            },
+            "hasMenu": { "@id": "https://sinadia.ir/menu.html#menu" },
+            "parentOrganization": { "@id": "https://sinadia.ir/#organization" }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://sinadia.ir/#website",
+            "name": "خانه سینادیا",
+            "alternateName": "Sinadia Art Gallery",
+            "url": "https://sinadia.ir/",
+            "inLanguage": "fa",
+            "publisher": { "@id": "https://sinadia.ir/#organization" }
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://sinadia.ir/menu.html#webpage",
+            "url": "https://sinadia.ir/menu.html",
+            "name": "منوی کافه | خانه سینادیا",
+            "description": "مشاهده منوی کامل کافه خانه سینادیا شامل قهوه‌های تخصصی، نوشیدنی‌های گرم و سرد، دمنوش‌ها، شربت‌های سنتی و شیرینی‌های خانگی.",
+            "inLanguage": "fa",
+            "isPartOf": { "@id": "https://sinadia.ir/#website" },
+            "about": { "@id": "https://sinadia.ir/#cafe" },
+            "mainEntity": { "@id": "https://sinadia.ir/menu.html#menu" }
+          },
+          {
+            "@type": "Menu",
+            "@id": "https://sinadia.ir/menu.html#menu",
+            "name": "منوی کافه خانه سینادیا",
+            "url": "https://sinadia.ir/menu.html",
+            "inLanguage": "fa",
+            "description": "فهرست نوشیدنی‌های گرم و سرد بر پایه اسپرسو، چای، دمنوش و دسرهای خانگی خانه سینادیا.",
+            "mainEntityOfPage": { "@id": "https://sinadia.ir/menu.html#webpage" }
+          }
+        ]
       }
     </script>
   </head>

@@ -242,12 +242,12 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
   return (
     <div className={`cafe-page home-page group/home relative${intro ? ' has-intro' : ''}`}>
       {intro && <div ref={introRef} className="intro fixed inset-0 z-[80] grid place-items-center overflow-hidden bg-transparent text-cream
-        [&_.eyebrow]:text-sand [&_h1]:m-0 [&_h1]:font-display [&_h1]:text-[clamp(3rem,9vw,7rem)] [&_h1]:font-normal
-        [&_h1]:leading-[1.08] [&_h1]:text-balance [&_h1_span]:text-[.65em] [&_h1_span]:text-sand" role="dialog" aria-modal="true" aria-label="معرفی خانه سینادیا">
+        [&_.eyebrow]:text-sand [&_.intro-title]:m-0 [&_.intro-title]:font-display [&_.intro-title]:text-[clamp(3rem,9vw,7rem)] [&_.intro-title]:font-normal
+        [&_.intro-title]:leading-[1.08] [&_.intro-title]:text-balance [&_.intro-title_span]:text-[.65em] [&_.intro-title_span]:text-sand" role="dialog" aria-modal="true" aria-label="معرفی خانه سینادیا">
         <div className="intro-scrim absolute inset-0 bg-tea/72" />
-        <div className="intro-content relative z-[1] max-w-xl p-8 text-center [&>p:not(.eyebrow)]:text-[1.35rem]">
+        <div className="intro-content relative z-[1] max-w-xl p-8 text-center [&>p:not(.eyebrow):not(.intro-title)]:text-[1.35rem]">
           <p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">خانه سینادیا</p>
-          <h1>سینا و نادیا<br /><span>یک زوج هنری</span></h1>
+          <p className="intro-title" role="heading" aria-level={2}>سینا و نادیا<br /><span>یک زوج هنری</span></p>
           <p>قهوه، گفت‌وگو و کمی ماندن.</p>
           <div className="intro-actions mt-6 flex flex-wrap justify-center gap-[.65rem]">
             <button className="button primary inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]

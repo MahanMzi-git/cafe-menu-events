@@ -81,7 +81,7 @@ export function ShopPage() {
         {gallery.status !== 'ready' ? (
           <ApiStateNotice status={gallery.status} error={gallery.error} onRetry={gallery.retry} loadingLabel="در حال بارگذاری مجموعه‌های گالری…" />
         ) : shown.length ? <div className="jewelry-grid" data-audience={audience} id="jewelry-panel" role="tabpanel">{shown.map((category) => <button className="jewelry-card" key={category.id} onClick={() => selectCategory(category.id)} aria-label={`مشاهدهٔ مجموعهٔ ${category.name}`}>
-          <img src={assetUrl(category.image)} alt={category.alt} width={category.width} height={category.height} style={{ objectPosition: category.position }} loading="lazy" />
+          <img src={assetUrl(category.image)} alt={category.alt} width={category.width} height={category.height} style={{ objectPosition: category.position }} loading="lazy" decoding="async" />
           <span>{category.name}</span>
         </button>)}</div> : <p className="empty-state px-4 py-16 text-center">دسته‌ای با این نام پیدا نشد.</p>}
         {instagramUrl && <p className="gallery-category-help">برای جزئیات و موجودی مجموعه‌ها، با <a href={instagramUrl} target="_blank" rel="noreferrer">گالری سینادیا</a> در ارتباط باشید.</p>}
