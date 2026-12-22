@@ -32,20 +32,26 @@ test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
 
-    // Verify robots.txt and sitemap.xml are served cleanly
+    // Verify robots.txt and sitemap.xml are served cleanly with https://sinadia.ir
     const robotsRes = await request.get(`${PUBLIC_URL}/robots.txt`);
     expect(robotsRes.status()).toBe(200);
-    expect(await robotsRes.text()).toContain('Disallow: /admin/');
+    const robotsText = await robotsRes.text();
+    expect(robotsText).toContain('Disallow: /admin/');
+    expect(robotsText).toContain('Sitemap: https://sinadia.ir/sitemap.xml');
 
     const sitemapRes = await request.get(`${PUBLIC_URL}/sitemap.xml`);
     expect(sitemapRes.status()).toBe(200);
-    expect(await sitemapRes.text()).toContain('menu.html');
+    const sitemapText = await sitemapRes.text();
+    expect(sitemapText).toContain('<loc>https://sinadia.ir/</loc>');
+    expect(sitemapText).toContain('<loc>https://sinadia.ir/menu.html</loc>');
+    expect(sitemapText).toContain('<loc>https://sinadia.ir/events.html</loc>');
+    expect(sitemapText).toContain('<loc>https://sinadia.ir/shop.html</loc>');
 
     const pages = [
-      { path: '/index.html', name: 'home', expectedTitlePart: 'خانه سینادیا' },
-      { path: '/menu.html', name: 'menu', expectedTitlePart: 'منوی کافه' },
-      { path: '/events.html', name: 'events', expectedTitlePart: 'رویدادها' },
-      { path: '/shop.html', name: 'shop', expectedTitlePart: 'گالری زیورآلات' },
+      { path: '/index.html', name: 'home', expectedTitlePart: 'خانه سینادیا', expectedCanonical: 'https://sinadia.ir/' },
+      { path: '/menu.html', name: 'menu', expectedTitlePart: 'منوی کافه', expectedCanonical: 'https://sinadia.ir/menu.html' },
+      { path: '/events.html', name: 'events', expectedTitlePart: 'رویدادها', expectedCanonical: 'https://sinadia.ir/events.html' },
+      { path: '/shop.html', name: 'shop', expectedTitlePart: 'گالری زیورآلات', expectedCanonical: 'https://sinadia.ir/shop.html' },
     ];
 
     for (const entry of pages) {
@@ -56,7 +62,11 @@ test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
       const seoInfo = await page.evaluate(() => {
         const desc = document.head.querySelector('meta[name="description"]')?.getAttribute('content') || '';
         const ogTitle = document.head.querySelector('meta[property="og:title"]')?.getAttribute('content') || '';
-        const canonical = document.head.querySelector('link[rel="canonical"]')?.getAttribute('href') || '';
+        const ogUrl = document.head.querySelector('meta[property="og:url"]')?.getAttribute('content') || '';
+        const ogImage = document.head.querySelector('meta[property="og:image"]')?.getAttribute('content') || '';
+        const twitterImage = document.head.querySelector('meta[name="twitter:image"]')?.getAttribute('content') || '';
+        const canonicalLinks = document.head.querySelectorAll('link[rel="canonical"]');
+        const canonical = canonicalLinks[0]?.getAttribute('href') || '';
         const ld = document.head.querySelector('script[type="application/ld+json"]')?.textContent || '';
         const parsedLd = ld ? JSON.parse(ld) : null;
         const brokenImages = [...document.querySelectorAll('img')]
@@ -67,7 +77,12 @@ test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
           dir: document.documentElement.dir,
           descLen: desc.length,
           ogTitle,
+          ogUrl,
+          ogImage,
+          twitterImage,
+          canonicalCount: canonicalLinks.length,
           canonical,
+          ldUrl: parsedLd?.url || '',
           ldValid: Boolean(parsedLd && parsedLd['@context'] === 'https://schema.org' && !parsedLd.priceRange),
           brokenImages,
         };
@@ -77,7 +92,12 @@ test.describe('PR12 Public Website Completion, UX & SEO Verification', () => {
       expect(seoInfo.dir).toBe('rtl');
       expect(seoInfo.descLen).toBeGreaterThan(20);
       expect(seoInfo.ogTitle.length).toBeGreaterThan(5);
-      expect(seoInfo.canonical).toContain(entry.path.slice(1));
+      expect(seoInfo.canonicalCount).toBe(1);
+      expect(seoInfo.canonical).toBe(entry.expectedCanonical);
+      expect(seoInfo.ogUrl).toBe(entry.expectedCanonical);
+      expect(seoInfo.ogImage.startsWith('https://sinadia.ir/assets/')).toBe(true);
+      expect(seoInfo.twitterImage.startsWith('https://sinadia.ir/assets/')).toBe(true);
+      expect(seoInfo.ldUrl).toBe(entry.expectedCanonical);
       expect(seoInfo.ldValid).toBe(true);
       expect(seoInfo.brokenImages, `Broken images on ${entry.name}`).toEqual([]);
 

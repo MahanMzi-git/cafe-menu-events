@@ -8,6 +8,7 @@ export interface PageSeoMeta {
 }
 
 export const SITE_NAME = 'خانه سینادیا';
+export const CANONICAL_ORIGIN = 'https://sinadia.ir';
 export const DEFAULT_OG_IMAGE = 'assets/cafe/images/sinadia-logo-blue.png';
 
 export const PAGE_SEO: Record<'home' | 'menu' | 'events' | 'shop', PageSeoMeta> = {
@@ -15,7 +16,7 @@ export const PAGE_SEO: Record<'home' | 'menu' | 'events' | 'shop', PageSeoMeta> 
     title: 'خانه سینادیا | کافه، رویدادهای فرهنگی و گالری زیورآلات',
     description:
       'خانه سینادیا؛ فضایی آرام و هنری برای نوشیدن قهوه تخصصی، شرکت در رویدادهای فرهنگی و هنری، و بازدید از گالری زیورآلات دست‌ساز.',
-    canonicalPath: 'index.html',
+    canonicalPath: '',
     ogType: 'website',
     ogImage: DEFAULT_OG_IMAGE,
     announceLabel: 'صفحه اصلی خانه سینادیا',
@@ -57,9 +58,17 @@ export function resolvePageSeoKey(pathname: string): keyof typeof PAGE_SEO {
   return 'home';
 }
 
-export function resolveCanonicalUrl(canonicalPath: string, origin = '', baseUrl = '/'): string {
-  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+export function resolveCanonicalUrl(canonicalPath: string, origin = CANONICAL_ORIGIN): string {
+  const normalizedOrigin = (origin || CANONICAL_ORIGIN).replace(/\/+$/, '');
   const cleanPath = canonicalPath.replace(/^\/+/, '');
-  if (!origin) return `${normalizedBase}${cleanPath}`;
-  return `${origin.replace(/\/+$/, '')}${normalizedBase}${cleanPath}`;
+  if (!cleanPath || cleanPath === 'index.html') {
+    return `${normalizedOrigin}/`;
+  }
+  return `${normalizedOrigin}/${cleanPath}`;
+}
+
+export function resolveAssetUrl(assetPath: string, origin = CANONICAL_ORIGIN): string {
+  const normalizedOrigin = (origin || CANONICAL_ORIGIN).replace(/\/+$/, '');
+  const cleanPath = assetPath.replace(/^\/+/, '');
+  return `${normalizedOrigin}/${cleanPath}`;
 }

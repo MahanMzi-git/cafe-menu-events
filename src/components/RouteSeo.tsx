@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { PAGE_SEO, resolveCanonicalUrl, resolvePageSeoKey } from '../lib/seo';
+import { PAGE_SEO, resolveAssetUrl, resolveCanonicalUrl, resolvePageSeoKey } from '../lib/seo';
 
 function upsertMeta(attr: 'name' | 'property', key: string, content: string) {
   if (typeof document === 'undefined') return;
@@ -39,8 +39,11 @@ export function RouteSeo() {
     upsertMeta('name', 'twitter:title', meta.title);
     upsertMeta('name', 'twitter:description', meta.description);
 
-    const origin = typeof window !== 'undefined' && window.location.origin !== 'null' ? window.location.origin : '';
-    const canonical = resolveCanonicalUrl(meta.canonicalPath, origin, import.meta.env.BASE_URL || '/');
+    const canonical = resolveCanonicalUrl(meta.canonicalPath);
+    const ogImage = resolveAssetUrl(meta.ogImage);
+    upsertMeta('property', 'og:url', canonical);
+    upsertMeta('property', 'og:image', ogImage);
+    upsertMeta('name', 'twitter:image', ogImage);
     upsertCanonical(canonical);
     setAnnouncement(meta.announceLabel);
   }, [location.pathname]);
