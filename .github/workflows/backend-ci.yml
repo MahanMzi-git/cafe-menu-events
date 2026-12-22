@@ -162,10 +162,13 @@ jobs:
         run: |
           STAFF_PW="Snd-$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')-9!"
           MANAGER_PW="Mng-$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')-9!"
+          SUPER_PW="Sup-$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')-9!"
           echo "::add-mask::$STAFF_PW"
           echo "::add-mask::$MANAGER_PW"
+          echo "::add-mask::$SUPER_PW"
           echo "E2E_STAFF_PASSWORD=$STAFF_PW" >> "$GITHUB_ENV"
           echo "E2E_MANAGER_PASSWORD=$MANAGER_PW" >> "$GITHUB_ENV"
+          echo "E2E_SUPERUSER_PASSWORD=$SUPER_PW" >> "$GITHUB_ENV"
 
       - name: Run Playwright E2E against live Django + PostgreSQL 18
         env:
@@ -180,6 +183,7 @@ jobs:
           DJANGO_MEDIA_ROOT: /tmp/sinadia-e2e-media
           E2E_STAFF_USERNAME: e2e_staff
           E2E_MANAGER_USERNAME: e2e_manager
+          E2E_SUPERUSER_USERNAME: e2e_superuser
           E2E_DJANGO_URL: http://127.0.0.1:8016
           E2E_ADMIN_MODEB_URL: http://127.0.0.1:5186/cafe-menu-events/admin/
           E2E_PUBLIC_MODEB_URL: http://127.0.0.1:5187
@@ -201,6 +205,11 @@ jobs:
             --username "$E2E_MANAGER_USERNAME" \
             --password-env E2E_MANAGER_PASSWORD \
             --sales-manager \
+            --update
+          python backend/manage.py provision_staff \
+            --username "$E2E_SUPERUSER_USERNAME" \
+            --password-env E2E_SUPERUSER_PASSWORD \
+            --superuser \
             --update
 
           python backend/manage.py runserver 127.0.0.1:8016 --noreload > .tmp-playwright-results/django.log 2>&1 &

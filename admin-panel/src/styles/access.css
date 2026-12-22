@@ -1,0 +1,221 @@
+/* PR11 — Access Control & Security Audit Page Styles (extends design-system.css) */
+
+.acc-roles-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: var(--sn-s4);
+}
+
+.acc-role-card {
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-md);
+  background: var(--sn-surface-warm);
+  padding: var(--sn-s4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sn-s3);
+  justify-content: space-between;
+}
+
+.acc-role-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sn-s2);
+}
+
+.acc-role-name {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--sn-navy);
+}
+
+.acc-badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.acc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sn-s2);
+  align-items: center;
+}
+
+/* Expandable Categorized Permission Groups */
+.acc-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sn-s3);
+}
+
+.acc-group {
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-md);
+  background: var(--sn-surface);
+  overflow: hidden;
+}
+
+.acc-group-toggle {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 16px;
+  border: 0;
+  background: var(--sn-surface-warm);
+  color: var(--sn-navy);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sn-s3);
+  font-weight: 700;
+  font-size: 0.96rem;
+  cursor: pointer;
+  text-align: start;
+}
+
+.acc-group-toggle:hover {
+  background: var(--sn-navy-soft);
+}
+
+.acc-group-body {
+  padding: var(--sn-s4);
+  border-top: 1px solid var(--sn-border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sn-s3);
+}
+
+.acc-perm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sn-s3);
+  padding-bottom: var(--sn-s3);
+  border-bottom: 1px solid var(--sn-border);
+}
+
+.acc-perm-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.acc-perm-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 260px;
+}
+
+.acc-perm-info small {
+  color: var(--sn-muted);
+  line-height: 1.5;
+}
+
+/* Modal Checkboxes */
+.acc-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sn-s2);
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.acc-check-item {
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-md);
+  padding: 10px 12px;
+  background: var(--sn-surface-warm);
+  display: flex;
+  gap: var(--sn-s3);
+  align-items: flex-start;
+  cursor: pointer;
+}
+
+.acc-check-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--sn-navy);
+}
+
+/* Audit Filter Bar & Structured Before/After Diff Box */
+.acc-audit-filters {
+  display: grid;
+  grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
+  gap: var(--sn-s3);
+  align-items: end;
+}
+
+.acc-diff-box {
+  background: var(--sn-surface-warm);
+  border: 1px solid var(--sn-border);
+  border-radius: var(--sn-radius-md);
+  padding: var(--sn-s4);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sn-s4);
+  margin-top: var(--sn-s2);
+}
+
+.acc-diff-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.acc-diff-col h4 {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--sn-navy);
+}
+
+.acc-diff-kv {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.86rem;
+}
+
+.acc-diff-kv div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px dashed var(--sn-border);
+}
+
+.acc-diff-kv div:last-child {
+  border-bottom: 0;
+}
+
+.acc-diff-kv dt {
+  color: var(--sn-muted);
+  font-weight: 600;
+}
+
+.acc-diff-kv dd {
+  margin: 0;
+  color: var(--sn-ink);
+  word-break: break-word;
+}
+
+@media (max-width: 960px) {
+  .acc-audit-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .acc-roles-grid,
+  .acc-audit-filters,
+  .acc-diff-box {
+    grid-template-columns: 1fr;
+  }
+}

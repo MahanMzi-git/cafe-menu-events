@@ -476,6 +476,43 @@ export function createAdminApiClient({
     return request(`/manage/expenses/${encodeURIComponent(id)}/void/`, { method: 'POST', body: payload, ...opts });
   }
 
+  async function listRbacPermissions(opts = {}) {
+    return request('/manage/access/permissions/', { method: 'GET', suppressExpiryCallback: true, ...opts });
+  }
+
+  async function listRbacRoles(opts = {}) {
+    return request('/manage/access/roles/', { method: 'GET', suppressExpiryCallback: true, ...opts });
+  }
+
+  async function createRbacRole(payload, opts = {}) {
+    return request('/manage/access/roles/', { method: 'POST', body: payload, suppressExpiryCallback: true, ...opts });
+  }
+
+  async function updateRbacRole(id, payload, opts = {}) {
+    return request(`/manage/access/roles/${encodeURIComponent(id)}/`, { method: 'PATCH', body: payload, suppressExpiryCallback: true, ...opts });
+  }
+
+  async function deleteRbacRole(id, payload, opts = {}) {
+    return request(`/manage/access/roles/${encodeURIComponent(id)}/`, { method: 'DELETE', body: payload, suppressExpiryCallback: true, ...opts });
+  }
+
+  async function listRbacUsers(opts = {}) {
+    return request('/manage/access/users/', { method: 'GET', suppressExpiryCallback: true, ...opts });
+  }
+
+  async function updateRbacUserRoles(id, payload, opts = {}) {
+    return request(`/manage/access/users/${encodeURIComponent(id)}/roles/`, { method: 'PATCH', body: payload, suppressExpiryCallback: true, ...opts });
+  }
+
+  async function listRbacAuditLogs(params = {}, opts = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params || {}).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && String(v).trim() !== '') qs.set(k, String(v));
+    });
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return request(`/manage/access/audit-logs/${suffix}`, { method: 'GET', suppressExpiryCallback: true, ...opts });
+  }
+
   return {
     baseUrl,
     request,
@@ -510,5 +547,13 @@ export function createAdminApiClient({
     getExpense,
     updateExpense,
     voidExpense,
+    listRbacPermissions,
+    listRbacRoles,
+    createRbacRole,
+    updateRbacRole,
+    deleteRbacRole,
+    listRbacUsers,
+    updateRbacUserRoles,
+    listRbacAuditLogs,
   };
 }
