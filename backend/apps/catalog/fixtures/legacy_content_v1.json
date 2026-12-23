@@ -7,8 +7,8 @@
     "multiplier": 1000
   },
   "source_provenance": {
-    "admin-panel/src/data/seed.json": "fec6e001c7f4ccbcf35c411615a2544b62338412c557eb13ac0b928a08800849",
-    "src/content/menu.ts": "a3052580674351e1308a8c8ecc38bbc8abf17186d2cf77bc1c4afcbd34df12dd",
+    "admin-panel/src/data/seed.json": "b8dee1151fcda74c92d3877c12cad5c4629982df5b17120eb3950d74dbf1f5a8",
+    "src/content/menu.ts": "f0e6c3a19a75a3323301d17570fd69032ad9ddf91677da6370d3a15b83454705",
     "src/content/events.ts": "2b1b301e35923ca859723470ece20c2b7afe299ebe7cf3762e0c5dd6b582904c",
     "src/content/jewelry.ts": "ab78d640e56e5b3265c16dbe36a18b04035065f9aa31809abb5f8b504a6dc1f6"
   },
@@ -517,7 +517,7 @@
       "description": "یک استکان چای، هل یا دارچین، ترافل، نبات زعفرانی",
       "category": "tea",
       "price": "۱۶۰",
-      "image": "/assets/cafe/images/menu-tea.jpg",
+      "image": "/assets/images/menu/tea/black-tea-opt-320.webp",
       "available": true,
       "featured": true,
       "sortOrder": 41
