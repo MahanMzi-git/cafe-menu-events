@@ -43,7 +43,7 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   name: 'خانه سینادیا',
   phone: cafeContact.phoneLabel,
   phoneHref: cafeContact.phoneHref,
-  address: 'مشهد، بلوار احمدآباد، پاستور، پاستور ۹، پلاک ۴، محلهٔ بهشت',
+  address: 'مشهد، احمدآباد، پاستور ۹، پلاک ۴',
   hours: '۹ تا ۲۳:۱۵',
   instagram: 'sinadia_artgallery',
   instagramUrl: 'https://www.instagram.com/sinadia_artgallery/',

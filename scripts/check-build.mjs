@@ -35,12 +35,15 @@ for (const route of ['index', 'menu', 'events', 'events-curves', 'shop']) {
   try { html = await readFile(file, 'utf8'); } catch { continue; }
   let bundles = 0;
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
-    if (/^(?:https?:|data:|#)/.test(url)) continue;
-    if (url.startsWith('/') && !url.startsWith(base)) {
+    if (/^(?:https?:|data:|#|tel:|mailto:)/.test(url)) continue;
+    const cleanUrl = url.split(/[?#]/)[0];
+    if (!cleanUrl) continue;
+    if (cleanUrl.startsWith('/') && !cleanUrl.startsWith(base)) {
       missing.add(`${route}.html: URL outside deployment base: ${url}`);
       continue;
     }
-    const relative = url.startsWith(base) ? url.slice(base.length) : url;
+    const relative = cleanUrl.startsWith(base) ? cleanUrl.slice(base.length) : cleanUrl;
+    if (!relative) continue;
     await check(path.resolve(output, relative), `${route}.html`);
     if (relative.startsWith('assets/')) bundles++;
   }
