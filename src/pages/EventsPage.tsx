@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Footer, SiteHeader } from '../components/SiteChrome';
 import { ApiStateNotice } from '../components/ApiStateNotice';
-import { PublicIcon } from '../components/PublicIcon';
 import type { CafeEvent, EventCategoryId } from '../types/domain';
 import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
@@ -55,24 +54,9 @@ function EventPanel({ id, label, items, active }: { id: string; label: string; i
     [&>h2]:text-ivory max-[700px]:[&>h2]:text-[1.75rem]" id={id} role="tabpanel" aria-labelledby={`category-tab-${id}`} tabIndex={-1} hidden={!active}>
     {id !== 'all' && <h2>{label}</h2>}
     {items.length ? <div className="event-grid grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">{items.map((event) => <EventCard event={event} key={event.id} />)}</div>
-      : <div className="events-empty-card">
-          <PublicIcon name="calendar" size={28} className="text-gold" />
+      : <div className="events-empty-state">
           <p className="events-empty" role="status">در حال حاضر رویداد زمان‌بندی‌شده‌ای در این بخش ثبت نشده است.</p>
-          <p className="events-empty-note">برای اطلاع از برنامه‌های جدید یا هماهنگی دورهمی و رزرو فضا در مشهد (احمدآباد، پاستور ۹، پلاک ۴)، می‌توانید با خانه سینادیا تماس بگیرید.</p>
-          <div className="events-empty-actions">
-            <Link className="sinadia-btn sinadia-btn-primary" to={`${routes.home}#reserve`}>
-              <PublicIcon name="calendar" size={18} />
-              <span>هماهنگی و رزرو فضا</span>
-            </Link>
-            <a className="sinadia-btn sinadia-btn-ghost-light" href="tel:+989158585443">
-              <PublicIcon name="phone" size={18} />
-              <span>تماس با خانه</span>
-            </a>
-            <Link className="sinadia-btn sinadia-btn-ghost-light" to={routes.menu}>
-              <PublicIcon name="coffee" size={18} />
-              <span>منوی کافه</span>
-            </Link>
-          </div>
+          <Link className="events-empty-cta" to={`${routes.home}#reserve`}>هماهنگی و رزرو فضا ←</Link>
         </div>}
   </section>;
 }
@@ -129,7 +113,6 @@ export function EventsPage({ eventList }: { eventList?: CafeEvent[] }) {
           [&_h1]:text-[clamp(40px,min(6vw,10svh),80px)] [&_h1]:font-normal [&_h1]:leading-[1.2] [&_h1]:whitespace-nowrap
           max-[700px]:start-[clamp(16px,4vw,24px)] max-[700px]:[&_h1]:text-[clamp(28px,min(9vw,10svh),48px)]">
           <h1 id="events-curves-title">ایونت‌های<br />خانه سینادیا</h1>
-          <p className="events-hero-sub">فضایی برای برنامه‌های هنری، کارگاه‌ها و گردهمایی‌ها در خانه سینادیا.</p>
         </div>
         <svg className="events-curves-edge pointer-events-none absolute inset-0 z-[3] size-full [&_path]:stroke-ivory [&_path]:stroke-[3]" viewBox="0 0 1440 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 900C172.8 990 360 790 633.6 880C1008 1000 1123.2 700 1440 860" fill="none" vectorEffect="non-scaling-stroke" /></svg>
       </section>
