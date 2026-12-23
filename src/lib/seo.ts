@@ -26,9 +26,9 @@ export const SCHEMA_IDS = {
 
 export const PAGE_SEO: Record<'home' | 'menu' | 'events' | 'shop', PageSeoMeta> = {
   home: {
-    title: 'خانه سینادیا | کافه، رویدادهای فرهنگی و گالری زیورآلات',
+    title: 'خانه سینادیا | کافه، رویدادها و گالری زیورآلات',
     description:
-      'خانه سینادیا؛ فضایی آرام و هنری برای نوشیدن قهوه تخصصی، شرکت در رویدادهای فرهنگی و هنری، و بازدید از گالری زیورآلات دست‌ساز.',
+      'خانه سینادیا در مشهد؛ فضایی آرام و هنری برای کافه، رویدادها و بازدید از گالری زیورآلات.',
     canonicalPath: '',
     ogType: 'website',
     ogImage: DEFAULT_OG_IMAGE,
@@ -37,25 +37,23 @@ export const PAGE_SEO: Record<'home' | 'menu' | 'events' | 'shop', PageSeoMeta> 
   menu: {
     title: 'منوی کافه | خانه سینادیا',
     description:
-      'مشاهده منوی کامل کافه خانه سینادیا شامل قهوه‌های تخصصی، نوشیدنی‌های گرم و سرد، دمنوش‌ها، شربت‌های سنتی و شیرینی‌های خانگی.',
+      'مشاهده منوی کافه خانه سینادیا شامل نوشیدنی‌های گرم و سرد، اسپرسو، چای، دمنوش، شربت و دسر.',
     canonicalPath: 'menu.html',
     ogType: 'website',
     ogImage: DEFAULT_OG_IMAGE,
     announceLabel: 'منوی کافه خانه سینادیا',
   },
   events: {
-    title: 'رویدادها و برنامه‌های فرهنگی | خانه سینادیا',
-    description:
-      'تقویم رویدادهای فرهنگی، کارگاه‌های هنری، نمایشنامه‌خوانی، موسیقی و دورهمی‌های خانه سینادیا.',
+    title: 'رویدادها و برنامه‌ها | خانه سینادیا',
+    description: 'اطلاع‌رسانی رویدادها و برنامه‌های خانه سینادیا در مشهد.',
     canonicalPath: 'events.html',
     ogType: 'website',
     ogImage: 'assets/cafe/images/events-hero-1920-opt-960.webp',
     announceLabel: 'رویدادهای خانه سینادیا',
   },
   shop: {
-    title: 'گالری زیورآلات دست‌ساز | خانه سینادیا',
-    description:
-      'مجموعه‌های گالری زیورآلات زنانه و مردانه خانه سینادیا؛ طراحی‌های اصیل و دست‌ساز با هویت هنری.',
+    title: 'گالری زیورآلات | خانه سینادیا',
+    description: 'مجموعه‌های گالری زیورآلات زنانه و مردانه خانه سینادیا در مشهد.',
     canonicalPath: 'shop.html',
     ogType: 'website',
     ogImage: DEFAULT_OG_IMAGE,
@@ -123,7 +121,7 @@ export function buildJsonLdGraph(pageKey: keyof typeof PAGE_SEO): Record<string,
     inLanguage: 'fa',
     hasMenu: { '@id': SCHEMA_IDS.menu },
     parentOrganization: { '@id': SCHEMA_IDS.organization },
-    description: 'خانه‌ای برای نوشیدن، خواندن و شنیدن؛ کافه، رویدادهای فرهنگی و گالری زیورآلات.',
+    description: 'خانه‌ای برای نوشیدن، خواندن و شنیدن؛ کافه، رویدادها و گالری زیورآلات در مشهد.',
   };
 
   const websiteNode = {
@@ -159,7 +157,7 @@ export function buildJsonLdGraph(pageKey: keyof typeof PAGE_SEO): Record<string,
       name: 'منوی کافه خانه سینادیا',
       url: pageUrl,
       inLanguage: 'fa',
-      description: 'فهرست نوشیدنی‌های گرم و سرد بر پایه اسپرسو، چای، دمنوش و دسرهای خانگی خانه سینادیا.',
+      description: 'فهرست نوشیدنی‌های گرم و سرد، اسپرسو، چای، دمنوش، شربت و دسر در کافه سینادیا.',
       mainEntityOfPage: { '@id': `${pageUrl}#webpage` },
     });
   } else if (pageKey === 'events') {
@@ -167,11 +165,11 @@ export function buildJsonLdGraph(pageKey: keyof typeof PAGE_SEO): Record<string,
     graph.push({
       '@type': 'EventSeries',
       '@id': SCHEMA_IDS.events,
-      name: 'رویدادهای فرهنگی و هنری خانه سینادیا',
+      name: 'رویدادها و برنامه‌های خانه سینادیا',
       url: pageUrl,
       image: ogImageUrl,
       inLanguage: 'fa',
-      description: 'مجموعه کارگاه‌های هنری، نمایشنامه‌خوانی، شب‌های موسیقی و دورهمی‌های فرهنگی در خانه سینادیا.',
+      description: 'رویدادها و برنامه‌های اعلام‌شده در خانه سینادیا.',
       location: { '@id': SCHEMA_IDS.cafe },
       organizer: { '@id': SCHEMA_IDS.organization },
       mainEntityOfPage: { '@id': `${pageUrl}#webpage` },
@@ -185,7 +183,7 @@ export function buildJsonLdGraph(pageKey: keyof typeof PAGE_SEO): Record<string,
       url: pageUrl,
       image: logoUrl,
       inLanguage: 'fa',
-      description: 'گالری زیورآلات دست‌ساز زنانه و مردانه در خانه سینادیا.',
+      description: 'گالری زیورآلات زنانه و مردانه در خانه سینادیا.',
       telephone: BUSINESS_PHONE,
       address,
       parentOrganization: { '@id': SCHEMA_IDS.organization },

@@ -104,7 +104,7 @@ export function EventsPage({ eventList }: { eventList?: CafeEvent[] }) {
         [&>img]:object-top max-[700px]:h-[clamp(280px,50.4svh,378px)] max-[700px]:rounded-tl-[96px]
         max-[700px]:[&>img]:object-[48%_top]" aria-labelledby="events-curves-title">
         <svg className="events-curves-defs pointer-events-none absolute" width="0" height="0" aria-hidden="true" focusable="false"><defs><clipPath id="events-hero-wave" clipPathUnits="objectBoundingBox"><path d="M0 0H1V.86C.78 .70 .70 1 .44 .88C.25 .79 .12 .99 0 .90Z" /></clipPath></defs></svg>
-        <img src={assetUrl('/assets/cafe/images/events-hero-1920-opt-960.webp')} srcSet={`${assetUrl('/assets/cafe/images/events-hero-640.webp')} 640w, ${assetUrl('/assets/cafe/images/events-hero-1920-opt-960.webp')} 960w`} sizes="100vw" alt="دورهمی و نمایشنامه‌خوانی در فضای هنری خانه سینادیا" width="960" height="536" fetchPriority="high" decoding="async" />
+        <img src={assetUrl('/assets/cafe/images/events-hero-1920-opt-960.webp')} srcSet={`${assetUrl('/assets/cafe/images/events-hero-640.webp')} 640w, ${assetUrl('/assets/cafe/images/events-hero-1920-opt-960.webp')} 960w`} sizes="100vw" alt="فضای هنری خانه سینادیا برای رویدادها و برنامه‌ها" width="960" height="536" fetchPriority="high" decoding="async" />
         <div className="events-curves-caption absolute start-[max(48px,calc((100vw_-_1100px)/2_+_48px))]
           bottom-[22%] z-[2] block max-w-[calc(100%_-_48px)] text-start text-ivory [&_h1]:m-0 [&_h1]:py-[.1em] [&_h1]:font-display
           [&_h1]:text-[clamp(40px,min(6vw,10svh),80px)] [&_h1]:font-normal [&_h1]:leading-[1.2] [&_h1]:whitespace-nowrap

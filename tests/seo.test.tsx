@@ -4,10 +4,13 @@ import path from 'node:path';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import jsonld from 'jsonld';
 import { describe, expect, it } from 'vitest';
 import { RouteSeo } from '../src/components/RouteSeo';
 import {
   buildJsonLdGraph,
+  BUSINESS_PHONE,
+  BUSINESS_STREET_ADDRESS,
   CANONICAL_ORIGIN,
   PAGE_SEO,
   resolveAssetUrl,
@@ -22,7 +25,47 @@ import { legacyRedirectPage } from '../build/legacy-pages';
 
 const ROOT = process.cwd();
 
-describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & Structured Data', () => {
+const UNSUPPORTED_CLAIMS = [
+  'نمایشنامه‌خوانی',
+  'شب‌های موسیقی',
+  'دورهمی‌های فرهنگی',
+  'قهوه تخصصی',
+  'قهوه‌های تخصصی',
+  'زیورآلات دست‌ساز',
+  'محلهٔ بهشت',
+  'محله بهشت',
+];
+
+const SCHEMA_ORG_OFFLINE_CONTEXT = {
+  '@context': {
+    '@vocab': 'https://schema.org/',
+    url: { '@type': '@id' },
+    logo: { '@type': '@id' },
+    image: { '@type': '@id' },
+    hasMenu: { '@type': '@id' },
+    parentOrganization: { '@type': '@id' },
+    publisher: { '@type': '@id' },
+    isPartOf: { '@type': '@id' },
+    about: { '@type': '@id' },
+    mainEntity: { '@type': '@id' },
+    mainEntityOfPage: { '@type': '@id' },
+    location: { '@type': '@id' },
+    organizer: { '@type': '@id' },
+  },
+};
+
+const offlineDocumentLoader = async (url: string) => {
+  if (url === 'https://schema.org' || url === 'https://schema.org/' || url === 'http://schema.org') {
+    return {
+      contextUrl: null,
+      document: SCHEMA_ORG_OFFLINE_CONTEXT,
+      documentUrl: url,
+    };
+  }
+  throw new Error(`Unexpected remote JSON-LD context fetch in test: ${url}`);
+};
+
+describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1.1 Validation', () => {
   it('resolves SEO keys and canonical URLs accurately across all public routes', () => {
     expect(resolvePageSeoKey('/')).toBe('home');
     expect(resolvePageSeoKey('/index.html')).toBe('home');
@@ -84,15 +127,31 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & Structure
     container.remove();
   });
 
-  it('includes valid Persian SEO metadata, LCP preload, absolute canonical/OG/Twitter URLs, and linked Schema.org @graph in all 4 HTML entrypoints', () => {
-    const expectedPages: Array<{ file: string; url: string; entityType: string }> = [
-      { file: 'index.html', url: 'https://sinadia.ir/', entityType: 'CafeOrCoffeeShop' },
-      { file: 'menu.html', url: 'https://sinadia.ir/menu.html', entityType: 'Menu' },
-      { file: 'events.html', url: 'https://sinadia.ir/events.html', entityType: 'EventSeries' },
-      { file: 'shop.html', url: 'https://sinadia.ir/shop.html', entityType: 'Store' },
+  it('validates JSON-LD 1.1 semantic expansion, strict @graph root shape, verified facts, and zero unsupported claims on all 4 HTML entrypoints', async () => {
+    const expectedPages: Array<{
+      key: keyof typeof PAGE_SEO;
+      file: string;
+      url: string;
+      entityType: string;
+      mainEntityId: string;
+    }> = [
+      { key: 'home', file: 'index.html', url: 'https://sinadia.ir/', entityType: 'CafeOrCoffeeShop', mainEntityId: SCHEMA_IDS.cafe },
+      { key: 'menu', file: 'menu.html', url: 'https://sinadia.ir/menu.html', entityType: 'Menu', mainEntityId: SCHEMA_IDS.menu },
+      { key: 'events', file: 'events.html', url: 'https://sinadia.ir/events.html', entityType: 'EventSeries', mainEntityId: SCHEMA_IDS.events },
+      { key: 'shop', file: 'shop.html', url: 'https://sinadia.ir/shop.html', entityType: 'Store', mainEntityId: SCHEMA_IDS.shop },
     ];
 
-    for (const { file, url, entityType } of expectedPages) {
+    const forbiddenExpandedProps = [
+      'https://schema.org/geo',
+      'https://schema.org/openingHours',
+      'https://schema.org/openingHoursSpecification',
+      'https://schema.org/aggregateRating',
+      'https://schema.org/review',
+      'https://schema.org/priceRange',
+      'https://schema.org/sameAs',
+    ];
+
+    for (const { key, file, url, entityType, mainEntityId } of expectedPages) {
       const html = fs.readFileSync(path.join(ROOT, file), 'utf-8');
       expect(html, `${file} must have lang="fa" dir="rtl"`).toContain('lang="fa" dir="rtl"');
       expect(html, `${file} must have meta description`).toMatch(/<meta\s+name="description"\s+content="[^"]{20,}"/);
@@ -113,50 +172,65 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & Structure
       expect(html, `${file} must have skip-link`).toContain('href="#main"');
       expect(html, `${file} must have noscript fallback`).toContain('<noscript>');
 
+      for (const claim of UNSUPPORTED_CLAIMS) {
+        expect(html, `${file} must not contain unsupported claim "${claim}"`).not.toContain(claim);
+      }
+
       const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
       expect(ldMatch, `${file} must contain JSON-LD structured data`).not.toBeNull();
-      const parsed = JSON.parse(ldMatch![1]);
-      expect(parsed['@context']).toBe('https://schema.org');
-      expect(Array.isArray(parsed['@graph'])).toBe(true);
+      const parsed = JSON.parse(ldMatch![1]) as Record<string, unknown>;
 
-      const graph = parsed['@graph'] as Array<Record<string, unknown>>;
-      const org = graph.find((n) => n['@type'] === 'Organization');
-      const cafe = graph.find((n) => n['@type'] === 'CafeOrCoffeeShop');
-      const website = graph.find((n) => n['@type'] === 'WebSite');
-      const webpage = graph.find((n) => n['@type'] === 'WebPage');
-      const entity = graph.find((n) => n['@type'] === entityType);
+      // Strict JSON-LD 1.1 @graph root shape: ONLY @context and @graph at root (no mixed root entity properties)
+      expect(Object.keys(parsed).sort()).toEqual(['@context', '@graph']);
+      expect(parsed).toEqual(buildJsonLdGraph(key));
+
+      // Real W3C JSON-LD 1.1 semantic expansion via jsonld.expand()
+      const expanded = (await jsonld.expand(parsed as jsonld.JsonLdDocument, {
+        documentLoader: offlineDocumentLoader as unknown as jsonld.Options.Expand['documentLoader'],
+      })) as Array<Record<string, unknown>>;
+
+      expect(expanded.length, `${file} expanded @graph must contain >= 4 nodes`).toBeGreaterThanOrEqual(4);
+
+      const ids = expanded.map((n) => String(n['@id'] || ''));
+      expect(new Set(ids).size, `${file} must not have duplicate @id nodes`).toBe(ids.length);
+      for (const id of ids) {
+        expect(id.startsWith(`${CANONICAL_ORIGIN}/`), `${file} @id must use canonical origin: ${id}`).toBe(true);
+      }
+
+      const byType = (typeName: string) =>
+        expanded.find((n) => Array.isArray(n['@type']) && (n['@type'] as string[]).includes(`https://schema.org/${typeName}`));
+
+      const org = byType('Organization');
+      const cafe = byType('CafeOrCoffeeShop');
+      const website = byType('WebSite');
+      const webpage = byType('WebPage');
+      const entity = byType(entityType);
 
       expect(org?.['@id']).toBe(SCHEMA_IDS.organization);
-      expect(org?.name).toBe('کافه سینادیا');
-      expect(org?.alternateName).toBe('Sinadia Art Gallery');
-      expect(org?.telephone).toBe('+989158585443');
-      expect((org?.address as Record<string, unknown>)?.streetAddress).toContain('پاستور ۹');
-      expect((org?.address as Record<string, unknown>)?.addressLocality).toBe('مشهد');
+      expect((org?.['https://schema.org/telephone'] as Array<{ '@value': string }>)?.[0]?.['@value']).toBe(BUSINESS_PHONE);
+      const orgAddr = (org?.['https://schema.org/address'] as Array<Record<string, unknown>>)?.[0];
+      expect((orgAddr?.['https://schema.org/streetAddress'] as Array<{ '@value': string }>)?.[0]?.['@value']).toBe(
+        BUSINESS_STREET_ADDRESS
+      );
+      expect((orgAddr?.['https://schema.org/addressLocality'] as Array<{ '@value': string }>)?.[0]?.['@value']).toBe('مشهد');
 
       expect(cafe?.['@id']).toBe(SCHEMA_IDS.cafe);
       expect(website?.['@id']).toBe(SCHEMA_IDS.website);
-      expect(webpage?.url).toBe(url);
-      expect(entity?.url).toBe(url);
+      expect((webpage?.['https://schema.org/url'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(url);
+      expect((webpage?.['https://schema.org/isPartOf'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(SCHEMA_IDS.website);
+      expect((webpage?.['https://schema.org/mainEntity'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(mainEntityId);
+      expect((entity?.['https://schema.org/url'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(url);
 
-      // Guardrail: never fabricate coordinates, openingHours, ratings, reviews, social URLs, or prices
-      for (const node of graph) {
-        expect(node.geo).toBeUndefined();
-        expect(node.openingHours).toBeUndefined();
-        expect(node.openingHoursSpecification).toBeUndefined();
-        expect(node.aggregateRating).toBeUndefined();
-        expect(node.review).toBeUndefined();
-        expect(node.priceRange).toBeUndefined();
-        expect(node.sameAs).toBeUndefined();
+      // Guardrail: zero fabricated properties in expanded semantic graph
+      for (const node of expanded) {
+        for (const prop of forbiddenExpandedProps) {
+          expect(node[prop], `${file} must not contain fabricated property ${prop}`).toBeUndefined();
+        }
       }
     }
-
-    // Verify programmatic graph builder matches schema contract
-    const homeGraph = buildJsonLdGraph('home');
-    expect(homeGraph['@context']).toBe('https://schema.org');
-    expect(Array.isArray(homeGraph['@graph'])).toBe(true);
   });
 
-  it('prerenders full Persian semantic HTML with a single h1 for all 4 public routes via React 19 SSR', () => {
+  it('prerenders full Persian semantic HTML with a single h1 and verified address for all 4 public routes via React 19 SSR', () => {
     const routesToCheck: Array<{ url: string; expectedText: string }> = [
       { url: '/', expectedText: 'سینا و نادیا' },
       { url: '/menu.html', expectedText: 'منوی خانه سینادیا' },
@@ -168,6 +242,7 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & Structure
       const html = renderRoute(url, '/');
       expect(html.length, `${url} must render substantial semantic HTML`).toBeGreaterThan(2000);
       expect(html, `${url} must include visible Persian content`).toContain(expectedText);
+      expect(html, `${url} must use verified address without unconfirmed neighborhood`).not.toContain('محلهٔ بهشت');
       const h1Matches = html.match(/<h1[\s>]/g) || [];
       expect(h1Matches.length, `${url} must render exactly one <h1>`).toBe(1);
     }
