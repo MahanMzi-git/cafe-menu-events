@@ -5,6 +5,7 @@ import { assetUrl } from '../lib/assets';
 import { routes } from '../app/routes';
 import { SiteHeader } from '../components/SiteChrome';
 import { ApiStateNotice } from '../components/ApiStateNotice';
+import { PublicIcon } from '../components/PublicIcon';
 import { useCatalog } from '../lib/catalog';
 
 function audienceFromSearch(search: string): Audience {
@@ -142,6 +143,18 @@ export function ShopPage() {
               {galleryAddress && <address>{galleryAddress}</address>}
             </>
           )}
+        </div>
+      </section>
+      <section className="shop-brand-bridge" aria-label="ارتباط گالری با خانه سینادیا">
+        <p><strong>گالری زیورآلات، بخشی اصیل از هویت هنری خانه سینادیاست.</strong> در کنار نوشیدنی و فضای آرام کافه، می‌توانید مجموعه‌های گالری را از نزدیک ببینید.</p>
+        <div className="flex flex-wrap gap-3">
+          <Link className="sinadia-btn sinadia-btn-cobalt" to={routes.menu}>
+            <PublicIcon name="coffee" size={18} />
+            <span>منوی کافه</span>
+          </Link>
+          <Link className="sinadia-btn sinadia-btn-outline-cobalt" to={routes.home}>
+            <span>صفحه اصلی خانه</span>
+          </Link>
         </div>
       </section>
     </main>
