@@ -26,17 +26,38 @@
   min-height: 44px;
 }
 
-/* ---------- 2. Home Page — Preserve Nostalgic Hero, Refine Rhythm ---------- */
+/* ---------- 2. Home Page — Preserve Nostalgic Hero, Visible H1/CTAs & Clean Identity ---------- */
 .home-page .hero-opening {
   line-height: 2.35;
 }
 
 .home-page .hero-details {
-  gap: 14px;
+  bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px));
+  gap: 10px;
+}
+
+.home-page .hero-details .hero-message h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.9rem, 3.6vw, 3.1rem);
+  line-height: 1.25;
+  color: var(--color-cream);
+  text-shadow: 0 3px 18px rgba(19, 14, 11, 0.78);
+}
+
+.home-page .hero-details > p.hero-tagline {
+  visibility: visible;
+  margin: 0;
+  color: rgba(255, 248, 237, 0.9);
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+  line-height: 1.5;
+  text-shadow: 0 2px 10px rgba(19, 14, 11, 0.72);
 }
 
 .home-page .hero-actions {
-  gap: 12px;
+  gap: 10px;
+  margin-top: 4px;
 }
 
 .home-page .hero-actions a {
@@ -44,20 +65,225 @@
   padding-inline: 22px;
 }
 
+.home-page .hero-actions .outline {
+  background: rgba(16, 43, 76, 0.72);
+  border-color: rgba(255, 248, 237, 0.45);
+}
+
+.home-page .hero-actions .outline:hover,
+.home-page .hero-actions .outline:focus-visible {
+  background: var(--color-navy);
+  border-color: var(--color-cream);
+}
+
+/* Compact, unboxed Sinadia cultural & café introduction */
+.home-page .home-intro {
+  padding: clamp(44px, 5vw, 68px) 20px clamp(20px, 3vw, 32px);
+  border-bottom: 1px solid rgba(200, 174, 141, 0.45);
+}
+
+.home-page .home-intro .eyebrow {
+  margin: 0 0 8px;
+  color: #8b3023;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.home-page .home-intro h2 {
+  margin: 0 0 14px;
+  font-family: var(--font-body);
+  font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-tea);
+}
+
+.home-page .home-intro-copy {
+  max-width: 58ch;
+  margin: 0 auto 14px;
+  font-size: clamp(1.15rem, 1.6vw, 1.35rem);
+  line-height: 1.8;
+  color: var(--color-ink);
+}
+
+.home-page .home-intro-visit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--color-tea);
+}
+
+.home-page .home-intro-visit a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #8b3023;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* Restrained Jewelry Gallery preview on Home */
+.home-page .home-jewelry-preview {
+  padding: clamp(40px, 5vw, 68px) 20px clamp(52px, 6vw, 76px);
+  border-top: 1px solid rgba(200, 174, 141, 0.45);
+  text-align: center;
+}
+
+.home-page .home-jewelry-header {
+  max-width: 640px;
+  margin: 0 auto 30px;
+}
+
+.home-page .home-jewelry-header .eyebrow {
+  margin: 0 0 8px;
+  color: #956327;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.home-page .home-jewelry-header h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-body);
+  font-size: clamp(1.85rem, 3.2vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-navy);
+}
+
+.home-page .home-jewelry-header p {
+  margin: 0;
+  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
+  line-height: 1.7;
+  color: var(--color-ink);
+}
+
+.home-page .home-jewelry-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 260px));
+  justify-content: center;
+  gap: 24px;
+}
+
+.home-page .home-jewelry-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  aspect-ratio: 1.18;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(198, 154, 84, 0.65);
+  border-radius: 50% 50% 0 0 / 48% 48% 0 0;
+  background: var(--color-shop-paper);
+  color: var(--color-shop-paper);
+  text-decoration: none;
+}
+
+.home-page .home-jewelry-item img {
+  display: block;
+  width: 100%;
+  height: 82%;
+  min-height: 0;
+  flex: 1;
+  border-radius: 50% 50% 0 0 / 56% 56% 0 0;
+  object-fit: cover;
+  transition: transform 280ms ease;
+}
+
+.home-page .home-jewelry-item:hover img {
+  transform: scale(1.03);
+}
+
+.home-page .home-jewelry-item span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18%;
+  min-height: 36px;
+  background: var(--color-navy);
+  font-size: 1.25rem;
+}
+
+.home-page .home-jewelry-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+}
+
+.home-page .home-jewelry-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 26px;
+  border-radius: 999px;
+  background: var(--color-navy);
+  color: var(--color-shop-paper);
+  font-size: 1.2rem;
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+
+.home-page .home-jewelry-footer a:hover,
+.home-page .home-jewelry-footer a:focus-visible {
+  background: #1a3d69;
+}
+
+.home-page .home-events-empty {
+  max-width: 760px;
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+}
+
+.home-page .home-events-empty .events-empty {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.75;
+  color: rgba(255, 248, 237, 0.94);
+}
+
+.home-page .home-events-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home-page .home-events-empty-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 248, 237, 0.45);
+  color: var(--color-cream);
+  text-decoration: none;
+  font-size: 1.1rem;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.home-page .home-events-empty-actions a:hover,
+.home-page .home-events-empty-actions a:focus-visible {
+  background: rgba(255, 248, 237, 0.14);
+  border-color: var(--color-cream);
+}
+
 .home-page .menu-preview {
-  padding-block: clamp(52px, 6vw, 76px);
+  padding-block: clamp(48px, 5.5vw, 72px);
 }
 
 .home-page .events-preview {
-  padding-block: clamp(64px, 7vw, 96px);
+  padding-block: clamp(60px, 6.5vw, 92px);
 }
 
 .home-page .story {
-  padding-block: clamp(56px, 6vw, 84px);
+  padding-block: clamp(52px, 5.5vw, 80px);
 }
 
 .home-page .reserve {
-  padding-block: clamp(64px, 7vw, 96px);
+  padding-block: clamp(60px, 6.5vw, 92px);
 }
 
 /* ---------- 3. Menu Page — Red Active Filter & Uniform Card Alignment ---------- */
@@ -78,6 +304,7 @@
 }
 
 .menu-page .filter-bar button {
+  min-width: 44px;
   min-height: 44px;
   padding: 6px 16px;
   border: 0;
@@ -309,9 +536,25 @@
   }
 
   .menu-page .filter-bar button {
+    min-width: 44px;
     min-height: 44px;
     padding: 6px 14px;
     font-size: 17px;
+  }
+
+  .home-page .home-jewelry-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .home-page .home-jewelry-item {
+    aspect-ratio: 0.9;
+    padding: 3px;
+  }
+
+  .home-page .home-jewelry-item span {
+    min-height: 28px;
+    font-size: 0.98rem;
   }
 
   .printed-menu-grid {
@@ -415,7 +658,13 @@
 @media (prefers-reduced-motion: reduce) {
   .menu-page .filter-bar button,
   .events-empty-cta,
-  .shop-page .shop-hero-action {
+  .shop-page .shop-hero-action,
+  .home-page .home-jewelry-item img,
+  .home-page .home-jewelry-footer a,
+  .home-page .home-events-empty-actions a {
     transition: none;
+  }
+  .home-page .home-jewelry-item:hover img {
+    transform: none;
   }
 }

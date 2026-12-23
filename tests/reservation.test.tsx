@@ -96,4 +96,16 @@ describe('reservation contact handoff', () => {
     expect(container.querySelector('textarea')).toBeNull();
     expect(container.querySelector('[role="status"]')!.textContent).toBe('');
   });
+
+  it('validates invalid, impossible, and past dates safely without throwing RangeError', () => {
+    for (const badDate of ['', 'not-a-date', '2027-02-31', '2020-01-01']) {
+      container.querySelector<HTMLInputElement>('[name="name"]')!.value = 'سارا رضایی';
+      container.querySelector<HTMLInputElement>('[name="phone"]')!.value = '۰۹۱۲۳۴۵۶۷۸۹';
+      container.querySelector<HTMLInputElement>('[name="date"]')!.value = badDate;
+      container.querySelector<HTMLInputElement>('[name="time"]')!.value = '18:30';
+      act(() => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+      expect(container.querySelector('textarea')).toBeNull();
+      expect(container.querySelector('[role="status"]')!.textContent).toContain('تاریخ معتبر');
+    }
+  });
 });

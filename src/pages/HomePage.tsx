@@ -13,9 +13,13 @@ type FeaturedTab = FeaturedTabGroup;
 
 export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
   const location = useLocation();
-  const { menu, events, site } = useCatalog();
+  const { menu, events, gallery, site } = useCatalog();
   const activeEvents = eventList ?? events.data?.events ?? [];
   const eventsLoadingOrError = !eventList && events.status !== 'ready';
+  const jewelryPreview = useMemo(() => (gallery.data?.audiences.women ?? []).slice(0, 3), [gallery.data]);
+  const siteAddress = site.data?.settings?.address ?? 'مشهد، احمدآباد، پاستور ۹، پلاک ۴';
+  const sitePhone = site.data?.settings?.phone ?? '۰۹۱۵۸۵۸۵۴۴۳';
+  const sitePhoneHref = site.data?.settings?.phoneHref ?? 'tel:+989158585443';
   const [intro, setIntro] = useState(true);
   const [tab, setTab] = useState<FeaturedTab>('coffee');
   const [videoBlocked, setVideoBlocked] = useState(false);
@@ -165,19 +169,16 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
       const eased = expansionProgress * (2 - expansionProgress);
       const scale = 1 + (coverScale - 1) * eased;
       const englishOpacity = Math.max(0, 1 - scrollProgress / 0.28);
-      const titleOpacity = Math.max(0, Math.min(1, (scrollProgress - 0.28) / 0.4));
-      const detailOpacity = Math.max(0, Math.min(1, (scrollProgress - 0.38) / 0.34));
       const textWidth = Math.max(1, Math.min(sceneWidth - 40, initialWidth * scale - 32));
-      const titleScale = Math.min(72, textWidth / 7.5, initialHeight * scale / 4) / titleSize;
 
       frame.style.transform = `scale(${scale})`;
       frame.style.borderRadius = `${2 * (1 - eased)}px`;
       englishMessage.style.opacity = String(englishOpacity);
       englishMessage.style.maxWidth = `${textWidth}px`;
-      persianMessage.style.opacity = String(titleOpacity);
-      persianMessage.style.transform = `scale(${titleScale})`;
-      details.style.opacity = String(detailOpacity);
-      details.inert = detailOpacity < 0.25;
+      persianMessage.style.opacity = '1';
+      persianMessage.style.transform = 'none';
+      details.style.opacity = '1';
+      details.inert = false;
     };
 
     const scheduleUpdate = () => {
@@ -194,7 +195,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
       runway = Math.max(hero.offsetHeight - sceneHeight, 1);
       coverScale = Math.max((sceneWidth + 2) / initialWidth, (sceneHeight + 2) / initialHeight);
       titleSize = Math.max(1, Math.min(72, (sceneWidth - 40) / 7.5, sceneHeight / 4));
-      title.style.fontSize = `${titleSize}px`;
       scheduleUpdate();
     };
 
@@ -298,14 +298,14 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                 <span className="block whitespace-nowrap">عشق بود کان هنر، عشق بود معدن زر</span>
                 <span className="block whitespace-nowrap">دوست شود جلوه از آن پوست شود پر زر</span>
               </p>
-              <div ref={persianMessageRef} className="hero-message origin-center opacity-0 motion-reduce:transform-none! motion-reduce:opacity-100!">
-                <h1 id="hero-title">سینا و نادیا<br />یک زوج هنری</h1>
-              </div>
             </div>
-              <div ref={heroDetailsRef} className="hero-details absolute inset-x-5 bottom-[max(48px,calc(env(safe-area-inset-bottom)_+_32px))] z-[3] grid
-                justify-items-center gap-4 text-center text-cream opacity-0 [&>p]:m-0 [&>p]:max-w-[560px] [&>p]:text-[1.25rem]
-                max-[720px]:[&>p]:text-[1.1rem] motion-reduce:opacity-100">
-                <p>خانه‌ای برای نوشیدن، خواندن و شنیدن.</p>
+              <div ref={heroDetailsRef} className="hero-details absolute inset-x-5 bottom-[max(32px,calc(env(safe-area-inset-bottom)_+_24px))] z-[3] grid
+                justify-items-center gap-3 text-center text-cream opacity-100 [&>p]:m-0 [&>p]:max-w-[560px] [&>p]:text-[1.2rem]
+                max-[720px]:[&>p]:text-[1.05rem]">
+                <div ref={persianMessageRef} className="hero-message">
+                  <h1 id="hero-title">خانه سینادیا؛ سینا و نادیا</h1>
+                </div>
+                <p className="hero-tagline">کافه، فرهنگ، رویدادها و گالری زیورآلات در مشهد</p>
                 <div className="hero-actions m-0 flex flex-wrap justify-center gap-[.65rem] [&_.outline]:text-cream">
                   <Link className="button primary inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
                     py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
@@ -313,7 +313,10 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                     focus-visible:bg-[#7c2d22]" to={routes.menu}>منوی خانه</Link>
                   <Link className="button outline inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
                     py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-                    motion-reduce:transition-none border-current bg-transparent" to={routes.events}>رویدادهای این هفته</Link>
+                    motion-reduce:transition-none border-current bg-transparent" to={routes.shop}>گالری زیورآلات</Link>
+                  <Link className="button outline inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
+                    py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
+                    motion-reduce:transition-none border-current bg-transparent" to={routes.events}>رویدادها</Link>
                 </div>
               </div>
             {videoBlocked && !videoFailed && <button className="video-play button outline absolute right-4 bottom-4 z-[2] text-cream inline-flex min-h-11 cursor-pointer
@@ -323,6 +326,16 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
             {videoStatus && <p className="video-status hero-video-status max-w-[34rem] rounded-[.4rem] border border-cream/50 bg-tea/72 px-[.7rem]
               py-[.45rem] leading-[1.45] text-cream absolute start-4 bottom-4 z-[3] m-0" role="status" aria-live="polite">{videoStatus}</p>}
           </div>
+        </section>
+        <section className="section home-intro mx-auto max-w-[960px] px-4 text-center" aria-labelledby="home-intro-title">
+          <p className="eyebrow">خانه سینادیا · مشهد</p>
+          <h2 id="home-intro-title">پیوند کافه، فرهنگ و هنر در یک خانه</h2>
+          <p className="home-intro-copy">خانه سینادیا فضایی آرام و صمیمی است که فرهنگ کافه‌نشینی، حال‌وهوای کتاب و گفت‌وگو، برنامه‌های هنری و گالری زیورآلات سینادیا را در کنار هم جمع کرده است.</p>
+          <p className="home-intro-visit">
+            <span>{siteAddress}</span>
+            <span aria-hidden="true">·</span>
+            <a href={sitePhoneHref}><bdi>{sitePhone}</bdi></a>
+          </p>
         </section>
         <section className="section menu-preview mx-auto max-w-[1160px] px-4 py-20 max-[700px]:py-14" id="menu">
           <div className="section-heading mb-6 flex items-end justify-between gap-4 max-[700px]:block [&_a]:text-red [&_a]:underline
@@ -345,6 +358,38 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
           )}
           <div className="popular-footer"><Link to={routes.menu}>دیدن منوی کامل ←</Link></div>
         </section>
+        {jewelryPreview.length > 0 && (
+          <section className="section home-jewelry-preview mx-auto max-w-[1160px] px-4" id="jewelry" aria-labelledby="home-jewelry-title">
+            <div className="home-jewelry-header">
+              <p className="eyebrow">گالری زیورآلات سینادیا</p>
+              <h2 id="home-jewelry-title">زیورآلات؛ بخشی اصیل از هویت هنری خانه</h2>
+              <p>در کنار فنجان قهوه و فضای فرهنگی کافه، مجموعه‌های منتخب گالری زیورآلات سینادیا را از نزدیک ببینید.</p>
+            </div>
+            <div className="home-jewelry-grid">
+              {jewelryPreview.map((category) => (
+                <Link
+                  className="home-jewelry-item"
+                  key={category.id}
+                  to={`${routes.shop}?audience=women&category=${encodeURIComponent(category.id)}#collection`}
+                >
+                  <img
+                    src={assetUrl(category.image)}
+                    alt={category.alt}
+                    width={category.width}
+                    height={category.height}
+                    style={{ objectPosition: category.position }}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span>{category.name}</span>
+                </Link>
+              ))}
+            </div>
+            <div className="home-jewelry-footer">
+              <Link to={routes.shop}>مشاهدهٔ گالری زیورآلات ←</Link>
+            </div>
+          </section>
+        )}
         <section className="section events-preview mx-auto max-w-none bg-events-blue px-4 py-20 text-cream max-[700px]:py-14
           [&>.section-heading]:mx-auto [&>.section-heading]:max-w-[1160px] [&>.event-grid]:mx-auto
           [&>.event-grid]:max-w-[1160px] [&_.eyebrow]:text-sand [&_.section-heading_a]:text-cream" id="events">
@@ -362,7 +407,13 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
             <div><p className="event-date text-[.95rem] text-events-blue">{event.time ? `${event.dateLabel} · ${event.time}` : event.dateLabel}</p><h3>{event.title}</h3><p>{event.description}</p>
               <Link className="text-link mt-auto underline underline-offset-[3px]" to={`${routes.home}?event=${encodeURIComponent(event.id)}#reserve`}>رزرو این برنامه ←</Link>
             </div>
-          </article>)}</div> : <p className="events-empty mx-auto max-w-[1160px] text-[1.15rem] text-cream/90" role="status">در حال حاضر رویداد زمان‌بندی‌شده‌ای برای نمایش عمومی ثبت نشده است.</p>}
+          </article>)}</div> : <div className="home-events-empty">
+            <p className="events-empty" role="status">خانه سینادیا میزبان برنامه‌های فرهنگی، هنری و دورهمی‌های منتخب است. در حال حاضر رویداد زمان‌بندی‌شده‌ای ثبت نشده؛ برای اطلاع از برنامه‌ها یا هماهنگی رویداد می‌توانید با خانه تماس بگیرید.</p>
+            <div className="home-events-empty-actions">
+              <a href={sitePhoneHref}>تماس با خانه: <bdi>{sitePhone}</bdi></a>
+              <Link to={routes.events}>صفحهٔ رویدادها ←</Link>
+            </div>
+          </div>}
         </section>
         <section className="section story mx-auto max-w-[1160px] px-4 py-20 max-[700px]:py-14 grid
           grid-cols-[minmax(0,1fr)_minmax(0,.85fr)] items-center gap-[clamp(2rem,7vw,6rem)] [&_blockquote]:mt-6

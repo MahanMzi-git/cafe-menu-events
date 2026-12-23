@@ -36,12 +36,27 @@ export function Reservation({ eventList }: { eventList?: CafeEvent[] }) {
 
   function submit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault();
-    const data = new FormData(formEvent.currentTarget);
+    const form = formEvent.currentTarget;
+    const data = new FormData(form);
     const name = String(data.get('name') || '').trim();
     const selectedEvent = findEvent(String(data.get('event') || ''));
     const guests = Number(data.get('guests') || 1).toLocaleString('fa-IR');
-    const date = String(data.get('date'));
-    const dateLabel = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long' }).format(new Date(`${date}T12:00:00`));
+    const date = String(data.get('date') || '').trim();
+    const dateMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    const parsedDate = dateMatch ? new Date(`${date}T12:00:00`) : null;
+    const isCalendarValid = parsedDate !== null
+      && !Number.isNaN(parsedDate.getTime())
+      && parsedDate.getFullYear() === Number(dateMatch![1])
+      && parsedDate.getMonth() + 1 === Number(dateMatch![2])
+      && parsedDate.getDate() === Number(dateMatch![3]);
+    const maxYear = Number(today.slice(0, 4)) + 2;
+    if (!isCalendarValid || date < today || Number(dateMatch![1]) > maxYear) {
+      setRequest('');
+      setStatus('لطفاً یک تاریخ معتبر (امروز یا روزهای آینده) انتخاب کنید.');
+      form.querySelector<HTMLInputElement>('[name="date"]')?.focus();
+      return;
+    }
+    const dateLabel = new Intl.DateTimeFormat('fa-IR', { dateStyle: 'long' }).format(parsedDate);
     setRequest([
       'درخواست رزرو در خانه سینادیا',
       `نام: ${name}`,

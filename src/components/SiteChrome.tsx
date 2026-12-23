@@ -86,7 +86,7 @@ export function SiteHeader({ active = '', onGallerySearch, eventList }: { active
       if (distance < 12) return;
       distance = 0;
       if (direction > 0 && headerRef.current?.querySelector('.main-nav')?.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) return;
-      if (!searchOpen) setMenuOpen(direction < 0);
+      if (!searchOpen && direction > 0) setMenuOpen(false);
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
     window.addEventListener('scroll', onScroll, { passive: true });
