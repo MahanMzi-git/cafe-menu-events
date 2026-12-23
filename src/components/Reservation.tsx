@@ -92,7 +92,7 @@ export function Reservation({ eventList }: { eventList?: CafeEvent[] }) {
     <div><h2>برای میزتان هماهنگ کنید</h2>{site.status === 'error' ? (
       <p role="alert">اطلاعات تماس کافه از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
     ) : (
-      <>{reservationHelpText && <p id="reservation-help">{reservationHelpText}</p>}{phoneHref && phoneLabel && <a className="inline-flex min-h-11 items-center underline underline-offset-4" href={phoneHref}>تماس با کافه: <bdi className="ms-2">{phoneLabel}</bdi></a>}</>
+      <>{reservationHelpText && <p id="reservation-help">{reservationHelpText}</p>}{phoneHref && phoneLabel && <a className="inline-flex min-h-11 items-center" href={phoneHref}>تماس با کافه: <bdi className="ms-2">{phoneLabel}</bdi></a>}</>
     )}</div>
     <form onSubmit={submit} aria-describedby="reservation-help" onChange={() => { setRequest(''); setStatus(''); }}>
       <label>انتخاب ایونت<select name="event" value={event} onChange={(e) => setEvent(e.target.value)}><option value="">فقط رزرو میز</option>{activeEvents.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
@@ -110,7 +110,7 @@ export function Reservation({ eventList }: { eventList?: CafeEvent[] }) {
       {request && <div className="grid min-w-0 gap-3">
         <label>خلاصهٔ درخواست<textarea ref={summaryRef} className="min-h-56 w-full rounded-[.4rem] border border-sand bg-cream p-3 text-tea" readOnly value={request} /></label>
         <button className="min-h-11 cursor-pointer rounded-full border border-sand px-4 py-2 hover:bg-cream hover:text-wine" type="button" onClick={copyRequest}>کپی جزئیات درخواست</button>
-        {phoneLabel && <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-cream px-4 py-2 text-wine underline underline-offset-4" href={phoneHref}>تماس برای هماهنگی رزرو <bdi className="ms-2">{phoneLabel}</bdi></a>}
+        {phoneLabel && <a className="inline-flex min-h-11 items-center justify-center rounded-full bg-cream px-4 py-2 text-wine" href={phoneHref}>تماس برای هماهنگی رزرو <bdi className="ms-2">{phoneLabel}</bdi></a>}
       </div>}
       <p className="form-status m-0 min-h-[1.7rem] text-ivory" role="status" aria-live="polite">{status}</p>
     </form>

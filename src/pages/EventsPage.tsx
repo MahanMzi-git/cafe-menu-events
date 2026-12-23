@@ -151,7 +151,7 @@ export function EventsPage({ eventList }: { eventList?: CafeEvent[] }) {
             {categories.filter(({ id }) => id !== 'all').map(({ id, label }) => <EventPanel key={id} id={id} label={label} items={activeEvents.filter((event) => event.category === id)} active={category === id} />)}
           </div>
         )}
-        <Link className="programs-credit my-8 block text-center text-ivory underline" to={`${routes.home}#events`}>بازگشت به رویدادهای خانه</Link>
+        <Link className="programs-credit my-8 block text-center text-ivory" to={`${routes.home}#events`}>بازگشت به رویدادهای خانه</Link>
       </section>
     </main>
     <Footer />

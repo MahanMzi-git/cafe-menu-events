@@ -68,4 +68,13 @@ describe('Phase 1 Home first-visit experience & predictable header scroll', () =
     });
     expect(nav.classList.contains('is-open')).toBe(false);
   });
+
+  it('does not render unverified opening hours in the public footer and keeps footer links clean', () => {
+    act(() => root.render(createElement(MemoryRouter, { initialEntries: ['/index.html#hero'] }, createElement(HomePage))));
+    const footer = container.querySelector('footer.site-footer')!;
+    expect(footer.textContent).toContain('مشهد، احمدآباد، پاستور ۹، پلاک ۴');
+    expect(footer.textContent).not.toContain('ساعت کاری');
+    expect(footer.textContent).not.toContain('۲۳:۱۵');
+    expect(footer.querySelectorAll('nav.site-footer-nav a').length).toBe(3);
+  });
 });

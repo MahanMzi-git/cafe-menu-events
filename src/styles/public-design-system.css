@@ -5,7 +5,102 @@
    Focus: spacing, alignment, readability, tap targets, and responsive balance.
    ========================================================================== */
 
-/* ---------- 1. Header & Global Typography / Focus Hygiene ---------- */
+/* ---------- 0. Page Transitions, Anchor Targets & Global Link Policy ---------- */
+@keyframes sinadiaRouteEnter {
+  from {
+    opacity: 0.92;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sinadia-route-view {
+  animation: sinadiaRouteEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+section[id],
+[id="main"],
+[id="menu"],
+[id="jewelry"],
+[id="events"],
+[id="story"],
+[id="reserve"],
+[id="categories"],
+[id="collection"],
+[id="gallery-edit"],
+[id="blue-story"],
+[id="gallery-visit"] {
+  scroll-margin-top: 108px;
+}
+
+/* Global anchor no-underline policy: clear color & hover cues, zero unwanted underlines */
+a,
+a:hover,
+a:active,
+a:visited,
+a:focus,
+a:focus-visible,
+.site-header .main-nav a,
+.site-header .main-nav a:hover,
+.site-header .main-nav a.active,
+.site-footer a,
+.shop-page a,
+.shop-page .gallery-edit-pair span,
+.events-page a,
+.home-page a {
+  text-decoration: none;
+}
+
+.site-header .main-nav a {
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.site-header .main-nav a:hover:not(.nav-reserve),
+.site-header .main-nav a.active:not(.nav-reserve) {
+  background: rgba(139, 48, 35, 0.1);
+  color: #8b3023;
+}
+
+.site-footer a,
+.home-page .home-intro-visit a,
+.shop-page .gallery-edit-heading > a,
+.shop-page .gallery-contact-actions > a:not(.button),
+.events-page .programs-credit {
+  transition: color 160ms ease, opacity 160ms ease;
+}
+
+.site-footer a:hover,
+.home-page .home-intro-visit a:hover,
+.shop-page .gallery-edit-heading > a:hover,
+.shop-page .gallery-contact-actions > a:not(.button):hover {
+  color: #8b3023;
+}
+
+.events-page .programs-credit:hover,
+.shop-page .shop-footer a:hover {
+  opacity: 0.82;
+}
+
+/* Preserve unmistakable keyboard focus visibility across all interactive elements */
+:is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid var(--color-events-blue);
+  outline-offset: 3px;
+}
+
+.events-page :is(a, button, summary):focus-visible,
+.shop-page .shop-story :is(a, button, summary):focus-visible,
+.shop-page .shop-footer :is(a, button):focus-visible,
+.home-page .hero :is(a, button):focus-visible,
+.home-page .events-preview :is(a, button):focus-visible,
+.home-page .reserve :is(a, button, input, select):focus-visible {
+  outline: 3px solid #ffd36a;
+  outline-offset: 3px;
+}
+
+/* ---------- 1. Header & Footer Typography / Focus Hygiene ---------- */
 .site-header .brand {
   min-height: 44px;
   align-items: center;
@@ -20,10 +115,30 @@
   letter-spacing: 0.04em;
 }
 
+.site-footer-brand {
+  display: grid;
+  gap: 8px;
+}
+
+.site-footer-brand p {
+  margin: 0;
+}
+
+.site-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
 .site-footer a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  font-weight: 500;
+}
+
+.home-page .story-media video {
+  background: #20130f;
 }
 
 /* ---------- 2. Home Page — Preserve Nostalgic Hero, Visible H1/CTAs & Clean Identity ---------- */
@@ -122,8 +237,7 @@
   align-items: center;
   min-height: 44px;
   color: #8b3023;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+  font-weight: 600;
 }
 
 /* Restrained Jewelry Gallery preview on Home */
@@ -656,6 +770,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sinadia-route-view {
+    animation: none;
+  }
+  .site-header .main-nav a,
+  .site-footer a,
   .menu-page .filter-bar button,
   .events-empty-cta,
   .shop-page .shop-hero-action,

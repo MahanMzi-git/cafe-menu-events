@@ -283,7 +283,7 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                   [&_video]:object-center max-[720px]:[&_video]:object-[58%_50%] [&.is-failed_video]:hidden
                   group-[.has-intro]/home:fixed group-[.has-intro]/home:z-[70] group-[.has-intro]/home:h-svh
                   group-[.has-intro]/home:w-screen
-                  ${videoFailed ? ' is-failed' : ''}`}><div className="hero-video-fallback absolute inset-0 z-0 bg-[linear-gradient(145deg,#4b2c1d,#20130f_72%)]" aria-hidden="true" /><video ref={videoRef} poster={assetUrl('/assets/cafe/media/cinadia-poster.webp')} muted playsInline loop aria-label="ویدیوی معرفی خانه سینادیا" onError={handleVideoError} onPlay={handleVideoPlay}>
+                  ${videoFailed ? ' is-failed' : ''}`}><div className="hero-video-fallback absolute inset-0 z-0 bg-[linear-gradient(145deg,#4b2c1d,#20130f_72%)]" aria-hidden="true" /><video ref={videoRef} preload="metadata" poster={assetUrl('/assets/cafe/media/cinadia-poster.webp')} muted playsInline loop aria-label="ویدیوی معرفی خانه سینادیا" onError={handleVideoError} onPlay={handleVideoPlay}>
                   <source src={assetUrl('/assets/cafe/media/cinadia-hero.mp4')} type="video/mp4" />
                 </video></div>
               </div>
@@ -421,7 +421,7 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
           [&_blockquote]:py-4 [&_blockquote]:text-[1.4rem] max-[700px]:grid-cols-1 max-[700px]:gap-6 [&_h2]:m-0
           [&_h2]:font-display [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2]
           [&_h2]:text-balance" id="story">
-          <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video muted loop playsInline controls preload="none" poster={assetUrl('/assets/cafe/media/cinadia-story-poster.webp')}>
+          <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video muted loop playsInline controls preload="none" aria-label="ویدیوی فضای خانه سینادیا" poster={assetUrl('/assets/cafe/media/cinadia-story-poster.webp')}>
             <source src={assetUrl('/assets/cafe/media/landingpage-video.mp4')} type="video/mp4" />
           </video><img className="story-frame" src={assetUrl('/assets/cafe/images/story-gold-frame.webp')} alt="" width="420" height="620" /></div>
           <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>{homeMessage}</h2><p>{homeStory}</p><blockquote>«برای کمی ماندن، همیشه جا هست.»</blockquote></div>

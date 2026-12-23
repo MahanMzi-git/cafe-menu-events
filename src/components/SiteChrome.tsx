@@ -145,13 +145,21 @@ export function Footer() {
   const { site } = useCatalog();
   const settings = site.data?.settings;
   return <footer className="site-footer flex-wrap mx-auto flex max-w-[1160px] justify-between gap-4 border-t border-tan px-4 pt-12 pb-16
-    [&_div]:flex [&_div]:gap-[.6rem] [&_a]:underline [&_a]:underline-offset-[3px] max-[900px]:block
-    max-[900px]:[&_div]:mt-4"><p>{settings?.name || 'خانه سینادیا'}؛ برای قهوه، گفت‌وگو و کمی ماندن.</p>
+    [&_div]:flex [&_div]:gap-[.85rem] max-[900px]:block
+    max-[900px]:[&_div]:mt-4">
+    <div className="site-footer-brand">
+      <p>{settings?.name || 'خانه سینادیا'}؛ برای قهوه، گفت‌وگو و کمی ماندن.</p>
+      <nav className="site-footer-nav" aria-label="لینک‌های فوتر">
+        <Link to={routes.menu}>منوی کافه</Link>
+        <Link to={routes.events}>رویدادها</Link>
+        <Link to={routes.shop}>گالری زیورآلات</Link>
+      </nav>
+    </div>
     {site.status === 'error' ? (
-      <p role="alert">اطلاعات تماس از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
+      <p role="alert">اطلاعات تماس از سرور دریافت نشد. <button className="cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
     ) : settings ? (
       <>
-        <address className="max-w-[42ch] not-italic">{settings.address}<br />ساعت کاری: {settings.hours}</address>
+        <address className="max-w-[42ch] not-italic">{settings.address}</address>
         <div className="flex-wrap">{settings.phone && <a href={settings.phoneHref}><bdi>{settings.phone}</bdi></a>}{settings.phone && settings.instagramUrl && <span aria-hidden="true">·</span>}{settings.instagramUrl && <a href={settings.instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری</a>}</div>
       </>
     ) : null}
