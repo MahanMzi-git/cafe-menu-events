@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { SiteHeader, Footer } from '../components/SiteChrome';
 import { ApiStateNotice } from '../components/ApiStateNotice';
 import type { CafeEvent, FeaturedTabGroup } from '../types/domain';
@@ -12,11 +12,13 @@ import { useCatalog } from '../lib/catalog';
 type FeaturedTab = FeaturedTabGroup;
 
 export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
-  const location = useLocation();
-  const { menu, events, site } = useCatalog();
+  const { menu, events, gallery, site } = useCatalog();
   const activeEvents = eventList ?? events.data?.events ?? [];
   const eventsLoadingOrError = !eventList && events.status !== 'ready';
-  const [intro, setIntro] = useState(true);
+  const jewelryPreview = useMemo(() => (gallery.data?.audiences.women ?? []).slice(0, 3), [gallery.data]);
+  const siteAddress = site.data?.settings?.address ?? 'مشهد، احمدآباد، پاستور ۹، پلاک ۴';
+  const sitePhone = site.data?.settings?.phone ?? '۰۹۱۵۸۵۸۵۴۴۳';
+  const sitePhoneHref = site.data?.settings?.phoneHref ?? 'tel:+989158585443';
   const [tab, setTab] = useState<FeaturedTab>('coffee');
   const [videoBlocked, setVideoBlocked] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
@@ -27,14 +29,13 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
   const englishMessageRef = useRef<HTMLParagraphElement>(null);
   const persianMessageRef = useRef<HTMLDivElement>(null);
   const heroDetailsRef = useRef<HTMLDivElement>(null);
-  const introCloseRef = useRef<HTMLButtonElement>(null);
-  const introRef = useRef<HTMLDivElement>(null);
   const featured = useMemo(() => {
     if (!menu.data) return [];
     const byId = new Map(menu.data.items.map((item) => [item.id, item]));
     return (menu.data.favorites[tab] ?? [])
       .map((id) => byId.get(id))
-      .filter((item): item is NonNullable<typeof item> => item !== undefined);
+      .filter((item): item is NonNullable<typeof item> => item !== undefined)
+      .slice(0, 4);
   }, [menu.data, tab]);
   const homeMessage = site.data?.editorialBlocks['home-message']?.text ?? '';
   const homeStory = site.data?.editorialBlocks['home-story']?.text ?? '';
@@ -46,33 +47,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
     setTab(next);
     document.getElementById(`featured-tab-${next}`)?.focus();
   }
-
-  useEffect(() => {
-    if (location.hash || new URLSearchParams(location.search).has('event')) setIntro(false);
-  }, [location.hash, location.search]);
-
-  useEffect(() => {
-    if (!intro) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    introCloseRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') dismissIntro();
-      if (event.key === 'Tab') {
-        const controls = introRef.current?.querySelectorAll<HTMLElement>('button, a[href]');
-        if (!controls?.length) return;
-        const first = controls[0];
-        const last = controls[controls.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [intro]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -165,19 +139,16 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
       const eased = expansionProgress * (2 - expansionProgress);
       const scale = 1 + (coverScale - 1) * eased;
       const englishOpacity = Math.max(0, 1 - scrollProgress / 0.28);
-      const titleOpacity = Math.max(0, Math.min(1, (scrollProgress - 0.28) / 0.4));
-      const detailOpacity = Math.max(0, Math.min(1, (scrollProgress - 0.38) / 0.34));
       const textWidth = Math.max(1, Math.min(sceneWidth - 40, initialWidth * scale - 32));
-      const titleScale = Math.min(72, textWidth / 7.5, initialHeight * scale / 4) / titleSize;
 
       frame.style.transform = `scale(${scale})`;
       frame.style.borderRadius = `${2 * (1 - eased)}px`;
       englishMessage.style.opacity = String(englishOpacity);
       englishMessage.style.maxWidth = `${textWidth}px`;
-      persianMessage.style.opacity = String(titleOpacity);
-      persianMessage.style.transform = `scale(${titleScale})`;
-      details.style.opacity = String(detailOpacity);
-      details.inert = detailOpacity < 0.25;
+      persianMessage.style.opacity = '1';
+      persianMessage.style.transform = 'none';
+      details.style.opacity = '1';
+      details.inert = false;
     };
 
     const scheduleUpdate = () => {
@@ -194,7 +165,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
       runway = Math.max(hero.offsetHeight - sceneHeight, 1);
       coverScale = Math.max((sceneWidth + 2) / initialWidth, (sceneHeight + 2) / initialHeight);
       titleSize = Math.max(1, Math.min(72, (sceneWidth - 40) / 7.5, sceneHeight / 4));
-      title.style.fontSize = `${titleSize}px`;
       scheduleUpdate();
     };
 
@@ -213,11 +183,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
       media.removeEventListener('change', measure);
     };
   }, []);
-
-  function dismissIntro() {
-    setIntro(false);
-    requestAnimationFrame(() => heroRef.current?.querySelector<HTMLAnchorElement>('.brand')?.focus({ preventScroll: true }));
-  }
 
   function playHeroVideo() {
     const video = videoRef.current;
@@ -240,33 +205,7 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
   }
 
   return (
-    <div className={`cafe-page home-page group/home relative${intro ? ' has-intro' : ''}`}>
-      {intro && <div ref={introRef} className="intro fixed inset-0 z-[80] grid place-items-center overflow-hidden bg-transparent text-cream
-        [&_.eyebrow]:text-sand [&_.intro-title]:m-0 [&_.intro-title]:font-display [&_.intro-title]:text-[clamp(3rem,9vw,7rem)] [&_.intro-title]:font-normal
-        [&_.intro-title]:leading-[1.08] [&_.intro-title]:text-balance [&_.intro-title_span]:text-[.65em] [&_.intro-title_span]:text-sand" role="dialog" aria-modal="true" aria-label="معرفی خانه سینادیا">
-        <div className="intro-scrim absolute inset-0 bg-tea/72" />
-        <div className="intro-content relative z-[1] max-w-xl p-8 text-center [&>p:not(.eyebrow):not(.intro-title)]:text-[1.35rem]">
-          <p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">خانه سینادیا</p>
-          <p className="intro-title" role="heading" aria-level={2}>سینا و نادیا<br /><span>یک زوج هنری</span></p>
-          <p>قهوه، گفت‌وگو و کمی ماندن.</p>
-          <div className="intro-actions mt-6 flex flex-wrap justify-center gap-[.65rem]">
-            <button className="button primary inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
-              py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-              motion-reduce:transition-none border-transparent bg-red text-cream hover:bg-[#7c2d22]
-              focus-visible:bg-[#7c2d22]" onClick={dismissIntro}>ورود به خانه</button>
-            <Link className="button ghost inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
-              py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-              motion-reduce:transition-none border-cream/65 bg-tea/50 text-cream" to={routes.menu}>دیدن منو</Link>
-            <Link className="button ghost inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
-              py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-              motion-reduce:transition-none border-cream/65 bg-tea/50 text-cream" to={routes.shop}>فروشگاه</Link>
-          </div>
-          <button ref={introCloseRef} className="intro-close mt-4 cursor-pointer border-0 bg-transparent text-cream underline" type="button" onClick={dismissIntro}>بستن معرفی</button>
-           {videoStatus && <p className="video-status intro-video-status max-w-[34rem] rounded-[.4rem] border border-cream/50 bg-tea/72 px-[.7rem]
-             py-[.45rem] leading-[1.45] text-cream relative z-[3] mt-3 mb-0" role="status" aria-live="polite">{videoStatus}</p>}
-        </div>
-      </div>}
-      <div aria-hidden={intro} inert={intro}>
+    <div className="cafe-page home-page group/home relative">
       <SiteHeader active="home" eventList={eventList} />
       <main id="main">
         <section ref={heroRef} className="hero cinematic-hero relative isolate block min-h-[168svh] overflow-clip bg-tea text-cream
@@ -283,7 +222,7 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                   [&_video]:object-center max-[720px]:[&_video]:object-[58%_50%] [&.is-failed_video]:hidden
                   group-[.has-intro]/home:fixed group-[.has-intro]/home:z-[70] group-[.has-intro]/home:h-svh
                   group-[.has-intro]/home:w-screen
-                  ${videoFailed ? ' is-failed' : ''}`}><div className="hero-video-fallback absolute inset-0 z-0 bg-[linear-gradient(145deg,#4b2c1d,#20130f_72%)]" aria-hidden="true" /><video ref={videoRef} poster={assetUrl('/assets/cafe/media/cinadia-poster.webp')} muted playsInline loop aria-label="ویدیوی معرفی خانه سینادیا" onError={handleVideoError} onPlay={handleVideoPlay}>
+                  ${videoFailed ? ' is-failed' : ''}`}><div className="hero-video-fallback absolute inset-0 z-0 bg-[linear-gradient(145deg,#4b2c1d,#20130f_72%)]" aria-hidden="true" /><video ref={videoRef} preload="metadata" poster={assetUrl('/assets/cafe/media/cinadia-poster.webp')} muted playsInline loop aria-label="ویدیوی معرفی خانه سینادیا" onError={handleVideoError} onPlay={handleVideoPlay}>
                   <source src={assetUrl('/assets/cafe/media/cinadia-hero.mp4')} type="video/mp4" />
                 </video></div>
               </div>
@@ -298,14 +237,14 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                 <span className="block whitespace-nowrap">عشق بود کان هنر، عشق بود معدن زر</span>
                 <span className="block whitespace-nowrap">دوست شود جلوه از آن پوست شود پر زر</span>
               </p>
-              <div ref={persianMessageRef} className="hero-message origin-center opacity-0 motion-reduce:transform-none! motion-reduce:opacity-100!">
-                <h1 id="hero-title">سینا و نادیا<br />یک زوج هنری</h1>
-              </div>
             </div>
-              <div ref={heroDetailsRef} className="hero-details absolute inset-x-5 bottom-[max(48px,calc(env(safe-area-inset-bottom)_+_32px))] z-[3] grid
-                justify-items-center gap-4 text-center text-cream opacity-0 [&>p]:m-0 [&>p]:max-w-[560px] [&>p]:text-[1.25rem]
-                max-[720px]:[&>p]:text-[1.1rem] motion-reduce:opacity-100">
-                <p>خانه‌ای برای نوشیدن، خواندن و شنیدن.</p>
+              <div ref={heroDetailsRef} className="hero-details absolute inset-x-5 bottom-[max(32px,calc(env(safe-area-inset-bottom)_+_24px))] z-[3] grid
+                justify-items-center gap-3 text-center text-cream opacity-100 [&>p]:m-0 [&>p]:max-w-[560px] [&>p]:text-[1.2rem]
+                max-[720px]:[&>p]:text-[1.05rem]">
+                <div ref={persianMessageRef} className="hero-message">
+                  <h1 id="hero-title">خانه سینادیا؛ سینا و نادیا</h1>
+                </div>
+                <p className="hero-tagline">کافه، فرهنگ، رویدادها و گالری زیورآلات در مشهد</p>
                 <div className="hero-actions m-0 flex flex-wrap justify-center gap-[.65rem] [&_.outline]:text-cream">
                   <Link className="button primary inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
                     py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
@@ -313,7 +252,10 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                     focus-visible:bg-[#7c2d22]" to={routes.menu}>منوی خانه</Link>
                   <Link className="button outline inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
                     py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-                    motion-reduce:transition-none border-current bg-transparent" to={routes.events}>رویدادهای این هفته</Link>
+                    motion-reduce:transition-none border-current bg-transparent" to={routes.shop}>گالری زیورآلات</Link>
+                  <Link className="button outline inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
+                    py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
+                    motion-reduce:transition-none border-current bg-transparent" to={routes.events}>رویدادها</Link>
                 </div>
               </div>
             {videoBlocked && !videoFailed && <button className="video-play button outline absolute right-4 bottom-4 z-[2] text-cream inline-flex min-h-11 cursor-pointer
@@ -323,6 +265,16 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
             {videoStatus && <p className="video-status hero-video-status max-w-[34rem] rounded-[.4rem] border border-cream/50 bg-tea/72 px-[.7rem]
               py-[.45rem] leading-[1.45] text-cream absolute start-4 bottom-4 z-[3] m-0" role="status" aria-live="polite">{videoStatus}</p>}
           </div>
+        </section>
+        <section className="section home-intro mx-auto max-w-[960px] px-4 text-center" aria-labelledby="home-intro-title">
+          <p className="eyebrow">خانه سینادیا · مشهد</p>
+          <h2 id="home-intro-title">پیوند کافه، فرهنگ و هنر در یک خانه</h2>
+          <p className="home-intro-copy">خانه سینادیا فضایی آرام و صمیمی است که فرهنگ کافه‌نشینی، حال‌وهوای کتاب و گفت‌وگو، برنامه‌های هنری و گالری زیورآلات سینادیا را در کنار هم جمع کرده است.</p>
+          <p className="home-intro-visit">
+            <span>{siteAddress}</span>
+            <span aria-hidden="true">·</span>
+            <a href={sitePhoneHref}><bdi>{sitePhone}</bdi></a>
+          </p>
         </section>
         <section className="section menu-preview mx-auto max-w-[1160px] px-4 py-20 max-[700px]:py-14" id="menu">
           <div className="section-heading mb-6 flex items-end justify-between gap-4 max-[700px]:block [&_a]:text-red [&_a]:underline
@@ -345,6 +297,38 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
           )}
           <div className="popular-footer"><Link to={routes.menu}>دیدن منوی کامل ←</Link></div>
         </section>
+        {jewelryPreview.length > 0 && (
+          <section className="section home-jewelry-preview mx-auto max-w-[1160px] px-4" id="jewelry" aria-labelledby="home-jewelry-title">
+            <div className="home-jewelry-header">
+              <p className="eyebrow">گالری زیورآلات سینادیا</p>
+              <h2 id="home-jewelry-title">زیورآلات؛ بخشی اصیل از هویت هنری خانه</h2>
+              <p>در کنار فنجان قهوه و فضای فرهنگی کافه، مجموعه‌های منتخب گالری زیورآلات سینادیا را از نزدیک ببینید.</p>
+            </div>
+            <div className="home-jewelry-grid">
+              {jewelryPreview.map((category) => (
+                <Link
+                  className="home-jewelry-item"
+                  key={category.id}
+                  to={`${routes.shop}?audience=women&category=${encodeURIComponent(category.id)}#collection`}
+                >
+                  <img
+                    src={assetUrl(category.image)}
+                    alt={category.alt}
+                    width={category.width}
+                    height={category.height}
+                    style={{ objectPosition: category.position }}
+                    loading="lazy"
+                    decoding="async"
+                  />
+                  <span>{category.name}</span>
+                </Link>
+              ))}
+            </div>
+            <div className="home-jewelry-footer">
+              <Link to={routes.shop}>مشاهدهٔ گالری زیورآلات ←</Link>
+            </div>
+          </section>
+        )}
         <section className="section events-preview mx-auto max-w-none bg-events-blue px-4 py-20 text-cream max-[700px]:py-14
           [&>.section-heading]:mx-auto [&>.section-heading]:max-w-[1160px] [&>.event-grid]:mx-auto
           [&>.event-grid]:max-w-[1160px] [&_.eyebrow]:text-sand [&_.section-heading_a]:text-cream" id="events">
@@ -362,7 +346,12 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
             <div><p className="event-date text-[.95rem] text-events-blue">{event.time ? `${event.dateLabel} · ${event.time}` : event.dateLabel}</p><h3>{event.title}</h3><p>{event.description}</p>
               <Link className="text-link mt-auto underline underline-offset-[3px]" to={`${routes.home}?event=${encodeURIComponent(event.id)}#reserve`}>رزرو این برنامه ←</Link>
             </div>
-          </article>)}</div> : <p className="events-empty mx-auto max-w-[1160px] text-[1.15rem] text-cream/90" role="status">در حال حاضر رویداد زمان‌بندی‌شده‌ای برای نمایش عمومی ثبت نشده است.</p>}
+          </article>)}</div> : <div className="home-events-empty">
+            <p className="events-empty" role="status">خانه سینادیا میزبان برنامه‌های فرهنگی، هنری و دورهمی‌های منتخب است. در حال حاضر رویداد زمان‌بندی‌شده‌ای ثبت نشده؛ برای اطلاع از برنامه‌ها یا هماهنگی رویداد می‌توانید با خانه تماس بگیرید.</p>
+            <div className="home-events-empty-actions">
+              <a href={sitePhoneHref}>تماس با خانه: <bdi>{sitePhone}</bdi></a>
+            </div>
+          </div>}
         </section>
         <section className="section story mx-auto max-w-[1160px] px-4 py-20 max-[700px]:py-14 grid
           grid-cols-[minmax(0,1fr)_minmax(0,.85fr)] items-center gap-[clamp(2rem,7vw,6rem)] [&_blockquote]:mt-6
@@ -370,7 +359,7 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
           [&_blockquote]:py-4 [&_blockquote]:text-[1.4rem] max-[700px]:grid-cols-1 max-[700px]:gap-6 [&_h2]:m-0
           [&_h2]:font-display [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2]
           [&_h2]:text-balance" id="story">
-          <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video muted loop playsInline controls poster={assetUrl('/assets/cafe/media/cinadia-story-poster.webp')}>
+          <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video muted loop playsInline controls preload="none" aria-label="ویدیوی فضای خانه سینادیا" poster={assetUrl('/assets/cafe/media/cinadia-story-poster.webp')}>
             <source src={assetUrl('/assets/cafe/media/landingpage-video.mp4')} type="video/mp4" />
           </video><img className="story-frame" src={assetUrl('/assets/cafe/images/story-gold-frame.webp')} alt="" width="420" height="620" /></div>
           <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>{homeMessage}</h2><p>{homeStory}</p><blockquote>«برای کمی ماندن، همیشه جا هست.»</blockquote></div>
@@ -378,7 +367,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
         <Reservation eventList={eventList} />
       </main>
       <Footer />
-      </div>
     </div>
   );
 }

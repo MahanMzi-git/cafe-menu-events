@@ -54,7 +54,10 @@ function EventPanel({ id, label, items, active }: { id: string; label: string; i
     [&>h2]:text-ivory max-[700px]:[&>h2]:text-[1.75rem]" id={id} role="tabpanel" aria-labelledby={`category-tab-${id}`} tabIndex={-1} hidden={!active}>
     {id !== 'all' && <h2>{label}</h2>}
     {items.length ? <div className="event-grid grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">{items.map((event) => <EventCard event={event} key={event.id} />)}</div>
-      : <p className="events-empty py-8 text-center text-[1.15rem] text-ivory/90" role="status">در حال حاضر رویداد زمان‌بندی‌شده‌ای در این بخش ثبت نشده است.</p>}
+      : <div className="events-empty-state">
+          <p className="events-empty" role="status">در حال حاضر رویداد زمان‌بندی‌شده‌ای در این بخش ثبت نشده است.</p>
+          <Link className="events-empty-cta" to={`${routes.home}#reserve`}>هماهنگی و رزرو فضا ←</Link>
+        </div>}
   </section>;
 }
 
@@ -108,7 +111,9 @@ export function EventsPage({ eventList }: { eventList?: CafeEvent[] }) {
         <div className="events-curves-caption absolute start-[max(48px,calc((100vw_-_1100px)/2_+_48px))]
           bottom-[22%] z-[2] block max-w-[calc(100%_-_48px)] text-start text-ivory [&_h1]:m-0 [&_h1]:py-[.1em] [&_h1]:font-display
           [&_h1]:text-[clamp(40px,min(6vw,10svh),80px)] [&_h1]:font-normal [&_h1]:leading-[1.2] [&_h1]:whitespace-nowrap
-          max-[700px]:start-[clamp(16px,4vw,24px)] max-[700px]:[&_h1]:text-[clamp(28px,min(9vw,10svh),48px)]"><h1 id="events-curves-title">ایونت‌های<br />خانه سینادیا</h1></div>
+          max-[700px]:start-[clamp(16px,4vw,24px)] max-[700px]:[&_h1]:text-[clamp(28px,min(9vw,10svh),48px)]">
+          <h1 id="events-curves-title">رویدادهای<br />خانه سینادیا</h1>
+        </div>
         <svg className="events-curves-edge pointer-events-none absolute inset-0 z-[3] size-full [&_path]:stroke-ivory [&_path]:stroke-[3]" viewBox="0 0 1440 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 900C172.8 990 360 790 633.6 880C1008 1000 1123.2 700 1440 860" fill="none" vectorEffect="non-scaling-stroke" /></svg>
       </section>
       <section className="events-catalog events-curves-catalog relative mx-auto -mt-3 max-w-[1160px] px-8 pt-0 pb-16 text-ivory
@@ -146,7 +151,7 @@ export function EventsPage({ eventList }: { eventList?: CafeEvent[] }) {
             {categories.filter(({ id }) => id !== 'all').map(({ id, label }) => <EventPanel key={id} id={id} label={label} items={activeEvents.filter((event) => event.category === id)} active={category === id} />)}
           </div>
         )}
-        <Link className="programs-credit my-8 block text-center text-ivory underline" to={`${routes.home}#events`}>بازگشت به رویدادهای خانه</Link>
+        <Link className="programs-credit my-8 block text-center text-ivory" to={`${routes.home}#events`}>بازگشت به رویدادهای خانه</Link>
       </section>
     </main>
     <Footer />

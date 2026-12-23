@@ -1,0 +1,865 @@
+/* ==========================================================================
+   SINADIA — SURGICAL VISUAL & RESPONSIVE REFINEMENT (PR44)
+   Preserves the existing Sinadia template, palette, original logo, red active
+   menu filter, navy events wave, and seamless cream jewelry editorial layout.
+   Focus: spacing, alignment, readability, tap targets, and responsive balance.
+   ========================================================================== */
+
+/* ---------- 0. Page Transitions, Anchor Targets & Global Link Policy ---------- */
+@keyframes sinadiaRouteEnter {
+  from {
+    opacity: 0.92;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.sinadia-route-view {
+  animation: sinadiaRouteEnter 180ms ease-out;
+}
+
+section[id],
+[id="main"],
+[id="menu"],
+[id="jewelry"],
+[id="events"],
+[id="story"],
+[id="reserve"],
+[id="categories"],
+[id="collection"],
+[id="gallery-edit"],
+[id="blue-story"],
+[id="gallery-visit"] {
+  scroll-margin-top: 108px;
+}
+
+/* Global anchor no-underline policy: clear color & hover cues, zero unwanted underlines */
+a,
+a:hover,
+a:active,
+a:visited,
+a:focus,
+a:focus-visible,
+.site-header .main-nav a,
+.site-header .main-nav a:hover,
+.site-header .main-nav a.active,
+.site-footer a,
+.shop-page a,
+.shop-page .gallery-edit-pair span,
+.events-page a,
+.home-page a {
+  text-decoration: none;
+}
+
+.site-header .main-nav a {
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.site-header .main-nav a:hover:not(.nav-reserve),
+.site-header .main-nav a.active:not(.nav-reserve) {
+  background: rgba(139, 48, 35, 0.1);
+  color: #8b3023;
+}
+
+.site-footer a,
+.home-page .home-intro-visit a,
+.shop-page .gallery-edit-heading > a,
+.shop-page .gallery-contact-actions > a:not(.button),
+.events-page .programs-credit {
+  transition: color 160ms ease, opacity 160ms ease;
+}
+
+.site-footer a:hover,
+.home-page .home-intro-visit a:hover,
+.shop-page .gallery-edit-heading > a:hover,
+.shop-page .gallery-contact-actions > a:not(.button):hover {
+  color: #8b3023;
+}
+
+.events-page .programs-credit:hover,
+.shop-page .shop-footer a:hover {
+  opacity: 0.82;
+}
+
+/* Preserve unmistakable keyboard focus visibility across all interactive elements */
+:is(a, button, input, select, summary):focus-visible {
+  outline: 3px solid var(--color-events-blue);
+  outline-offset: 3px;
+}
+
+.events-page :is(a, button, summary):focus-visible,
+.shop-page .shop-story :is(a, button, summary):focus-visible,
+.shop-page .shop-footer :is(a, button):focus-visible,
+.home-page .hero :is(a, button):focus-visible,
+.home-page .events-preview :is(a, button):focus-visible,
+.home-page .reserve :is(a, button, input, select):focus-visible {
+  outline: 3px solid #ffd36a;
+  outline-offset: 3px;
+}
+
+/* ---------- 1. Header & Footer Typography / Focus Hygiene ---------- */
+.site-header .brand {
+  min-height: 44px;
+  align-items: center;
+}
+
+.site-header .brand-copy {
+  line-height: 1.25;
+}
+
+.site-header .brand-copy small {
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.site-footer-brand {
+  display: grid;
+  gap: 8px;
+}
+
+.site-footer-brand p {
+  margin: 0;
+}
+
+.site-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.site-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 500;
+}
+
+.site-header[data-home=true][data-over-hero=true] .brand-mark {
+  background: var(--color-cream);
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.site-footer-contact {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.shop-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 8px;
+}
+
+.reserve-field-error {
+  display: block;
+  margin-top: 4px;
+  color: #ffd36a;
+  font-size: 0.98rem;
+  line-height: 1.45;
+}
+
+/* ---------- 2. Home Page — Preserve Nostalgic Hero, Visible H1/CTAs & Clean Identity ---------- */
+.home-page .hero-frame {
+  width: min(58vw, 760px);
+  height: min(48svh, 460px);
+}
+
+.home-page .story-media {
+  width: min(370px, 100%);
+}
+
+.home-page .story-media video {
+  inset: 17.5% 14.5% 15.5%;
+  width: 71%;
+  height: 67%;
+  object-fit: cover;
+  background: #20130f;
+}
+
+.home-page .story blockquote {
+  border: 0;
+  border-inline-start: 4px solid #8b3023;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-tea);
+  padding: 8px 0 8px 0;
+  padding-inline-start: 20px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.65;
+}
+.home-page .hero-opening {
+  line-height: 2.35;
+}
+
+.home-page .hero-details {
+  bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px));
+  gap: 10px;
+}
+
+.home-page .hero-details .hero-message h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.9rem, 3.6vw, 3.1rem);
+  line-height: 1.25;
+  color: var(--color-cream);
+  text-shadow: 0 3px 18px rgba(19, 14, 11, 0.78);
+}
+
+.home-page .hero-details > p.hero-tagline {
+  visibility: visible;
+  margin: 0;
+  color: rgba(255, 248, 237, 0.9);
+  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+  line-height: 1.5;
+  text-shadow: 0 2px 10px rgba(19, 14, 11, 0.72);
+}
+
+.home-page .hero-actions {
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.home-page .hero-actions a {
+  min-height: 44px;
+  padding-inline: 22px;
+}
+
+.home-page .hero-actions .outline {
+  background: rgba(16, 43, 76, 0.72);
+  border-color: rgba(255, 248, 237, 0.45);
+}
+
+.home-page .hero-actions .outline:hover,
+.home-page .hero-actions .outline:focus-visible {
+  background: var(--color-navy);
+  border-color: var(--color-cream);
+}
+
+/* Compact, unboxed Sinadia cultural & café introduction */
+.home-page .home-intro {
+  padding: clamp(44px, 5vw, 68px) 20px clamp(20px, 3vw, 32px);
+  border-bottom: 1px solid rgba(200, 174, 141, 0.45);
+}
+
+.home-page .home-intro .eyebrow {
+  margin: 0 0 8px;
+  color: #8b3023;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.home-page .home-intro h2 {
+  margin: 0 0 14px;
+  font-family: var(--font-body);
+  font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-tea);
+}
+
+.home-page .home-intro-copy {
+  max-width: 58ch;
+  margin: 0 auto 14px;
+  font-size: clamp(1.15rem, 1.6vw, 1.35rem);
+  line-height: 1.8;
+  color: var(--color-ink);
+}
+
+.home-page .home-intro-visit {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--color-tea);
+}
+
+.home-page .home-intro-visit a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #8b3023;
+  font-weight: 600;
+}
+
+/* Restrained Jewelry Gallery preview on Home */
+.home-page .home-jewelry-preview {
+  padding: clamp(40px, 5vw, 68px) 20px clamp(52px, 6vw, 76px);
+  border-top: 1px solid rgba(200, 174, 141, 0.45);
+  text-align: center;
+}
+
+.home-page .home-jewelry-header {
+  max-width: 640px;
+  margin: 0 auto 30px;
+}
+
+.home-page .home-jewelry-header .eyebrow {
+  margin: 0 0 8px;
+  color: #956327;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.home-page .home-jewelry-header h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-body);
+  font-size: clamp(1.85rem, 3.2vw, 2.6rem);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-navy);
+}
+
+.home-page .home-jewelry-header p {
+  margin: 0;
+  font-size: clamp(1.1rem, 1.5vw, 1.3rem);
+  line-height: 1.7;
+  color: var(--color-ink);
+}
+
+.home-page .home-jewelry-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 260px));
+  justify-content: center;
+  gap: 24px;
+}
+
+.home-page .home-jewelry-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  aspect-ratio: 1.18;
+  padding: 5px;
+  overflow: hidden;
+  border: 1px solid rgba(198, 154, 84, 0.65);
+  border-radius: 50% 50% 0 0 / 48% 48% 0 0;
+  background: var(--color-shop-paper);
+  color: var(--color-shop-paper);
+  text-decoration: none;
+}
+
+.home-page .home-jewelry-item img {
+  display: block;
+  width: 100%;
+  height: 82%;
+  min-height: 0;
+  flex: 1;
+  border-radius: 50% 50% 0 0 / 56% 56% 0 0;
+  object-fit: cover;
+  transition: transform 280ms ease;
+}
+
+.home-page .home-jewelry-item:hover img {
+  transform: scale(1.03);
+}
+
+.home-page .home-jewelry-item span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18%;
+  min-height: 36px;
+  background: var(--color-navy);
+  font-size: 1.25rem;
+}
+
+.home-page .home-jewelry-footer {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+}
+
+.home-page .home-jewelry-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 26px;
+  border-radius: 999px;
+  background: var(--color-navy);
+  color: var(--color-shop-paper);
+  font-size: 1.2rem;
+  text-decoration: none;
+  transition: background-color 160ms ease;
+}
+
+.home-page .home-jewelry-footer a:hover,
+.home-page .home-jewelry-footer a:focus-visible {
+  background: #1a3d69;
+}
+
+.home-page .home-events-empty {
+  max-width: 760px;
+  margin: 0 auto;
+  display: grid;
+  gap: 16px;
+}
+
+.home-page .home-events-empty .events-empty {
+  margin: 0;
+  font-size: 1.2rem;
+  line-height: 1.75;
+  color: rgba(255, 248, 237, 0.94);
+}
+
+.home-page .home-events-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home-page .home-events-empty-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 248, 237, 0.45);
+  color: var(--color-cream);
+  text-decoration: none;
+  font-size: 1.1rem;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.home-page .home-events-empty-actions a:hover,
+.home-page .home-events-empty-actions a:focus-visible {
+  background: rgba(255, 248, 237, 0.14);
+  border-color: var(--color-cream);
+}
+
+.home-page .menu-preview {
+  padding-block: clamp(48px, 5.5vw, 72px);
+}
+
+.home-page .events-preview {
+  padding-block: clamp(60px, 6.5vw, 92px);
+}
+
+.home-page .story {
+  padding-block: clamp(52px, 5.5vw, 80px);
+}
+
+.home-page .reserve {
+  padding-block: clamp(60px, 6.5vw, 92px);
+}
+
+/* ---------- 3. Menu Page — Red Active Filter & Uniform Card Alignment ---------- */
+.menu-page .menu-hero {
+  min-height: clamp(300px, 34vw, 390px);
+  padding: 20px 6%;
+}
+
+.menu-page .menu-browser {
+  max-width: 1440px;
+  padding-inline: 28px;
+}
+
+.menu-page .filter-bar {
+  gap: 8px;
+  padding-block: 10px;
+  border-block: 1px solid rgba(74, 58, 48, 0.14);
+}
+
+.menu-page .filter-bar button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-tea);
+  font-size: 19px;
+  line-height: 1.25;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.menu-page .filter-bar button:hover:not([aria-pressed=true]) {
+  background: rgba(139, 48, 35, 0.08);
+}
+
+.menu-page .filter-bar button:focus-visible {
+  outline: 2px solid #8b3023;
+  outline-offset: 2px;
+}
+
+/* Mandatory: preserve Sinadia red active filter */
+.menu-page .filter-bar button[aria-pressed=true] {
+  background: #8b3023;
+  color: var(--color-cream);
+}
+
+.menu-page .menu-collection {
+  padding-block: 32px 4px;
+}
+
+.menu-page .menu-collection h2 {
+  margin-bottom: 18px;
+  font-size: clamp(28px, 2.6vw, 34px);
+  line-height: 1.3;
+}
+
+.printed-menu-grid {
+  gap: 16px;
+}
+
+.printed-menu-card {
+  min-height: 288px;
+  padding: 40px 14px 18px;
+  gap: 12px;
+}
+
+.printed-menu-card h3 {
+  font-size: 22px;
+  line-height: 1.35;
+}
+
+.printed-menu-card p {
+  margin-top: 6px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+
+.printed-menu-card strong {
+  top: 10px;
+  right: 10px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 19px;
+  line-height: 1.15;
+}
+
+.printed-menu-card strong small,
+.printed-featured-grid .printed-menu-card strong small {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.menu-page .menu-closing {
+  min-height: 280px;
+  margin-top: 52px;
+  padding: 40px 24px 88px;
+}
+
+/* ---------- 4. Events Page — Preserve Navy Wave, Calm Empty State ---------- */
+.events-page .events-curves-caption h1 {
+  text-shadow: 0 3px 20px rgba(3, 22, 35, 0.72);
+}
+
+.events-page .events-curves-catalog {
+  padding-bottom: 56px;
+}
+
+.events-page .event-tabs {
+  gap: 6px;
+  padding: 4px;
+}
+
+.events-page .event-tabs button {
+  min-height: 44px;
+  padding: 6px 16px;
+  font-size: 18px;
+}
+
+.events-empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  max-width: 560px;
+  margin: 20px auto 12px;
+  padding: 12px 16px;
+  text-align: center;
+}
+
+.events-empty-state .events-empty {
+  margin: 0;
+  padding: 0;
+  font-size: clamp(1.1rem, 1.8vw, 1.3rem);
+  line-height: 1.7;
+  color: rgba(255, 248, 237, 0.92);
+}
+
+.events-empty-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 26px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 248, 237, 0.72);
+  background: rgba(255, 248, 237, 0.14);
+  color: var(--color-ivory);
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.events-empty-cta:hover,
+.events-empty-cta:focus-visible {
+  background: rgba(255, 248, 237, 0.24);
+  border-color: var(--color-ivory);
+}
+
+/* ---------- 5. Shop Page — Seamless Jewelry Editorial, Balanced Top Space ---------- */
+.shop-page {
+  padding-top: clamp(112px, 8.5vw, 144px);
+}
+
+.shop-page .shop-hero {
+  width: min(1760px, calc(100% - 40px));
+  grid-template-columns: 46% 54%;
+  align-items: center;
+  background: var(--color-shop-paper);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.shop-page .shop-hero-copy {
+  position: relative;
+  z-index: 2;
+  padding: clamp(24px, 3.5vw, 48px) clamp(28px, 4.5vw, 60px);
+}
+
+.shop-page .shop-botanical {
+  left: 0;
+  max-width: 14%;
+  opacity: 0.45;
+  z-index: 0;
+}
+
+.shop-page .shop-hero-copy .eyebrow {
+  margin-bottom: 18px;
+}
+
+.shop-page .shop-hero-copy > p:not(.eyebrow) {
+  margin: 18px 0 14px;
+}
+
+.shop-page .shop-hero-action {
+  min-height: 44px;
+  padding: 6px 34px;
+  transition: background-color 160ms ease;
+}
+
+.shop-page .shop-hero-action:hover,
+.shop-page .shop-hero-action:focus-visible {
+  background: #1a3d69;
+}
+
+.shop-page .shop-content {
+  padding: 44px 24px 64px;
+}
+
+.shop-page .audience-tabs {
+  margin: 0 auto 38px;
+}
+
+.shop-page .audience-tabs button {
+  min-height: 44px;
+}
+
+.shop-page .jewelry-grid {
+  gap: 24px;
+}
+
+.shop-page .gallery-edit {
+  padding: 40px 24px 64px;
+}
+
+/* ---------- 6. Responsive Refinements (320px → 1920px) ---------- */
+@media (max-width: 1366px) {
+  .printed-menu-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1024px) {
+  .printed-menu-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 767px) {
+  .site-header .brand-copy small {
+    font-size: 11px;
+  }
+
+  .menu-page {
+    padding-top: 84px;
+  }
+
+  .menu-page .menu-hero {
+    min-height: 230px;
+    padding: 20px 16px 0;
+  }
+
+  .menu-page .menu-browser {
+    padding-inline: 14px;
+  }
+
+  .menu-page .filter-bar {
+    gap: 6px;
+    padding-block: 6px;
+    padding-inline-end: 24px;
+    -webkit-mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+  }
+
+  .printed-featured-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .menu-page .filter-bar button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px 14px;
+    font-size: 17px;
+  }
+
+  .home-page .home-jewelry-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .home-page .home-jewelry-item {
+    aspect-ratio: 0.9;
+    padding: 3px;
+  }
+
+  .home-page .home-jewelry-item span {
+    min-height: 28px;
+    font-size: 0.98rem;
+  }
+
+  .printed-menu-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .printed-menu-card {
+    min-height: 248px;
+    padding: 36px 10px 16px;
+  }
+
+  .printed-menu-card h3 {
+    font-size: 19px;
+  }
+
+  .printed-menu-card p {
+    font-size: 15px;
+  }
+
+  .events-page .event-tabs {
+    padding-inline: 6px 20px;
+    scroll-padding-inline: 8px;
+    -webkit-mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to left, #000 88%, transparent 100%);
+  }
+
+  .events-page .event-tabs button {
+    min-height: 44px;
+    padding: 6px 12px;
+    font-size: 16px;
+  }
+
+  .shop-page {
+    padding-top: 92px;
+  }
+
+  .shop-page .shop-hero {
+    width: calc(100% - 20px);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    min-height: 260px;
+  }
+
+  .shop-page .shop-hero-copy {
+    padding: 14px 10px;
+  }
+
+  .shop-page .shop-botanical {
+    display: none;
+  }
+
+  .shop-page .shop-hero-action {
+    min-height: 44px;
+    padding: 6px 16px;
+    font-size: 16px;
+  }
+
+  .shop-page .shop-content {
+    padding: 32px 16px 48px;
+  }
+
+  .shop-page .audience-tabs {
+    margin-bottom: 26px;
+  }
+
+  .shop-page .jewelry-grid,
+  .shop-page .jewelry-grid[data-audience=men] {
+    gap: 14px;
+  }
+}
+
+@media (max-width: 375px) {
+  .home-page .hero-frame {
+    width: calc((100% - 24px) * 0.72);
+  }
+
+  .home-page .hero-opening {
+    max-width: calc((100vw - 24px) * 0.66);
+    font-size: clamp(0.8rem, 3.4vw, 1.15rem);
+  }
+
+  .shop-page .shop-hero {
+    grid-template-columns: 1fr;
+    direction: rtl;
+  }
+
+  .shop-page .shop-hero-image {
+    min-height: 0;
+    max-height: 240px;
+    background: transparent;
+    border-radius: 0;
+  }
+
+  .shop-page .shop-hero-image img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    object-position: center;
+  }
+
+  .shop-page .shop-hero-copy {
+    padding: 18px 14px 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sinadia-route-view {
+    animation: none;
+  }
+  .site-header .main-nav a,
+  .site-footer a,
+  .menu-page .filter-bar button,
+  .events-empty-cta,
+  .shop-page .shop-hero-action,
+  .home-page .home-jewelry-item img,
+  .home-page .home-jewelry-footer a,
+  .home-page .home-events-empty-actions a {
+    transition: none;
+  }
+  .home-page .home-jewelry-item:hover img {
+    transform: none;
+  }
+}

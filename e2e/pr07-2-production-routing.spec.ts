@@ -36,6 +36,7 @@ const MIME: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2',
+  '.mp4': 'video/mp4',
   '.ico': 'image/x-icon',
 };
 
@@ -49,8 +50,10 @@ function safeResolve(rootDir: string, relPath: string): string | null {
 
 function sendFile(res: http.ServerResponse, filePath: string, cacheControl: string) {
   const ext = path.extname(filePath).toLowerCase();
+  const stat = fs.statSync(filePath);
   res.writeHead(200, {
     'Content-Type': MIME[ext] || 'application/octet-stream',
+    'Content-Length': String(stat.size),
     'Cache-Control': cacheControl,
     'X-Content-Type-Options': 'nosniff',
     'X-Frame-Options': 'DENY',
@@ -239,7 +242,8 @@ test.describe('PR07 Phase 7.2 — Single-Origin Production Routing & Browser Ver
       }
     });
 
-    await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
+    await page.goto(`${origin}/`, { waitUntil: 'load' });
+    await page.waitForLoadState('domcontentloaded');
     await expect(page).toHaveTitle(/خانه سینادیا/);
     expect(failedAssets).toEqual([]);
     expect(crossOriginRequests).toEqual([]);

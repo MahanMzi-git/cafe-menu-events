@@ -86,7 +86,7 @@ export function SiteHeader({ active = '', onGallerySearch, eventList }: { active
       if (distance < 12) return;
       distance = 0;
       if (direction > 0 && headerRef.current?.querySelector('.main-nav')?.contains(document.activeElement) && document.activeElement?.matches(':focus-visible')) return;
-      if (!searchOpen) setMenuOpen(direction < 0);
+      if (!searchOpen && direction > 0) setMenuOpen(false);
     };
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -99,7 +99,7 @@ export function SiteHeader({ active = '', onGallerySearch, eventList }: { active
         group-data-[home=true]/header:bg-transparent [&_img]:size-full [&_img]:object-contain" aria-hidden="true"><img src={assetUrl('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="28" height="28" /></span>
       <span className="brand-copy grid leading-none [&_strong]:text-[1.2rem] max-[700px]:[&_strong]:text-[1.05rem] [&_small]:mt-1
         [&_small]:font-body [&_small]:text-[11px] [&_small]:font-semibold [&_small]:leading-none
-        [&_small]:tracking-[.08em] [&_small]:text-start max-[400px]:[&_*]:whitespace-nowrap"><strong>خانه سینادیا</strong><small lang="en" dir="ltr">KHANE CINADIA</small></span>
+        [&_small]:tracking-[.08em] [&_small]:text-start max-[400px]:[&_*]:whitespace-nowrap"><strong>خانه سینادیا</strong><small lang="en" dir="ltr">KHANE SINADIA</small></span>
     </Link>
     <div className="header-actions flex items-center justify-end gap-1">
       <button ref={searchToggleRef} className="icon-button grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-inherit
@@ -145,14 +145,22 @@ export function Footer() {
   const { site } = useCatalog();
   const settings = site.data?.settings;
   return <footer className="site-footer flex-wrap mx-auto flex max-w-[1160px] justify-between gap-4 border-t border-tan px-4 pt-12 pb-16
-    [&_div]:flex [&_div]:gap-[.6rem] [&_a]:underline [&_a]:underline-offset-[3px] max-[900px]:block
-    max-[900px]:[&_div]:mt-4"><p>{settings?.name || 'خانه سینادیا'}؛ برای قهوه، گفت‌وگو و کمی ماندن.</p>
+    [&_div]:flex [&_div]:gap-[.85rem] max-[900px]:block
+    max-[900px]:[&_div]:mt-4">
+    <div className="site-footer-brand">
+      <p>{settings?.name || 'خانه سینادیا'}؛ برای قهوه، گفت‌وگو و کمی ماندن.</p>
+      <nav className="site-footer-nav" aria-label="لینک‌های فوتر">
+        <Link to={routes.menu}>منوی کافه</Link>
+        <Link to={routes.events}>رویدادها</Link>
+        <Link to={routes.shop}>گالری زیورآلات</Link>
+      </nav>
+    </div>
     {site.status === 'error' ? (
-      <p role="alert">اطلاعات تماس از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
+      <p role="alert">اطلاعات تماس از سرور دریافت نشد. <button className="cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
     ) : settings ? (
       <>
-        <address className="max-w-[42ch] not-italic">{settings.address}<br />ساعت کاری: {settings.hours}</address>
-        <div className="flex-wrap">{settings.phone && <a href={settings.phoneHref}><bdi>{settings.phone}</bdi></a>}{settings.phone && settings.instagramUrl && <span aria-hidden="true">·</span>}{settings.instagramUrl && <a href={settings.instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری</a>}</div>
+        <address className="max-w-[42ch] not-italic">{settings.address}</address>
+        <div className="site-footer-contact">{settings.phone && <a href={settings.phoneHref}><bdi>{settings.phone}</bdi></a>}{settings.instagramUrl && <a href={settings.instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری</a>}</div>
       </>
     ) : null}
   </footer>;

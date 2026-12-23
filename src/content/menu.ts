@@ -318,7 +318,7 @@ export const menuItems: MenuItem[] = [
     "description": "یک استکان چای، هل یا دارچین، ترافل، نبات زعفرانی",
     "category": "tea",
     "price": "۱۶۰",
-    "image": "/assets/cafe/images/menu-tea.jpg"
+    "image": "/assets/images/menu/tea/black-tea-opt-320.webp"
   },
   {
     "id": "tea-2",

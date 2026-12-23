@@ -8,6 +8,7 @@ import { basenameFromBaseUrl } from './app/routes';
 import { CatalogProvider } from './lib/catalog';
 import './styles.css';
 import './styles/restoration.css';
+import './styles/public-design-system.css';
 
 const rootElement = document.getElementById('root')!;
 const app = (
