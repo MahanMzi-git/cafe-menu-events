@@ -6,8 +6,8 @@ import { useCatalog } from '../lib/catalog';
 const pageTitles: Record<string, string> = {
   [routes.home]: 'خانه سینادیا',
   [routes.menu]: 'منو | خانه سینادیا',
-  [routes.events]: 'ایونت‌ها | خانه سینادیا',
-  [routes.eventsAlias]: 'ایونت‌ها | خانه سینادیا',
+  [routes.events]: 'رویدادها | خانه سینادیا',
+  [routes.eventsAlias]: 'رویدادها | خانه سینادیا',
   [routes.shop]: 'گالری زیورآلات | سینادیا'
 };
 

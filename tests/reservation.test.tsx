@@ -97,7 +97,16 @@ describe('reservation contact handoff', () => {
     expect(container.querySelector('[role="status"]')!.textContent).toBe('');
   });
 
-  it('validates invalid, impossible, and past dates safely without throwing RangeError', () => {
+  it('validates empty submission, missing name, invalid phone, invalid/past dates, and missing time in Persian without throwing', () => {
+    // 1. Completely empty submission
+    act(() => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(container.querySelector('textarea')).toBeNull();
+    expect(container.querySelector('#reserve-error-name')?.textContent).toContain('نام');
+    expect(container.querySelector('#reserve-error-phone')?.textContent).toContain('شماره تلفن');
+    expect(container.querySelector('#reserve-error-date')?.textContent).toContain('تاریخ معتبر');
+    expect(container.querySelector('#reserve-error-time')?.textContent).toContain('ساعت');
+
+    // 2. Invalid, impossible, and past dates with valid other fields
     for (const badDate of ['', 'not-a-date', '2027-02-31', '2020-01-01']) {
       container.querySelector<HTMLInputElement>('[name="name"]')!.value = 'سارا رضایی';
       container.querySelector<HTMLInputElement>('[name="phone"]')!.value = '۰۹۱۲۳۴۵۶۷۸۹';
@@ -106,6 +115,7 @@ describe('reservation contact handoff', () => {
       act(() => container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
       expect(container.querySelector('textarea')).toBeNull();
       expect(container.querySelector('[role="status"]')!.textContent).toContain('تاریخ معتبر');
+      expect(container.querySelector('#reserve-error-date')?.textContent).toContain('تاریخ معتبر');
     }
   });
 });

@@ -99,7 +99,7 @@ export function SiteHeader({ active = '', onGallerySearch, eventList }: { active
         group-data-[home=true]/header:bg-transparent [&_img]:size-full [&_img]:object-contain" aria-hidden="true"><img src={assetUrl('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="28" height="28" /></span>
       <span className="brand-copy grid leading-none [&_strong]:text-[1.2rem] max-[700px]:[&_strong]:text-[1.05rem] [&_small]:mt-1
         [&_small]:font-body [&_small]:text-[11px] [&_small]:font-semibold [&_small]:leading-none
-        [&_small]:tracking-[.08em] [&_small]:text-start max-[400px]:[&_*]:whitespace-nowrap"><strong>خانه سینادیا</strong><small lang="en" dir="ltr">KHANE CINADIA</small></span>
+        [&_small]:tracking-[.08em] [&_small]:text-start max-[400px]:[&_*]:whitespace-nowrap"><strong>خانه سینادیا</strong><small lang="en" dir="ltr">KHANE SINADIA</small></span>
     </Link>
     <div className="header-actions flex items-center justify-end gap-1">
       <button ref={searchToggleRef} className="icon-button grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-inherit
@@ -160,7 +160,7 @@ export function Footer() {
     ) : settings ? (
       <>
         <address className="max-w-[42ch] not-italic">{settings.address}</address>
-        <div className="flex-wrap">{settings.phone && <a href={settings.phoneHref}><bdi>{settings.phone}</bdi></a>}{settings.phone && settings.instagramUrl && <span aria-hidden="true">·</span>}{settings.instagramUrl && <a href={settings.instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری</a>}</div>
+        <div className="site-footer-contact">{settings.phone && <a href={settings.phoneHref}><bdi>{settings.phone}</bdi></a>}{settings.instagramUrl && <a href={settings.instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری</a>}</div>
       </>
     ) : null}
   </footer>;

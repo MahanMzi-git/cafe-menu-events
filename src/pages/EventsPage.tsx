@@ -112,7 +112,7 @@ export function EventsPage({ eventList }: { eventList?: CafeEvent[] }) {
           bottom-[22%] z-[2] block max-w-[calc(100%_-_48px)] text-start text-ivory [&_h1]:m-0 [&_h1]:py-[.1em] [&_h1]:font-display
           [&_h1]:text-[clamp(40px,min(6vw,10svh),80px)] [&_h1]:font-normal [&_h1]:leading-[1.2] [&_h1]:whitespace-nowrap
           max-[700px]:start-[clamp(16px,4vw,24px)] max-[700px]:[&_h1]:text-[clamp(28px,min(9vw,10svh),48px)]">
-          <h1 id="events-curves-title">ایونت‌های<br />خانه سینادیا</h1>
+          <h1 id="events-curves-title">رویدادهای<br />خانه سینادیا</h1>
         </div>
         <svg className="events-curves-edge pointer-events-none absolute inset-0 z-[3] size-full [&_path]:stroke-ivory [&_path]:stroke-[3]" viewBox="0 0 1440 1000" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M0 900C172.8 990 360 790 633.6 880C1008 1000 1123.2 700 1440 860" fill="none" vectorEffect="non-scaling-stroke" /></svg>
       </section>

@@ -234,7 +234,7 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1
     const routesToCheck: Array<{ url: string; expectedText: string }> = [
       { url: '/', expectedText: 'سینا و نادیا' },
       { url: '/menu.html', expectedText: 'منوی خانه سینادیا' },
-      { url: '/events.html', expectedText: 'ایونت‌های' },
+      { url: '/events.html', expectedText: 'رویدادهای' },
       { url: '/shop.html', expectedText: 'جواهراتی' },
     ];
 
