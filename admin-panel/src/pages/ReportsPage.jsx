@@ -411,7 +411,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
       <section className="sn-page" aria-labelledby="reports-heading">
         <div className="sn-state forbidden" role="alert" data-testid="reports-forbidden">
           <Icon name="chart" size={32} />
-          <h1 id="reports-heading" className="sn-page-title">دسترسی محدود به مدیران</h1>
+          <h2 id="reports-heading" className="sn-page-title">دسترسی محدود به مدیران</h2>
           <p className="sn-page-subtitle">
             مشاهده گزارش‌های مالی و دریافت خروجی PDF فقط برای مدیران فروش، مدیران هزینه یا کارکنان دارای مجوز گزارش‌گیری مجاز است.
           </p>
@@ -425,7 +425,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
       {/* Clean Page Header */}
       <header className="sn-page-header">
         <div className="sn-page-title-wrap">
-          <h1 id="reports-heading" className="sn-page-title">گزارش‌های مالی و مدیریتی</h1>
+          <h2 id="reports-heading" className="sn-page-title">گزارش‌های مالی و مدیریتی</h2>
           <p className="sn-page-subtitle">نمای یکپارچه فروش، هزینه‌های کافه و رویدادها و روندهای عملیاتی</p>
         </div>
         <div className="sn-page-actions">

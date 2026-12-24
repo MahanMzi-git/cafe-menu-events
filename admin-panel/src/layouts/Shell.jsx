@@ -7,6 +7,7 @@ export default function Shell({
   children,
   page,
   go,
+  onNavigate = null,
   data,
   openRecord,
   authUser = null,
@@ -51,13 +52,46 @@ export default function Shell({
     type,
     item
   }))) : [];
-  const link = n => <a key={n.id} className={`nav-link ${page === n.id ? 'active' : ''}`} href={`#/${n.id}`} aria-current={page === n.id ? 'page' : undefined} onClick={() => setMore(false)}><Icon name={n.icon} /><span>{t(n.label)}</span></a>;
+  const navGroups = [
+    { id: 'ops', label: 'عملیات روزانه', items: nav.filter(n => ['dashboard', 'sales', 'expenses', 'reports'].includes(n.id)) },
+    { id: 'cms', label: 'محتوای وب‌سایت', items: nav.filter(n => ['menu', 'events', 'collections', 'content'].includes(n.id)) },
+    { id: 'admin', label: 'مدیریت و تنظیمات', items: nav.filter(n => ['access', 'settings'].includes(n.id)) },
+  ];
+  const handleNavClick = (e, id) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    setMore(false);
+    if (onNavigate) {
+      e.preventDefault();
+      onNavigate(id);
+    }
+  };
+  const link = n => <a key={n.id} className={`nav-link ${page === n.id ? 'active' : ''}`} href={`#/${n.id}`} aria-current={page === n.id ? 'page' : undefined} onClick={e => handleNavClick(e, n.id)}><Icon name={n.icon} size={18} /><span>{t(n.label)}</span></a>;
   return <div className="app-shell">
     <a className="skip-link" href="#main-content">{t("رفتن به محتوا")}</a>
     <aside className="sidebar" aria-label={t("مدیریت سینادیا")}>
-      <a className="brand" href="#/dashboard" aria-label={t("سینادیا، داشبورد")}><img src={asset('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="55" height="55" /><span lang="en" dir="ltr">Sinadia</span><small lang="en" dir="ltr">Café & Events</small></a>
-      <nav aria-label={t("فهرست اصلی")}>{nav.map(link)}</nav>
-      <div className="sidebar-bottom"><Icon name="leaf" size={30} /><p>{t("خانه‌ای برای قهوه،")}<br />{t("هنر و کمی ماندن.")}</p><button className="profile-button" onClick={() => go('settings')}><span className="avatar">{t("س")}</span><span>{authUser?.username || t("مدیر سینادیا")}<small>{isLiveMode ? t("اتصال زنده") : t("تنظیمات مجموعه")}</small></span><Icon name="chevron" size={16} /></button>{isLiveMode && onLogout && <button type="button" className="secondary-button logout-button" onClick={onLogout}>{t("خروج از حساب")}</button>}</div>
+      <a className="brand" href="#/dashboard" aria-label={t("سینادیا، داشبورد")} onClick={e => handleNavClick(e, 'dashboard')}>
+        <img src={asset('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="38" height="38" />
+        <div className="brand-text">
+          <span lang="en" dir="ltr">Sinadia</span>
+          <small lang="en" dir="ltr">Café &amp; Events</small>
+        </div>
+      </a>
+      <nav aria-label={t("فهرست اصلی")}>
+        {navGroups.map(group => (
+          <div key={group.id} className="nav-group">
+            <span className="nav-group-label">{t(group.label)}</span>
+            {group.items.map(link)}
+          </div>
+        ))}
+      </nav>
+      <div className="sidebar-bottom">
+        <button type="button" className="profile-button" onClick={() => (onNavigate ? onNavigate('settings') : go('settings'))}>
+          <span className="avatar">{t("س")}</span>
+          <span>{authUser?.username || t("مدیر سینادیا")}<small>{isLiveMode ? t("اتصال زنده") : t("تنظیمات مجموعه")}</small></span>
+          <Icon name="chevron" size={16} />
+        </button>
+        {isLiveMode && onLogout && <button type="button" className="secondary-button logout-button" onClick={onLogout}>{t("خروج از حساب")}</button>}
+      </div>
     </aside>
     <div className="workspace">
       <header className="topbar" ref={header}>

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import Modal from './Modal.jsx';
+import PersianDatePicker from './PersianDatePicker.jsx';
 import SelectMenu from './SelectMenu.jsx';
 import { formatTomanEN } from '../services/content.js';
 
@@ -310,25 +311,27 @@ export default function CampaignManagerPanel({
 
             <div className="sales-form-grid">
               <div className="sales-field">
-                <label htmlFor="camp-start">تاریخ شروع (اختیاری)</label>
-                <input
+                <label htmlFor="camp-start">تاریخ و ساعت شروع (اختیاری)</label>
+                <PersianDatePicker
                   id="camp-start"
-                  data-testid="campaign-start-input"
-                  type="datetime-local"
-                  dir="ltr"
+                  withTime
                   value={draft.starts_at}
-                  onChange={(e) => setDraft((p) => ({ ...p, starts_at: e.target.value }))}
+                  onChange={(val) => setDraft((p) => ({ ...p, starts_at: val }))}
+                  placeholder="انتخاب تاریخ و ساعت شروع"
+                  ariaLabel="تاریخ و ساعت شروع کمپین"
+                  testId="campaign-start-input"
                 />
               </div>
               <div className="sales-field">
-                <label htmlFor="camp-end">تاریخ پایان (اختیاری)</label>
-                <input
+                <label htmlFor="camp-end">تاریخ و ساعت پایان (اختیاری)</label>
+                <PersianDatePicker
                   id="camp-end"
-                  data-testid="campaign-end-input"
-                  type="datetime-local"
-                  dir="ltr"
+                  withTime
                   value={draft.ends_at}
-                  onChange={(e) => setDraft((p) => ({ ...p, ends_at: e.target.value }))}
+                  onChange={(val) => setDraft((p) => ({ ...p, ends_at: val }))}
+                  placeholder="انتخاب تاریخ و ساعت پایان"
+                  ariaLabel="تاریخ و ساعت پایان کمپین"
+                  testId="campaign-end-input"
                 />
               </div>
             </div>

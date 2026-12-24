@@ -219,7 +219,7 @@ class PublicGalleryAPIView(PublicReadOnlyAPIView):
 class PublicSiteAPIView(PublicReadOnlyAPIView):
     def get(self, request):
         settings_obj = PublicSiteSettings.objects.filter(singleton_key="site").first()
-        blocks = list(EditorialBlock.objects.order_by("block_key"))
+        blocks = list(EditorialBlock.objects.exclude(block_key__startswith="draft:").order_by("block_key"))
         return Response(
             {
                 "settings": PublicSiteSettingsSerializer(settings_obj).data if settings_obj else None,

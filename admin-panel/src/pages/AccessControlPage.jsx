@@ -1,6 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
+import PersianDatePicker from '../components/PersianDatePicker.jsx';
+import SelectMenu from '../components/SelectMenu.jsx';
 import { formatTomanEN } from '../services/content.js';
 
 const DEMO_PERMISSIONS = [
@@ -371,7 +373,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       <section className="sn-page" aria-labelledby="access-heading">
         <div className="sn-state forbidden" role="alert" data-testid="access-forbidden">
           <Icon name="lock" size={32} />
-          <h1 id="access-heading" className="sn-page-title">دسترسی محدود به مدیر امنیت و سوپرکاربر</h1>
+          <h2 id="access-heading" className="sn-page-title">دسترسی محدود به مدیر امنیت و سوپرکاربر</h2>
           <p className="sn-page-subtitle">
             مدیریت نقش‌ها، مجوزها و مشاهده تاریخچه ممیزی فقط برای سوپرکاربران یا کارکنان دارای مجوز صریح مدیریت دسترسی مجاز است.
           </p>
@@ -385,7 +387,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       {/* Clean Page Header */}
       <header className="sn-page-header">
         <div className="sn-page-title-wrap">
-          <h1 id="access-heading" className="sn-page-title">مدیریت دسترسی و گزارش ممیزی</h1>
+          <h2 id="access-heading" className="sn-page-title">مدیریت دسترسی و گزارش ممیزی</h2>
           <p className="sn-page-subtitle">تعریف نقش‌ها، تفکیک مجوزهای مشاهده و مدیریت، و ردیابی تغییرناپذیر تغییرات امنیتی</p>
         </div>
         <div className="sn-page-actions">
@@ -402,11 +404,12 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       </header>
 
       {/* Two Clearly Separated Views */}
-      <nav className="sn-segmented" aria-label="نمای مدیریت دسترسی">
+      <nav className="sn-segmented" role="tablist" aria-label="نمای مدیریت دسترسی">
         <button
           type="button"
+          role="tab"
           className={`sn-seg-btn ${activeView === 'roles' ? 'active' : ''}`}
-          aria-pressed={activeView === 'roles'}
+          aria-selected={activeView === 'roles'}
           onClick={() => setActiveView('roles')}
           data-testid="tab-roles"
         >
@@ -415,8 +418,9 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
         </button>
         <button
           type="button"
+          role="tab"
           className={`sn-seg-btn ${activeView === 'audit' ? 'active' : ''}`}
-          aria-pressed={activeView === 'audit'}
+          aria-selected={activeView === 'audit'}
           onClick={() => setActiveView('audit')}
           data-testid="tab-audit"
         >
@@ -451,6 +455,15 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
               <span className="sn-badge">{roles.length} نقش فعال</span>
             </div>
 
+            {roles.length === 0 ? (
+              <div className="sn-state" role="status">
+                <p>هنوز نقشی تعریف نشده است. برای تفکیک دسترسی کارکنان، اولین نقش را ایجاد کنید.</p>
+                <button type="button" className="sn-btn sn-btn-primary" onClick={openCreateRole}>
+                  <Icon name="plus" size={16} />
+                  <span>ایجاد نقش جدید</span>
+                </button>
+              </div>
+            ) : (
             <div className="acc-roles-grid">
               {roles.map((r) => (
                 <div key={r.id} className="acc-role-card">
@@ -509,6 +522,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                 </div>
               ))}
             </div>
+            )}
           </article>
 
           {/* Categorized Expandable Permission Matrix */}
@@ -700,33 +714,37 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
             </div>
             <div className="sn-field">
               <label htmlFor="audit-source-filter">بخش / منبع</label>
-              <select
+              <SelectMenu
                 id="audit-source-filter"
+                ariaLabel="بخش / منبع ممیزی"
                 value={auditSource}
-                onChange={(e) => { setAuditSource(e.target.value); setAuditPage(1); }}
-              >
-                <option value="all">همه رویدادها</option>
-                <option value="security">امنیت و نقش‌ها</option>
-                <option value="sales">مالی فروش</option>
-                <option value="expenses">هزینه‌ها</option>
-              </select>
-            </div>
-            <div className="sn-field">
-              <label htmlFor="audit-date-from">از تاریخ (میلادی)</label>
-              <input
-                id="audit-date-from"
-                type="date"
-                value={auditDateFrom}
-                onChange={(e) => setAuditDateFrom(e.target.value)}
+                onChange={(val) => { setAuditSource(val); setAuditPage(1); }}
+                options={[
+                  { value: 'all', label: 'همه رویدادها' },
+                  { value: 'security', label: 'امنیت و نقش‌ها' },
+                  { value: 'sales', label: 'مالی فروش' },
+                  { value: 'expenses', label: 'هزینه‌ها' },
+                ]}
               />
             </div>
             <div className="sn-field">
-              <label htmlFor="audit-date-to">تا تاریخ (میلادی)</label>
-              <input
+              <label htmlFor="audit-date-from">از تاریخ (شمسی)</label>
+              <PersianDatePicker
+                id="audit-date-from"
+                ariaLabel="از تاریخ ممیزی"
+                value={auditDateFrom}
+                onChange={(val) => { setAuditDateFrom(val); setAuditPage(1); }}
+                placeholder="انتخاب تاریخ شروع…"
+              />
+            </div>
+            <div className="sn-field">
+              <label htmlFor="audit-date-to">تا تاریخ (شمسی)</label>
+              <PersianDatePicker
                 id="audit-date-to"
-                type="date"
+                ariaLabel="تا تاریخ ممیزی"
                 value={auditDateTo}
-                onChange={(e) => setAuditDateTo(e.target.value)}
+                onChange={(val) => { setAuditDateTo(val); setAuditPage(1); }}
+                placeholder="انتخاب تاریخ پایان…"
               />
             </div>
           </div>

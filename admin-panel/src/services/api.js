@@ -295,6 +295,27 @@ export function createAdminApiClient({
     return uploadFile('/manage/media/upload/', file, options);
   }
 
+  async function uploadVideo(file, options = {}) {
+    return uploadFile('/manage/media/video-upload/', file, options);
+  }
+
+  async function listMediaLibrary(type = '') {
+    const query = type ? `?type=${encodeURIComponent(type)}` : '';
+    return request(`/manage/media/library/${query}`, { method: 'GET' });
+  }
+
+  async function deleteMediaAsset(storagePath, { force = false } = {}) {
+    const query = `?storage_path=${encodeURIComponent(storagePath)}${force ? '&force=true' : ''}`;
+    return request(`/manage/media/library/${query}`, { method: 'DELETE' });
+  }
+
+  async function saveEditorialBlock(blockKey, body) {
+    return request(`/manage/editorial-blocks/${encodeURIComponent(blockKey)}/`, {
+      method: 'PATCH',
+      body,
+    });
+  }
+
   async function fetchCsrf() {
     const data = await request('/auth/csrf/', {
       method: 'GET',
@@ -577,6 +598,10 @@ export function createAdminApiClient({
     request,
     uploadFile,
     uploadMedia,
+    uploadVideo,
+    listMediaLibrary,
+    deleteMediaAsset,
+    saveEditorialBlock,
     fetchCsrf,
     getMe,
     login,
