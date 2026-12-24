@@ -1184,6 +1184,7 @@ class SalesFoundationAPITests(TestCase):
                 ],
                 "campaign_id": fixed_id,
                 "purchase_discount_percent": 10,  # 10% of 310k = 31k + 30k fixed = 61k
+                "settlement_mode": "cash",
             },
             format="json",
         )
@@ -1300,6 +1301,7 @@ class SalesFoundationAPITests(TestCase):
                 "items": fix_items,
                 "campaign_id": cid_fix,
                 "purchase_discount_percent": 20,
+                "settlement_mode": "cash",
             },
             format="json",
         )
@@ -1513,6 +1515,7 @@ class SalesFoundationAPITests(TestCase):
             {
                 "items": [{"menu_item_id": target_item.pk, "quantity": 1}],
                 "campaign_id": cid,
+                "settlement_mode": "pos_terminal",
             },
             format="json",
         )
