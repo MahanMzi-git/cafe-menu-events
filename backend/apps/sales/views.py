@@ -567,7 +567,28 @@ class PurchaseListCreateView(SalesManagementAPIView):
                 except FinancialRuleError as exc:
                     return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-                payments_in = data.get("payments") or []
+                settlement_mode = data.get("settlement_mode")
+                if settlement_mode in (
+                    PurchasePayment.Method.CASH,
+                    PurchasePayment.Method.POS_TERMINAL,
+                    PurchasePayment.Method.CARD_TO_CARD,
+                ):
+                    payments_in = (
+                        [
+                            {
+                                "method": settlement_mode,
+                                "amount_toman": pricing.final_payable_toman,
+                                "note": "",
+                            }
+                        ]
+                        if pricing.final_payable_toman > 0
+                        else []
+                    )
+                elif settlement_mode == "unpaid":
+                    payments_in = []
+                else:
+                    payments_in = data.get("payments") or []
+
                 total_initial_payment = sum(int(p["amount_toman"]) for p in payments_in)
                 if total_initial_payment > pricing.final_payable_toman:
                     return Response(

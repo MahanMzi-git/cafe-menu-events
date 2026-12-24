@@ -1991,6 +1991,195 @@ class SalesFoundationAPITests(TestCase):
         self.assertEqual(past_day.data["pagination"]["total_filtered"], 0)
         self.assertEqual(len(past_day.data["purchases"]), 0)
 
+    def test_pr_a1_explicit_settlement_modes_campaign_and_idempotency(self):
+        """PR-A1: Explicit settlement_mode (cash/pos_terminal/card_to_card/unpaid), campaigns, validation & idempotency."""
+        items_in = [{"menu_item_id": self.espresso.pk, "quantity": 1}]  # 190,000 Toman
+
+        # 1-3. Full settlement for each explicit payment method (non-campaign)
+        for method in ("cash", "pos_terminal", "card_to_card"):
+            res = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "items": items_in,
+                    "settlement_mode": method,
+                    "final_payable_toman": 1,  # Must be ignored by authoritative server pricing
+                },
+                format="json",
+            )
+            self.assertEqual(res.status_code, 201, res.data)
+            p = res.data["purchase"]
+            self.assertEqual(p["final_payable_toman"], 190000)
+            self.assertEqual(p["paid_amount_toman"], 190000)
+            self.assertEqual(p["remaining_balance_toman"], 0)
+            self.assertEqual(p["financial_status"], "paid")
+            self.assertEqual(p["payment_method_summary"], method)
+            self.assertEqual(len(p["payments"]), 1)
+            self.assertEqual(p["payments"][0]["method"], method)
+            self.assertEqual(p["payments"][0]["amount_toman"], 190000)
+
+        # 4. Explicit unpaid checkout creates 0 payment rows
+        unpaid_res = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "settlement_mode": "unpaid"},
+            format="json",
+        )
+        self.assertEqual(unpaid_res.status_code, 201, unpaid_res.data)
+        up = unpaid_res.data["purchase"]
+        self.assertEqual(up["financial_status"], "unpaid")
+        self.assertEqual(up["payment_method_summary"], "unpaid")
+        self.assertEqual(up["paid_amount_toman"], 0)
+        self.assertEqual(up["remaining_balance_toman"], 190000)
+        self.assertEqual(len(up["payments"]), 0)
+
+        # 5-6. Campaign (10% off 190,000 -> 171,000) + each settlement mode + unpaid
+        campaign = DiscountCampaign.objects.create(
+            name="کمپین ۱۰٪ نوروز",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=10,
+            is_active=True,
+        )
+        for method in ("cash", "pos_terminal", "card_to_card"):
+            cres = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {"items": items_in, "campaign_id": campaign.pk, "settlement_mode": method},
+                format="json",
+            )
+            self.assertEqual(cres.status_code, 201, cres.data)
+            cp = cres.data["purchase"]
+            self.assertEqual(cp["final_payable_toman"], 171000)
+            self.assertEqual(cp["paid_amount_toman"], 171000)
+            self.assertEqual(cp["remaining_balance_toman"], 0)
+            self.assertEqual(cp["financial_status"], "paid")
+            self.assertEqual(cp["payment_method_summary"], method)
+            self.assertEqual(len(cp["payments"]), 1)
+            self.assertEqual(cp["payments"][0]["amount_toman"], 171000)
+
+        camp_unpaid = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "campaign_id": campaign.pk, "settlement_mode": "unpaid"},
+            format="json",
+        )
+        self.assertEqual(camp_unpaid.status_code, 201, camp_unpaid.data)
+        self.assertEqual(camp_unpaid.data["purchase"]["final_payable_toman"], 171000)
+        self.assertEqual(camp_unpaid.data["purchase"]["paid_amount_toman"], 0)
+        self.assertEqual(camp_unpaid.data["purchase"]["financial_status"], "unpaid")
+        self.assertEqual(len(camp_unpaid.data["purchase"]["payments"]), 0)
+
+        # 7-9. Empty or contradictory settlement payloads rejected with 400
+        empty_res = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "payments": []},
+            format="json",
+        )
+        self.assertEqual(empty_res.status_code, 400)
+
+        omitted_res = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "campaign_id": campaign.pk},
+            format="json",
+        )
+        self.assertEqual(omitted_res.status_code, 400)
+
+        contradictory_paid = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "settlement_mode": "cash",
+                "payments": [{"method": "cash", "amount_toman": 190000}],
+            },
+            format="json",
+        )
+        self.assertEqual(contradictory_paid.status_code, 400)
+
+        contradictory_unpaid = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "settlement_mode": "unpaid",
+                "payments": [{"method": "cash", "amount_toman": 100000}],
+            },
+            format="json",
+        )
+        self.assertEqual(contradictory_unpaid.status_code, 400)
+
+        # 10. Split-payment regression (no settlement_mode, explicit payments)
+        split_res = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "payments": [
+                    {"method": "cash", "amount_toman": 90000},
+                    {"method": "pos_terminal", "amount_toman": 100000},
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(split_res.status_code, 201, split_res.data)
+        self.assertEqual(split_res.data["purchase"]["financial_status"], "paid")
+        self.assertEqual(split_res.data["purchase"]["payment_method_summary"], "mixed")
+
+        # 11-12. Idempotency replay on identical settlement_mode, 409 conflict on changed settlement_mode
+        idem_first = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "campaign_id": campaign.pk,
+                "settlement_mode": "cash",
+                "idempotency_key": "pr-a1-idem-001",
+            },
+            format="json",
+        )
+        self.assertEqual(idem_first.status_code, 201)
+        idem_replay = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "campaign_id": campaign.pk,
+                "settlement_mode": "cash",
+                "idempotency_key": "pr-a1-idem-001",
+            },
+            format="json",
+        )
+        self.assertEqual(idem_replay.status_code, 200)
+        self.assertTrue(idem_replay.data["idempotent_replay"])
+        self.assertEqual(idem_replay.data["purchase"]["id"], idem_first.data["purchase"]["id"])
+
+        for conflict_mode in ("pos_terminal", "unpaid"):
+            idem_conflict = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "items": items_in,
+                    "campaign_id": campaign.pk,
+                    "settlement_mode": conflict_mode,
+                    "idempotency_key": "pr-a1-idem-001",
+                },
+                format="json",
+            )
+            self.assertEqual(idem_conflict.status_code, 409)
+
+        # 13. Permission & CSRF enforcement regression
+        anon = APIClient()
+        self.assertIn(
+            anon.post(
+                "/api/v1/manage/sales/purchases/",
+                {"items": items_in, "settlement_mode": "cash"},
+                format="json",
+            ).status_code,
+            (401, 403),
+        )
+        csrf_client = APIClient(enforce_csrf_checks=True)
+        csrf_client.force_authenticate(user=self.staff)
+        # Session auth enforces CSRF on unsafe POST
+        csrf_client.force_authenticate(user=None)
+        csrf_client.force_login(self.staff)
+        no_csrf = csrf_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "settlement_mode": "cash"},
+            format="json",
+        )
+        self.assertEqual(no_csrf.status_code, 403)
+
 
 class SalesConcurrencyIdempotencyTests(TransactionTestCase):
     """Genuine multi-threaded PostgreSQL concurrency tests for F-01 idempotency safety."""
