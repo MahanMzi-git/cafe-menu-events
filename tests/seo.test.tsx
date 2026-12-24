@@ -67,8 +67,9 @@ const offlineDocumentLoader = async (url: string) => {
 
 describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1.1 Validation', () => {
   it('resolves SEO keys and canonical URLs accurately across all public routes', () => {
-    expect(resolvePageSeoKey('/')).toBe('home');
-    expect(resolvePageSeoKey('/index.html')).toBe('home');
+    expect(resolvePageSeoKey('/')).toBe('landing');
+    expect(resolvePageSeoKey('/index.html')).toBe('landing');
+    expect(resolvePageSeoKey('/home.html')).toBe('home');
     expect(resolvePageSeoKey('/menu.html')).toBe('menu');
     expect(resolvePageSeoKey('/events.html')).toBe('events');
     expect(resolvePageSeoKey('/events-curves.html')).toBe('events');
@@ -77,6 +78,7 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1
     expect(CANONICAL_ORIGIN).toBe('https://sinadia.ir');
     expect(resolveCanonicalUrl('')).toBe('https://sinadia.ir/');
     expect(resolveCanonicalUrl('index.html')).toBe('https://sinadia.ir/');
+    expect(resolveCanonicalUrl('home.html')).toBe('https://sinadia.ir/home.html');
     expect(resolveCanonicalUrl('menu.html')).toBe('https://sinadia.ir/menu.html');
     expect(resolveCanonicalUrl('events.html')).toBe('https://sinadia.ir/events.html');
     expect(resolveCanonicalUrl('shop.html')).toBe('https://sinadia.ir/shop.html');
@@ -127,15 +129,17 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1
     container.remove();
   });
 
-  it('validates JSON-LD 1.1 semantic expansion, strict @graph root shape, verified facts, and zero unsupported claims on all 4 HTML entrypoints', async () => {
+  it('validates JSON-LD 1.1 semantic expansion, strict @graph root shape, verified facts, and zero unsupported claims on all 5 HTML entrypoints', async () => {
     const expectedPages: Array<{
       key: keyof typeof PAGE_SEO;
       file: string;
       url: string;
+      entityUrl?: string;
       entityType: string;
       mainEntityId: string;
     }> = [
-      { key: 'home', file: 'index.html', url: 'https://sinadia.ir/', entityType: 'CafeOrCoffeeShop', mainEntityId: SCHEMA_IDS.cafe },
+      { key: 'landing', file: 'index.html', url: 'https://sinadia.ir/', entityType: 'CafeOrCoffeeShop', mainEntityId: SCHEMA_IDS.cafe },
+      { key: 'home', file: 'home.html', url: 'https://sinadia.ir/home.html', entityUrl: 'https://sinadia.ir/', entityType: 'CafeOrCoffeeShop', mainEntityId: SCHEMA_IDS.cafe },
       { key: 'menu', file: 'menu.html', url: 'https://sinadia.ir/menu.html', entityType: 'Menu', mainEntityId: SCHEMA_IDS.menu },
       { key: 'events', file: 'events.html', url: 'https://sinadia.ir/events.html', entityType: 'EventSeries', mainEntityId: SCHEMA_IDS.events },
       { key: 'shop', file: 'shop.html', url: 'https://sinadia.ir/shop.html', entityType: 'Store', mainEntityId: SCHEMA_IDS.shop },
@@ -151,7 +155,7 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1
       'https://schema.org/sameAs',
     ];
 
-    for (const { key, file, url, entityType, mainEntityId } of expectedPages) {
+    for (const { key, file, url, entityUrl, entityType, mainEntityId } of expectedPages) {
       const html = fs.readFileSync(path.join(ROOT, file), 'utf-8');
       expect(html, `${file} must have lang="fa" dir="rtl"`).toContain('lang="fa" dir="rtl"');
       expect(html, `${file} must have meta description`).toMatch(/<meta\s+name="description"\s+content="[^"]{20,}"/);
@@ -219,7 +223,7 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1
       expect((webpage?.['https://schema.org/url'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(url);
       expect((webpage?.['https://schema.org/isPartOf'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(SCHEMA_IDS.website);
       expect((webpage?.['https://schema.org/mainEntity'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(mainEntityId);
-      expect((entity?.['https://schema.org/url'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(url);
+      expect((entity?.['https://schema.org/url'] as Array<{ '@id': string }>)?.[0]?.['@id']).toBe(entityUrl ?? url);
 
       // Guardrail: zero fabricated properties in expanded semantic graph
       for (const node of expanded) {
@@ -230,17 +234,18 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1
     }
   });
 
-  it('prerenders full Persian semantic HTML with a single h1 and verified address for all 4 public routes via React 19 SSR', () => {
-    const routesToCheck: Array<{ url: string; expectedText: string }> = [
-      { url: '/', expectedText: 'سینا و نادیا' },
-      { url: '/menu.html', expectedText: 'منوی خانه سینادیا' },
-      { url: '/events.html', expectedText: 'رویدادهای' },
-      { url: '/shop.html', expectedText: 'جواهراتی' },
+  it('prerenders full Persian semantic HTML with a single h1 and verified address for all 5 public routes via React 19 SSR', () => {
+    const routesToCheck: Array<{ url: string; expectedText: string; minLength: number }> = [
+      { url: '/', expectedText: 'خانه سینادیا، سینا و نادیا', minLength: 1200 },
+      { url: '/home.html', expectedText: 'سینا و نادیا', minLength: 2000 },
+      { url: '/menu.html', expectedText: 'منوی خانه سینادیا', minLength: 2000 },
+      { url: '/events.html', expectedText: 'رویدادهای', minLength: 2000 },
+      { url: '/shop.html', expectedText: 'جواهراتی', minLength: 2000 },
     ];
 
-    for (const { url, expectedText } of routesToCheck) {
+    for (const { url, expectedText, minLength } of routesToCheck) {
       const html = renderRoute(url, '/');
-      expect(html.length, `${url} must render substantial semantic HTML`).toBeGreaterThan(2000);
+      expect(html.length, `${url} must render substantial semantic HTML`).toBeGreaterThan(minLength);
       expect(html, `${url} must include visible Persian content`).toContain(expectedText);
       expect(html, `${url} must use verified address without unconfirmed neighborhood`).not.toContain('محلهٔ بهشت');
       const h1Matches = html.match(/<h1[\s>]/g) || [];
@@ -268,6 +273,7 @@ describe('PR12 & PR13 Public Website Technical SEO, SSG Prerendering & JSON-LD 1
     const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
     expect(locs).toEqual([
       'https://sinadia.ir/',
+      'https://sinadia.ir/home.html',
       'https://sinadia.ir/menu.html',
       'https://sinadia.ir/events.html',
       'https://sinadia.ir/shop.html',

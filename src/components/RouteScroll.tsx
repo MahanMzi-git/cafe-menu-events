@@ -4,12 +4,16 @@ import { routes } from '../app/routes';
 import { useCatalog } from '../lib/catalog';
 
 const pageTitles: Record<string, string> = {
-  [routes.home]: 'خانه سینادیا',
+  [routes.landing]: 'خانه سینادیا، سینا و نادیا',
+  [routes.landingAlias]: 'خانه سینادیا، سینا و نادیا',
+  [routes.home]: 'صفحه اصلی | خانه سینادیا',
   [routes.menu]: 'منو | خانه سینادیا',
   [routes.events]: 'رویدادها | خانه سینادیا',
   [routes.eventsAlias]: 'رویدادها | خانه سینادیا',
   [routes.shop]: 'گالری زیورآلات | سینادیا'
 };
+
+const HOME_SECTION_HASHES = new Set(['#hero', '#menu', '#jewelry', '#events', '#story', '#reserve']);
 
 /** Apply static-page scroll semantics after React has rendered the destination. */
 export function RouteScroll() {
@@ -21,12 +25,21 @@ export function RouteScroll() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const section = params.get('homeSection');
-    if ((location.pathname === routes.home || location.pathname === '/') && (section === 'menu' || section === 'events')) {
+    const isLandingPath = location.pathname === routes.landing || location.pathname === routes.landingAlias;
+    const isHomePath = location.pathname === routes.home;
+
+    if ((isLandingPath || isHomePath) && (section === 'menu' || section === 'events')) {
       params.delete('homeSection');
-      navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash || `#${section}` }, { replace: true });
+      navigate({ pathname: routes.home, search: params.toString(), hash: location.hash || `#${section}` }, { replace: true });
       return;
     }
-    document.title = pageTitles[location.pathname] ?? pageTitles[routes.home];
+
+    if (isLandingPath && (params.has('event') || HOME_SECTION_HASHES.has(location.hash))) {
+      navigate({ pathname: routes.home, search: params.toString(), hash: location.hash }, { replace: true });
+      return;
+    }
+
+    document.title = pageTitles[location.pathname] ?? 'صفحه پیدا نشد | خانه سینادیا';
     const pathChanged = previousPath.current !== location.pathname;
     previousPath.current = location.pathname;
     // Event category fragments are filter state, not in-page scroll destinations.

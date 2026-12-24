@@ -24,12 +24,21 @@ export const SCHEMA_IDS = {
   shop: `${CANONICAL_ORIGIN}/shop.html#store`,
 } as const;
 
-export const PAGE_SEO: Record<'home' | 'menu' | 'events' | 'shop', PageSeoMeta> = {
-  home: {
+export const PAGE_SEO: Record<'landing' | 'home' | 'menu' | 'events' | 'shop', PageSeoMeta> = {
+  landing: {
     title: 'خانه سینادیا | کافه، رویدادها و گالری زیورآلات',
     description:
       'خانه سینادیا در مشهد؛ فضایی آرام و هنری برای کافه، رویدادها و بازدید از گالری زیورآلات.',
     canonicalPath: '',
+    ogType: 'website',
+    ogImage: DEFAULT_OG_IMAGE,
+    announceLabel: 'صفحه ورود خانه سینادیا',
+  },
+  home: {
+    title: 'صفحه اصلی | خانه سینادیا',
+    description:
+      'صفحه اصلی خانه سینادیا در مشهد؛ روایت کافه، منوی محبوب، رویدادها، گالری زیورآلات و رزرو میز.',
+    canonicalPath: 'home.html',
     ogType: 'website',
     ogImage: DEFAULT_OG_IMAGE,
     announceLabel: 'صفحه اصلی خانه سینادیا',
@@ -63,10 +72,11 @@ export const PAGE_SEO: Record<'home' | 'menu' | 'events' | 'shop', PageSeoMeta> 
 
 export function resolvePageSeoKey(pathname: string): keyof typeof PAGE_SEO {
   const lower = String(pathname || '').toLowerCase();
+  if (lower.includes('home')) return 'home';
   if (lower.includes('menu')) return 'menu';
   if (lower.includes('events')) return 'events';
   if (lower.includes('shop')) return 'shop';
-  return 'home';
+  return 'landing';
 }
 
 export function resolveCanonicalUrl(canonicalPath: string, origin = CANONICAL_ORIGIN): string {
@@ -147,7 +157,7 @@ export function buildJsonLdGraph(pageKey: keyof typeof PAGE_SEO): Record<string,
 
   const graph: Record<string, unknown>[] = [organizationNode, cafeNode, websiteNode, webPageNode];
 
-  if (pageKey === 'home') {
+  if (pageKey === 'landing' || pageKey === 'home') {
     webPageNode.mainEntity = { '@id': SCHEMA_IDS.cafe };
   } else if (pageKey === 'menu') {
     webPageNode.mainEntity = { '@id': SCHEMA_IDS.menu };
