@@ -95,6 +95,9 @@ export function mapBackendToAdminData({
     blockKey: block.block_key,
     title: block.title,
     text: block.text || '',
+    hasDraft: Boolean(block.has_draft),
+    draftTitle: block.draft_title ?? null,
+    draftText: block.draft_text ?? null,
   }));
 
   const mappedSettings = {

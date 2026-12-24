@@ -4,6 +4,7 @@ from django.core.exceptions import RequestDataTooBig, ValidationError as DjangoV
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count, Max, Prefetch
 from django.db.models.deletion import ProtectedError
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
@@ -16,6 +17,13 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsManagerUser, IsStaffUser
 
+from .media_library import (
+    MediaInUseError,
+    delete_uploaded_media_asset,
+    get_max_video_upload_bytes,
+    list_media_library_assets,
+    process_and_store_uploaded_video,
+)
 from .media_upload import (
     MediaStorageError,
     MediaTooLargeError,
@@ -917,32 +925,222 @@ class ManageGalleryCollectionReorderView(StaffManagementAPIView):
 # Editorial Blocks
 # ---------------------------------------------------------------------------
 
+ALLOWED_EDITORIAL_BLOCK_DEFAULTS: dict[str, dict[str, str]] = {
+    "home-hero-title": {
+        "title": "تیتر اصلی هیروی صفحه اصلی",
+        "text": "خانه سینادیا؛ سینا و نادیا",
+    },
+    "home-hero-tagline": {
+        "title": "زیرتیتر هیروی صفحه اصلی",
+        "text": "کافه، فرهنگ، رویدادها و گالری زیورآلات در مشهد",
+    },
+    "home-intro-title": {
+        "title": "تیتر معرفی خانه در صفحه اصلی",
+        "text": "پیوند کافه، فرهنگ و هنر در یک خانه",
+    },
+    "home-intro-copy": {
+        "title": "توضیح معرفی خانه در صفحه اصلی",
+        "text": "خانه سینادیا فضایی آرام و صمیمی است که فرهنگ کافه‌نشینی، حال‌وهوای کتاب و گفت‌وگو، برنامه‌های هنری و گالری زیورآلات سینادیا را در کنار هم جمع کرده است.",
+    },
+    "home-jewelry-title": {
+        "title": "تیتر پیش‌نمایش گالری در صفحه اصلی",
+        "text": "زیورآلات؛ بخشی اصیل از هویت هنری خانه",
+    },
+    "home-jewelry-copy": {
+        "title": "توضیح پیش‌نمایش گالری در صفحه اصلی",
+        "text": "در کنار فنجان قهوه و فضای فرهنگی کافه، مجموعه‌های منتخب گالری زیورآلات سینادیا را از نزدیک ببینید.",
+    },
+    "home-events-empty": {
+        "title": "متن حالت خالی رویدادها در صفحه اصلی",
+        "text": "خانه سینادیا میزبان برنامه‌های فرهنگی، هنری و دورهمی‌های منتخب است. در حال حاضر رویداد زمان‌بندی‌شده‌ای ثبت نشده؛ برای اطلاع از برنامه‌ها یا هماهنگی رویداد می‌توانید با خانه تماس بگیرید.",
+    },
+    "home-message": {
+        "title": "عنوان بخش داستان ما",
+        "text": "خانه سینادیا؛ جایی برای کمی ماندن",
+    },
+    "home-story": {
+        "title": "متن اصلی داستان ما",
+        "text": "",
+    },
+    "home-story-quote": {
+        "title": "نقل‌قول بخش داستان ما",
+        "text": "«برای کمی ماندن، همیشه جا هست.»",
+    },
+    "menu-intro": {
+        "title": "معرفی کوتاه هدر منو",
+        "text": "",
+    },
+    "shop-hero-eyebrow": {
+        "title": "برچسب بالای هیروی گالری زیورآلات",
+        "text": "زیبایی ماندگار، با امضای سینادیا",
+    },
+    "shop-hero-copy": {
+        "title": "توضیح هیروی گالری زیورآلات",
+        "text": "طراحی‌های منحصربه‌فرد سینادیا. برای درخشیدن در مهم‌ترین لحظات زندگی شما.",
+    },
+    "gallery-story": {
+        "title": "روایت «آبیِ ماندگار» در صفحه گالری",
+        "text": "",
+    },
+    "reservation-help": {
+        "title": "راهنمای فرم رزرو خانه",
+        "text": "جزئیات درخواستتان را آماده کنید و با کافه تماس بگیرید. ظرفیت و زمان برنامه‌ها در تماس بررسی می‌شود و رزرو پس از تأیید کافه قطعی است.",
+    },
+    "home-seo-title": {
+        "title": "عنوان سئو (Meta Title) صفحه اصلی",
+        "text": "خانه سینادیا | کافه و گالری زیورآلات در مشهد",
+    },
+    "home-seo-description": {
+        "title": "توضیحات سئو (Meta Description) صفحه اصلی",
+        "text": "خانه سینادیا در مشهد؛ فضای کافه، فرهنگ، رویدادها و گالری زیورآلات در احمدآباد، پاستور ۹.",
+    },
+    "home-hero-video": {
+        "title": "ویدیوی پس‌زمینه هیرو صفحه اصلی",
+        "text": "/assets/cafe/media/cinadia-hero.mp4",
+    },
+    "home-hero-poster": {
+        "title": "تصویر پوستر ویدیوی هیرو",
+        "text": "/assets/cafe/media/cinadia-poster.webp",
+    },
+    "home-hero-video-caption": {
+        "title": "توضیح دسترسی‌پذیری ویدیوی هیرو",
+        "text": "ویدیوی معرفی خانه سینادیا",
+    },
+    "home-story-video": {
+        "title": "ویدیوی بخش داستان ما",
+        "text": "/assets/cafe/media/landingpage-video.mp4",
+    },
+    "home-story-poster": {
+        "title": "تصویر پوستر ویدیوی داستان ما",
+        "text": "/assets/cafe/media/cinadia-story-poster.webp",
+    },
+    "home-story-video-caption": {
+        "title": "توضیح دسترسی‌پذیری ویدیوی داستان ما",
+        "text": "ویدیوی فضای خانه سینادیا",
+    },
+}
+
 
 class ManageEditorialBlockListView(StaffManagementAPIView):
     http_method_names = ["get", "head", "options"]
 
     def get(self, request):
-        qs = EditorialBlock.objects.order_by("block_key")
-        return Response({"editorial_blocks": ManageEditorialBlockSerializer(qs, many=True).data})
+        all_blocks = list(EditorialBlock.objects.order_by("block_key"))
+        drafts_by_key: dict[str, EditorialBlock] = {}
+        published_by_key: dict[str, EditorialBlock] = {}
+        for block in all_blocks:
+            if block.block_key.startswith("draft:"):
+                drafts_by_key[block.block_key[6:]] = block
+            else:
+                published_by_key[block.block_key] = block
+
+        all_keys = sorted(set(published_by_key.keys()) | set(drafts_by_key.keys()))
+        payload = []
+        for key in all_keys:
+            pub = published_by_key.get(key)
+            draft = drafts_by_key.get(key)
+            if pub is not None:
+                entry = ManageEditorialBlockSerializer(pub).data
+            else:
+                spec = ALLOWED_EDITORIAL_BLOCK_DEFAULTS.get(key, {"title": key, "text": ""})
+                entry = {
+                    "block_key": key,
+                    "title": spec["title"],
+                    "text": spec["text"],
+                }
+            entry["has_draft"] = draft is not None
+            entry["draft_title"] = draft.title if draft is not None else None
+            entry["draft_text"] = draft.text if draft is not None else None
+            payload.append(entry)
+        return Response({"editorial_blocks": payload})
 
 
 class ManageEditorialBlockDetailView(StaffManagementAPIView):
     http_method_names = ["get", "patch", "head", "options"]
 
+    def _serialize_with_draft(self, block_key: str) -> dict:
+        pub = EditorialBlock.objects.filter(block_key=block_key).first()
+        draft = EditorialBlock.objects.filter(block_key=f"draft:{block_key}").first()
+        if pub is not None:
+            data = ManageEditorialBlockSerializer(pub).data
+        else:
+            spec = ALLOWED_EDITORIAL_BLOCK_DEFAULTS.get(block_key)
+            if spec is None:
+                raise Http404("Editorial block not found.")
+            data = {
+                "block_key": block_key,
+                "title": spec["title"],
+                "text": spec["text"],
+            }
+        data["has_draft"] = draft is not None
+        data["draft_title"] = draft.title if draft is not None else None
+        data["draft_text"] = draft.text if draft is not None else None
+        return data
+
     def get(self, request, block_key: str):
-        block = get_object_or_404(EditorialBlock, block_key=block_key)
-        return Response(ManageEditorialBlockSerializer(block).data)
+        if block_key.startswith("draft:"):
+            raise Http404("Editorial block not found.")
+        return Response(self._serialize_with_draft(block_key))
 
     def patch(self, request, block_key: str):
-        block = get_object_or_404(EditorialBlock, block_key=block_key)
-        serializer = ManageEditorialBlockSerializer(block, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
+        if block_key.startswith("draft:"):
+            raise Http404("Editorial block not found.")
+        existing = EditorialBlock.objects.filter(block_key=block_key).first()
+        default_spec = ALLOWED_EDITORIAL_BLOCK_DEFAULTS.get(block_key)
+        if existing is None and default_spec is None:
+            raise Http404("Editorial block not found.")
+
+        mode = str(request.data.get("mode") or "publish").strip().lower()
+        if mode not in {"publish", "draft", "discard_draft"}:
+            raise DRFValidationError({"mode": "mode must be one of: publish, draft, discard_draft."})
+
+        draft_key = f"draft:{block_key}"
+
         with transaction.atomic():
-            locked = EditorialBlock.objects.select_for_update().get(pk=block.pk)
+            if mode == "discard_draft":
+                EditorialBlock.objects.filter(block_key=draft_key).delete()
+                return Response(self._serialize_with_draft(block_key))
+
+            if mode == "draft":
+                base_title = existing.title if existing else default_spec["title"]
+                base_text = existing.text if existing else default_spec["text"]
+                draft_obj, _ = EditorialBlock.objects.select_for_update().get_or_create(
+                    block_key=draft_key,
+                    defaults={"title": base_title, "text": base_text},
+                )
+                serializer = ManageEditorialBlockSerializer(draft_obj, data=request.data, partial=True)
+                serializer.is_valid(raise_exception=True)
+                for field, value in serializer.validated_data.items():
+                    setattr(draft_obj, field, value)
+                _save_with_full_clean(draft_obj)
+                return Response(self._serialize_with_draft(block_key))
+
+            # mode == "publish": update published block and clear any pending draft
+            if existing is None:
+                block, _ = EditorialBlock.objects.select_for_update().get_or_create(
+                    block_key=block_key,
+                    defaults={
+                        "title": default_spec["title"],
+                        "text": default_spec["text"],
+                    },
+                )
+            else:
+                block = EditorialBlock.objects.select_for_update().get(pk=existing.pk)
+
+            incoming = dict(request.data)
+            # If publishing without explicit title/text, promote existing draft if present
+            pending_draft = EditorialBlock.objects.filter(block_key=draft_key).first()
+            if pending_draft is not None and "title" not in incoming and "text" not in incoming:
+                incoming["title"] = pending_draft.title
+                incoming["text"] = pending_draft.text
+
+            serializer = ManageEditorialBlockSerializer(block, data=incoming, partial=True)
+            serializer.is_valid(raise_exception=True)
             for field, value in serializer.validated_data.items():
-                setattr(locked, field, value)
-            _save_with_full_clean(locked)
-        return Response(ManageEditorialBlockSerializer(locked).data)
+                setattr(block, field, value)
+            _save_with_full_clean(block)
+            EditorialBlock.objects.filter(block_key=draft_key).delete()
+        return Response(self._serialize_with_draft(block_key))
 
 
 # ---------------------------------------------------------------------------
@@ -1102,3 +1300,129 @@ class ManageMediaUploadView(StaffManagementAPIView):
             },
             status=status.HTTP_201_CREATED,
         )
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class ManageVideoUploadView(StaffManagementAPIView):
+    """Staff-only multipart MP4/WebM video upload with signature validation and local storage."""
+
+    http_method_names = ["post", "options"]
+    parser_classes = [MultiPartParser]
+    throttle_classes = [MediaUploadUserRateThrottle, MediaUploadIPRateThrottle]
+
+    def post(self, request):
+        max_bytes = get_max_video_upload_bytes()
+        limit_mb = max_bytes // (1024 * 1024)
+        raw_content_length = request.META.get("CONTENT_LENGTH")
+        if raw_content_length not in (None, ""):
+            try:
+                content_length = int(raw_content_length)
+            except (TypeError, ValueError):
+                return Response(
+                    {"detail": "Invalid Content-Length header."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if content_length < 0:
+                return Response(
+                    {"detail": "Invalid Content-Length header."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if content_length > max_bytes + MULTIPART_ENVELOPE_OVERHEAD_BYTES:
+                msg = f"Video size must not exceed {limit_mb} MB."
+                return Response(
+                    {"file": [msg], "detail": msg},
+                    status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                )
+
+        try:
+            files = request.FILES
+        except RequestDataTooBig:
+            msg = f"Video size must not exceed {limit_mb} MB."
+            return Response(
+                {"file": [msg], "detail": msg},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+
+        if not files or set(files.keys()) != {"file"}:
+            return Response(
+                {
+                    "file": ["Upload the video using the 'file' form field."],
+                    "detail": "Upload the video using the 'file' form field.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        uploaded_files = files.getlist("file")
+        if len(uploaded_files) != 1:
+            return Response(
+                {
+                    "file": ["Upload exactly one video file per request."],
+                    "detail": "Upload exactly one video file per request.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            stored = process_and_store_uploaded_video(uploaded_files[0])
+        except MediaTooLargeError as exc:
+            return Response(
+                {"code": getattr(exc, "error_code", "VIDEO_TOO_LARGE"), "file": [str(exc)], "detail": str(exc)},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+        except MediaValidationError as exc:
+            return Response(
+                {"code": getattr(exc, "error_code", "MEDIA_VALIDATION_ERROR"), "file": [str(exc)], "detail": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        except MediaStorageError:
+            return Response(
+                {"code": "MEDIA_STORAGE_ERROR", "detail": "Could not store uploaded video."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        return Response(stored, status=status.HTTP_201_CREATED)
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class ManageMediaLibraryView(StaffManagementAPIView):
+    """List reusable uploaded + built-in media assets with live usages, and safely delete uploads."""
+
+    http_method_names = ["get", "delete", "head", "options"]
+
+    def get(self, request):
+        media_type = (request.query_params.get("type") or "").strip().lower()
+        items = list_media_library_assets()
+        if media_type in {"video", "image"}:
+            items = [item for item in items if item.get("media_type") == media_type]
+        return Response(
+            {
+                "assets": items,
+                "limits": {
+                    "image_max_bytes": get_max_upload_bytes(),
+                    "video_max_bytes": get_max_video_upload_bytes(),
+                    "allowed_video_formats": ["mp4", "webm"],
+                    "allowed_image_formats": ["jpg", "jpeg", "png", "webp"],
+                },
+            }
+        )
+
+    def delete(self, request):
+        storage_path = str(request.data.get("storage_path") or request.query_params.get("storage_path") or "").strip()
+        force_raw = request.data.get("force", request.query_params.get("force", False))
+        force = str(force_raw).lower() in {"1", "true", "yes"}
+        try:
+            result = delete_uploaded_media_asset(storage_path, force=force)
+        except MediaInUseError as exc:
+            return Response(
+                {
+                    "detail": "این فایل در حال حاضر در محتوای وب‌سایت استفاده می‌شود. برای حذف آن تأیید صریح لازم است.",
+                    "in_use": True,
+                    "usages": exc.usages,
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        except FileNotFoundError:
+            return Response({"detail": "Media asset not found."}, status=status.HTTP_404_NOT_FOUND)
+        except MediaValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response(result, status=status.HTTP_200_OK)

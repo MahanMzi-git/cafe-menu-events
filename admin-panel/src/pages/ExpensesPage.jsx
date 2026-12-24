@@ -2,8 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
+import PersianDatePicker from '../components/PersianDatePicker.jsx';
 import SelectMenu from '../components/SelectMenu.jsx';
 import { digits, formatPriceEN, formatTomanEN } from '../services/content.js';
+import { getTodayIsoLocal, jalaliMonthLength } from '../services/jalali.js';
 
 const EXPENSE_PAGE_SIZE = 10;
 
@@ -65,9 +67,7 @@ export function isValidExpenseDateInput(raw) {
   const day = Number(match[3]);
   if (month < 1 || month > 12 || day < 1 || day > 31) return false;
   if (year >= 1300 && year <= 1599) {
-    if (month <= 6) return day <= 31;
-    if (month <= 11) return day <= 30;
-    return day <= 30;
+    return day <= jalaliMonthLength(year, month);
   }
   if (year >= 2000 && year <= 2100) {
     const dt = new Date(Date.UTC(year, month - 1, day));
@@ -77,9 +77,7 @@ export function isValidExpenseDateInput(raw) {
 }
 
 function getTodayIso() {
-  const now = new Date();
-  const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-  return local.toISOString().slice(0, 10);
+  return getTodayIsoLocal();
 }
 
 export default function ExpensesPage({
@@ -414,52 +412,66 @@ export default function ExpensesPage({
   }
 
   return (
-    <section className="sales-shell" data-testid="expenses-page">
-      <div className="management-title">
-        <div>
-          <h2>هزینه‌های کافه و رویداد</h2>
-          <p>ثبت، فیلتر و ممیزی هزینه‌های عملیاتی کافه و رویدادها با مبلغ صحیح به تومان.</p>
+    <section className="sn-page" data-testid="expenses-page">
+      <header className="sn-page-header">
+        <div className="sn-page-title-wrap">
+          <h2 className="sn-page-title">مدیریت هزینه‌های کافه و رویداد</h2>
+          <p className="sn-page-subtitle">ثبت، دسته‌بندی، فیلتر و ممیزی تغییرناپذیر هزینه‌های عملیاتی به تومان</p>
         </div>
-        {isManager && (
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => {
-              setCatError('');
-              setCatModalOpen(true);
-            }}
-            data-testid="expenses-new-category-btn"
-          >
-            <Icon name="plus" size={16} /> دسته‌بندی جدید
-          </button>
-        )}
+        <div className="sn-page-actions">
+          {isManager && (
+            <button
+              type="button"
+              className="sn-btn sn-btn-primary"
+              onClick={() => {
+                setCatError('');
+                setCatModalOpen(true);
+              }}
+              data-testid="expenses-new-category-btn"
+            >
+              <Icon name="plus" size={17} />
+              <span>دسته‌بندی جدید</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* 4-Card Financial Summary Row */}
+      <div className="sn-kpi-grid" data-testid="expenses-summary-kpis">
+        <article className="sn-kpi-card is-primary">
+          <span className="sn-kpi-label">جمع هزینه‌های فعال (فیلترشده)</span>
+          <strong className="sn-kpi-value">
+            <bdi dir="ltr">{formatTomanEN(summary.total_active_toman)}</bdi> <span className="sn-kpi-unit">تومان</span>
+          </strong>
+        </article>
+        <article className="sn-kpi-card">
+          <span className="sn-kpi-label">هزینه‌های کافه</span>
+          <strong className="sn-kpi-value">
+            <bdi dir="ltr">{formatTomanEN(summary.cafe_active_toman)}</bdi> <span className="sn-kpi-unit">تومان</span>
+          </strong>
+        </article>
+        <article className="sn-kpi-card is-gold">
+          <span className="sn-kpi-label">هزینه‌های رویداد</span>
+          <strong className="sn-kpi-value">
+            <bdi dir="ltr">{formatTomanEN(summary.event_active_toman)}</bdi> <span className="sn-kpi-unit">تومان</span>
+          </strong>
+        </article>
+        <article className="sn-kpi-card">
+          <span className="sn-kpi-label">تعداد فعال / باطل‌شده</span>
+          <strong className="sn-kpi-value">
+            <bdi dir="ltr">{formatTomanEN(summary.active_count)} / {formatTomanEN(summary.voided_count)}</bdi>
+          </strong>
+        </article>
       </div>
 
-      {/* Summary KPI Bar */}
-      <div className="sales-kpi-grid" data-testid="expenses-summary-kpis">
-        <article className="sales-kpi-card">
-          <small>جمع هزینه‌های فعال (فیلترشده)</small>
-          <strong><span className="ltr-num">{formatTomanEN(summary.total_active_toman)}</span> تومان</strong>
-        </article>
-        <article className="sales-kpi-card">
-          <small>هزینه‌های کافه</small>
-          <strong><span className="ltr-num">{formatTomanEN(summary.cafe_active_toman)}</span> تومان</strong>
-        </article>
-        <article className="sales-kpi-card">
-          <small>هزینه‌های رویداد</small>
-          <strong><span className="ltr-num">{formatTomanEN(summary.event_active_toman)}</span> تومان</strong>
-        </article>
-        <article className="sales-kpi-card">
-          <small>تعداد فعال / باطل‌شده</small>
-          <strong><span className="ltr-num">{formatTomanEN(summary.active_count)} / {formatTomanEN(summary.voided_count)}</span></strong>
-        </article>
-      </div>
-
-      <div className="sales-workspace">
-        {/* Left: Create Expense Form (Manager Only) */}
-        <div className="sales-panel">
-          <div className="sales-panel-head">
-            <h2>ثبت هزینه جدید</h2>
+      <div className="exp-workspace">
+        {/* Create Expense Card (Manager Only) */}
+        <article className="sn-card">
+          <div className="sn-card-header">
+            <div>
+              <h3 className="sn-card-title">ثبت هزینه جدید</h3>
+              <p className="sn-card-subtitle">مبلغ به تومان و تاریخ شمسی یا میلادی</p>
+            </div>
           </div>
 
           {!isManager ? (
@@ -548,17 +560,27 @@ export default function ExpensesPage({
               </div>
 
               <div className="sales-form-grid">
-                <label className="field">
-                  تاریخ هزینه (شمسی یا میلادی) *
+                <div className="field">
+                  <span>تاریخ هزینه (شمسی) *</span>
+                  <PersianDatePicker
+                    ariaLabel="تاریخ هزینه"
+                    value={incurredOn}
+                    onChange={setIncurredOn}
+                    clearable={false}
+                    testId="expenses-date-picker"
+                  />
                   <input
                     type="text"
                     dir="ltr"
                     value={incurredOn}
                     onChange={(e) => setIncurredOn(e.target.value)}
-                    placeholder="1405-10-01"
+                    placeholder="2026-12-23 یا 1405-10-01"
+                    aria-label="ورود دستی تاریخ هزینه"
                     data-testid="expenses-date-input"
+                    className="sr-only"
+                    tabIndex={-1}
                   />
-                </label>
+                </div>
 
                 <label className="field">
                   تأمین‌کننده / فروشنده (اختیاری)
@@ -600,15 +622,27 @@ export default function ExpensesPage({
               </button>
             </form>
           )}
-        </div>
+        </article>
 
-        {/* Right: Filtered Paginated Expense List */}
-        <div className="sales-panel">
-          <div className="sales-panel-head">
-            <h2>لیست هزینه‌ها ({formatTomanEN(pagination.total_filtered)})</h2>
+        {/* Filtered Paginated Expense Ledger */}
+        <article className="sn-card">
+          <div className="sn-card-header">
+            <div>
+              <h3 className="sn-card-title">دفتر و لیست هزینه‌ها</h3>
+              <p className="sn-card-subtitle">مشاهده، فیلتر، ویرایش با دلیل و بررسی سابقه ممیزی</p>
+            </div>
+            <span className="sn-badge">{formatTomanEN(pagination.total_filtered)} مورد</span>
           </div>
 
-          <div className="sales-form-grid" style={{ marginBottom: '0.75rem' }}>
+          <div className="exp-toolbar-grid" style={{ marginBottom: '1rem' }}>
+            <input
+              type="search"
+              value={filterQuery}
+              onChange={(e) => setFilterQuery(e.target.value)}
+              placeholder="جستجو در عنوان، کد، فروشنده…"
+              aria-label="جستجوی هزینه"
+              data-testid="expenses-filter-query"
+            />
             <SelectMenu
               compact
               ariaLabel="فیلتر نوع هزینه"
@@ -644,43 +678,33 @@ export default function ExpensesPage({
               ]}
               testId="expenses-filter-status"
             />
-            <input
-              type="search"
-              value={filterQuery}
-              onChange={(e) => setFilterQuery(e.target.value)}
-              placeholder="جستجو در عنوان، کد، فروشنده…"
-              aria-label="جستجوی هزینه"
-              data-testid="expenses-filter-query"
-            />
-            <input
-              type="text"
-              dir="ltr"
+            <PersianDatePicker
+              ariaLabel="از تاریخ"
               value={filterDateFrom}
-              onChange={(e) => setFilterDateFrom(e.target.value)}
-              placeholder="از تاریخ (1405-10-01)"
-              aria-label="از تاریخ"
-              data-testid="expenses-filter-date-from"
+              onChange={setFilterDateFrom}
+              placeholder="از تاریخ (شمسی)…"
+              testId="expenses-filter-date-from"
             />
-            <input
-              type="text"
-              dir="ltr"
+            <PersianDatePicker
+              ariaLabel="تا تاریخ"
               value={filterDateTo}
-              onChange={(e) => setFilterDateTo(e.target.value)}
-              placeholder="تا تاریخ (1405-10-30)"
-              aria-label="تا تاریخ"
-              data-testid="expenses-filter-date-to"
+              onChange={setFilterDateTo}
+              placeholder="تا تاریخ (شمسی)…"
+              testId="expenses-filter-date-to"
             />
           </div>
 
           {loading ? (
-            <p className="empty-inline" role="status">در حال بارگذاری هزینه‌ها…</p>
+            <div className="sn-state" role="status"><p>در حال بارگذاری هزینه‌ها…</p></div>
           ) : loadError ? (
-            <div className="empty-inline" role="alert">
+            <div className="sn-state error" role="alert">
               <p className="field-error">{loadError}</p>
-              <button type="button" className="secondary-button" onClick={loadExpenses}>تلاش مجدد</button>
+              <button type="button" className="sn-btn" onClick={loadExpenses}>تلاش مجدد</button>
             </div>
           ) : expenses.length === 0 ? (
-            <p className="empty-inline" data-testid="expenses-empty-state">هزینه‌ای با این فیلترها یافت نشد.</p>
+            <div className="sn-state" data-testid="expenses-empty-state">
+              <p>هزینه‌ای با این فیلترها ثبت یا یافت نشده است.</p>
+            </div>
           ) : (
             <>
               <div className="sales-history-list" data-testid="expenses-list">
@@ -730,14 +754,15 @@ export default function ExpensesPage({
               />
             </>
           )}
-        </div>
+        </article>
       </div>
 
       {/* Category Creation Modal (Manager Only) */}
       {catModalOpen && isManager && (
         <Modal title="ایجاد دسته‌بندی هزینه" small onClose={() => setCatModalOpen(false)}>
-          <form onSubmit={handleCreateCategory} className="sales-form-stack" noValidate>
-            <label className="field">
+          <form onSubmit={handleCreateCategory} className="sn-modal-form" noValidate>
+            <div className="sn-modal-body">
+              <label className="field">
               نام دسته‌بندی *
               <input
                 type="text"
@@ -763,7 +788,8 @@ export default function ExpensesPage({
               />
             </label>
             {catError && <p className="field-error" role="alert">{catError}</p>}
-            <div className="form-actions">
+            </div>
+            <div className="sn-modal-footer">
               <button type="submit" className="primary-button" disabled={catBusy} data-testid="expenses-cat-submit-btn">
                 {catBusy ? 'در حال ثبت…' : 'ذخیره دسته‌بندی'}
               </button>
@@ -834,10 +860,18 @@ export default function ExpensesPage({
                     مبلغ (تومان) *
                     <input type="text" dir="ltr" value={editAmount} onChange={(e) => setEditAmount(formatPriceEN(e.target.value))} data-testid="expense-edit-amount" />
                   </label>
-                  <label className="field">
-                    تاریخ *
-                    <input type="text" dir="ltr" value={editIncurredOn} onChange={(e) => setEditIncurredOn(e.target.value)} data-testid="expense-edit-date" />
-                  </label>
+                  <div className="field">
+                    <span>تاریخ *</span>
+                    <PersianDatePicker
+                      id="expense-edit-date-picker"
+                      value={editIncurredOn}
+                      onChange={setEditIncurredOn}
+                      placeholder="انتخاب تاریخ هزینه"
+                      ariaLabel="تاریخ ویرایش هزینه"
+                      clearable={false}
+                      testId="expense-edit-date"
+                    />
+                  </div>
                 </div>
                 <label className="field">
                   روش پرداخت

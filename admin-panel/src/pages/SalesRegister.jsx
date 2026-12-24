@@ -4,6 +4,7 @@ import CustomerCrmPanel from '../components/CustomerCrmPanel.jsx';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
+import PersianDatePicker from '../components/PersianDatePicker.jsx';
 import SelectMenu from '../components/SelectMenu.jsx';
 import { asset, formatPriceEN, formatTomanEN, normalize } from '../services/content.js';
 
@@ -748,6 +749,11 @@ export default function SalesRegister({
                 </div>
               </div>
 
+              {pagedMenu.length === 0 ? (
+                <div className="sn-state" role="status" data-testid="sales-menu-empty">
+                  <p>{menu.length === 0 ? 'هیچ محصولی در منو ثبت نشده است. ابتدا از بخش منو آیتم‌ها را اضافه کنید.' : 'محصولی با این جست‌وجو یا دسته‌بندی پیدا نشد.'}</p>
+                </div>
+              ) : (
               <div className="sales-menu-grid" data-testid="sales-menu-grid">
                 {pagedMenu.map((item) => {
                   const qty = cartQtyById[String(item.id)] || 0;
@@ -775,6 +781,7 @@ export default function SalesRegister({
                   );
                 })}
               </div>
+              )}
 
               <Pagination
                 page={menuPage}
@@ -874,6 +881,7 @@ export default function SalesRegister({
                       type="text"
                       inputMode="numeric"
                       dir="ltr"
+                      aria-label={`مبلغ پرداخت ${idx + 1} (تومان)`}
                       placeholder={idx === 0 && paymentRows.length === 1 ? `خالی = تسویه کامل (${formatTomanEN(pricing.finalPayable)})` : 'مبلغ به تومان'}
                       value={row.amount}
                       onChange={(e) => {
@@ -969,23 +977,21 @@ export default function SalesRegister({
             </div>
 
             <div className="sales-form-grid" style={{ marginBottom: '0.65rem' }}>
-              <input
-                type="text"
-                dir="ltr"
+              <PersianDatePicker
+                id="sales-history-date-from"
                 value={historyDateFrom}
-                onChange={(e) => setHistoryDateFrom(e.target.value)}
-                placeholder="از تاریخ (1405-10-01)"
-                aria-label="فیلتر تاریخ شروع خریدها"
-                data-testid="sales-history-date-from"
+                onChange={setHistoryDateFrom}
+                placeholder="از تاریخ"
+                ariaLabel="فیلتر تاریخ شروع خریدها"
+                testId="sales-history-date-from"
               />
-              <input
-                type="text"
-                dir="ltr"
+              <PersianDatePicker
+                id="sales-history-date-to"
                 value={historyDateTo}
-                onChange={(e) => setHistoryDateTo(e.target.value)}
-                placeholder="تا تاریخ (1405-10-30)"
-                aria-label="فیلتر تاریخ پایان خریدها"
-                data-testid="sales-history-date-to"
+                onChange={setHistoryDateTo}
+                placeholder="تا تاریخ"
+                ariaLabel="فیلتر تاریخ پایان خریدها"
+                testId="sales-history-date-to"
               />
             </div>
 

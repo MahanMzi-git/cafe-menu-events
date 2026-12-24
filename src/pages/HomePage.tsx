@@ -37,8 +37,30 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
       .filter((item): item is NonNullable<typeof item> => item !== undefined)
       .slice(0, 4);
   }, [menu.data, tab]);
+  const homeHeroTitle = site.data?.editorialBlocks['home-hero-title']?.text || 'خانه سینادیا؛ سینا و نادیا';
+  const homeHeroTagline = site.data?.editorialBlocks['home-hero-tagline']?.text || 'کافه، فرهنگ، رویدادها و گالری زیورآلات در مشهد';
+  const homeIntroTitle = site.data?.editorialBlocks['home-intro-title']?.text || 'پیوند کافه، فرهنگ و هنر در یک خانه';
+  const homeIntroCopy = site.data?.editorialBlocks['home-intro-copy']?.text || 'خانه سینادیا فضایی آرام و صمیمی است که فرهنگ کافه‌نشینی، حال‌وهوای کتاب و گفت‌وگو، برنامه‌های هنری و گالری زیورآلات سینادیا را در کنار هم جمع کرده است.';
+  const homeJewelryTitle = site.data?.editorialBlocks['home-jewelry-title']?.text || 'زیورآلات؛ بخشی اصیل از هویت هنری خانه';
+  const homeJewelryCopy = site.data?.editorialBlocks['home-jewelry-copy']?.text || 'در کنار فنجان قهوه و فضای فرهنگی کافه، مجموعه‌های منتخب گالری زیورآلات سینادیا را از نزدیک ببینید.';
+  const homeEventsEmpty = site.data?.editorialBlocks['home-events-empty']?.text || 'خانه سینادیا میزبان برنامه‌های فرهنگی، هنری و دورهمی‌های منتخب است. در حال حاضر رویداد زمان‌بندی‌شده‌ای ثبت نشده؛ برای اطلاع از برنامه‌ها یا هماهنگی رویداد می‌توانید با خانه تماس بگیرید.';
   const homeMessage = site.data?.editorialBlocks['home-message']?.text ?? '';
   const homeStory = site.data?.editorialBlocks['home-story']?.text ?? '';
+  const homeStoryQuote = site.data?.editorialBlocks['home-story-quote']?.text || '«برای کمی ماندن، همیشه جا هست.»';
+  const resolveMediaSrc = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('/assets/')) return assetUrl(trimmed);
+    if (trimmed.startsWith('/media/') || /^https?:\/\//i.test(trimmed)) return trimmed;
+    return '';
+  };
+  const homeHeroVideo = site.data?.editorialBlocks['home-hero-video']?.text || '/assets/cafe/media/cinadia-hero.mp4';
+  const homeHeroPoster = site.data?.editorialBlocks['home-hero-poster']?.text || '/assets/cafe/media/cinadia-poster.webp';
+  const homeHeroVideoCaption = site.data?.editorialBlocks['home-hero-video-caption']?.text || 'ویدیوی معرفی خانه سینادیا';
+  const homeStoryVideo = site.data?.editorialBlocks['home-story-video']?.text || '/assets/cafe/media/landingpage-video.mp4';
+  const homeStoryPoster = site.data?.editorialBlocks['home-story-poster']?.text || '/assets/cafe/media/cinadia-story-poster.webp';
+  const homeStoryVideoCaption = site.data?.editorialBlocks['home-story-video-caption']?.text || 'ویدیوی فضای خانه سینادیا';
+  const heroVideoMime = homeHeroVideo.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4';
+  const storyVideoMime = homeStoryVideo.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4';
   const featuredTabs: FeaturedTab[] = ['coffee', 'cold', 'tea'];
 
   function moveFeaturedTab(current: FeaturedTab, direction: 1 | -1) {
@@ -222,8 +244,8 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                   [&_video]:object-center max-[720px]:[&_video]:object-[58%_50%] [&.is-failed_video]:hidden
                   group-[.has-intro]/home:fixed group-[.has-intro]/home:z-[70] group-[.has-intro]/home:h-svh
                   group-[.has-intro]/home:w-screen
-                  ${videoFailed ? ' is-failed' : ''}`}><div className="hero-video-fallback absolute inset-0 z-0 bg-[linear-gradient(145deg,#4b2c1d,#20130f_72%)]" aria-hidden="true" /><video ref={videoRef} preload="metadata" poster={assetUrl('/assets/cafe/media/cinadia-poster.webp')} muted playsInline loop aria-label="ویدیوی معرفی خانه سینادیا" onError={handleVideoError} onPlay={handleVideoPlay}>
-                  <source src={assetUrl('/assets/cafe/media/cinadia-hero.mp4')} type="video/mp4" />
+                  ${videoFailed ? ' is-failed' : ''}`}><div className="hero-video-fallback absolute inset-0 z-0 bg-[linear-gradient(145deg,#4b2c1d,#20130f_72%)]" aria-hidden="true" /><video key={homeHeroVideo} ref={videoRef} preload="metadata" poster={resolveMediaSrc(homeHeroPoster)} muted playsInline loop aria-label={homeHeroVideoCaption} onError={handleVideoError} onPlay={handleVideoPlay}>
+                  <source src={resolveMediaSrc(homeHeroVideo)} type={heroVideoMime} />
                 </video></div>
               </div>
             </div>
@@ -242,9 +264,9 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                 justify-items-center gap-3 text-center text-cream opacity-100 [&>p]:m-0 [&>p]:max-w-[560px] [&>p]:text-[1.2rem]
                 max-[720px]:[&>p]:text-[1.05rem]">
                 <div ref={persianMessageRef} className="hero-message">
-                  <h1 id="hero-title">خانه سینادیا؛ سینا و نادیا</h1>
+                  <h1 id="hero-title">{homeHeroTitle}</h1>
                 </div>
-                <p className="hero-tagline">کافه، فرهنگ، رویدادها و گالری زیورآلات در مشهد</p>
+                <p className="hero-tagline">{homeHeroTagline}</p>
                 <div className="hero-actions m-0 flex flex-wrap justify-center gap-[.65rem] [&_.outline]:text-cream">
                   <Link className="button primary inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
                     py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
@@ -268,8 +290,8 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
         </section>
         <section className="section home-intro mx-auto max-w-[960px] px-4 text-center" aria-labelledby="home-intro-title">
           <p className="eyebrow">خانه سینادیا · مشهد</p>
-          <h2 id="home-intro-title">پیوند کافه، فرهنگ و هنر در یک خانه</h2>
-          <p className="home-intro-copy">خانه سینادیا فضایی آرام و صمیمی است که فرهنگ کافه‌نشینی، حال‌وهوای کتاب و گفت‌وگو، برنامه‌های هنری و گالری زیورآلات سینادیا را در کنار هم جمع کرده است.</p>
+          <h2 id="home-intro-title">{homeIntroTitle}</h2>
+          <p className="home-intro-copy">{homeIntroCopy}</p>
           <p className="home-intro-visit">
             <span>{siteAddress}</span>
             <span aria-hidden="true">·</span>
@@ -301,8 +323,8 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
           <section className="section home-jewelry-preview mx-auto max-w-[1160px] px-4" id="jewelry" aria-labelledby="home-jewelry-title">
             <div className="home-jewelry-header">
               <p className="eyebrow">گالری زیورآلات سینادیا</p>
-              <h2 id="home-jewelry-title">زیورآلات؛ بخشی اصیل از هویت هنری خانه</h2>
-              <p>در کنار فنجان قهوه و فضای فرهنگی کافه، مجموعه‌های منتخب گالری زیورآلات سینادیا را از نزدیک ببینید.</p>
+              <h2 id="home-jewelry-title">{homeJewelryTitle}</h2>
+              <p>{homeJewelryCopy}</p>
             </div>
             <div className="home-jewelry-grid">
               {jewelryPreview.map((category) => (
@@ -347,7 +369,7 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
               <Link className="text-link mt-auto underline underline-offset-[3px]" to={`${routes.home}?event=${encodeURIComponent(event.id)}#reserve`}>رزرو این برنامه ←</Link>
             </div>
           </article>)}</div> : <div className="home-events-empty">
-            <p className="events-empty" role="status">خانه سینادیا میزبان برنامه‌های فرهنگی، هنری و دورهمی‌های منتخب است. در حال حاضر رویداد زمان‌بندی‌شده‌ای ثبت نشده؛ برای اطلاع از برنامه‌ها یا هماهنگی رویداد می‌توانید با خانه تماس بگیرید.</p>
+            <p className="events-empty" role="status">{homeEventsEmpty}</p>
             <div className="home-events-empty-actions">
               <a href={sitePhoneHref}>تماس با خانه: <bdi>{sitePhone}</bdi></a>
             </div>
@@ -359,10 +381,10 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
           [&_blockquote]:py-4 [&_blockquote]:text-[1.4rem] max-[700px]:grid-cols-1 max-[700px]:gap-6 [&_h2]:m-0
           [&_h2]:font-display [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2]
           [&_h2]:text-balance" id="story">
-          <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video muted loop playsInline controls preload="none" aria-label="ویدیوی فضای خانه سینادیا" poster={assetUrl('/assets/cafe/media/cinadia-story-poster.webp')}>
-            <source src={assetUrl('/assets/cafe/media/landingpage-video.mp4')} type="video/mp4" />
+          <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video key={homeStoryVideo} muted loop playsInline controls preload="none" aria-label={homeStoryVideoCaption} poster={resolveMediaSrc(homeStoryPoster)}>
+            <source src={resolveMediaSrc(homeStoryVideo)} type={storyVideoMime} />
           </video><img className="story-frame" src={assetUrl('/assets/cafe/images/story-gold-frame.webp')} alt="" width="420" height="620" /></div>
-          <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>{homeMessage}</h2><p>{homeStory}</p><blockquote>«برای کمی ماندن، همیشه جا هست.»</blockquote></div>
+          <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>{homeMessage}</h2><p>{homeStory}</p><blockquote>{homeStoryQuote}</blockquote></div>
         </section>
         <Reservation eventList={eventList} />
       </main>
