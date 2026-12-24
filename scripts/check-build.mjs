@@ -28,7 +28,7 @@ for (const file of await files('src')) {
 }
 for (const asset of publicAssets) await check(path.join(output, 'assets', asset), 'Source media');
 
-for (const route of ['index', 'menu', 'events', 'events-curves', 'shop']) {
+for (const route of ['index', 'home', 'menu', 'events', 'events-curves', 'shop']) {
   const file = path.join(output, `${route}.html`);
   await check(file, 'Entry point');
   let html;
@@ -38,6 +38,8 @@ for (const route of ['index', 'menu', 'events', 'events-curves', 'shop']) {
     if (/^(?:https?:|data:|#|tel:|mailto:)/.test(url)) continue;
     const cleanUrl = url.split(/[?#]/)[0];
     if (!cleanUrl) continue;
+    const baseNoSlash = base.length > 1 ? base.slice(0, -1) : base;
+    if (cleanUrl === baseNoSlash) continue;
     if (cleanUrl.startsWith('/') && !cleanUrl.startsWith(base)) {
       missing.add(`${route}.html: URL outside deployment base: ${url}`);
       continue;
@@ -77,5 +79,5 @@ if (missing.size) {
   console.error([...missing].join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Verified 5 routes plus 3 nested aliases, ${publicAssets.size} unique source media assets, and ${references} file references for ${base}`);
+  console.log(`Verified 6 routes plus 3 nested aliases, ${publicAssets.size} unique source media assets, and ${references} file references for ${base}`);
 }

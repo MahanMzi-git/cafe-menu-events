@@ -35,7 +35,7 @@ describe('jewelry gallery navigation', () => {
     const nav = container.querySelector<HTMLElement>('#shop-mobile-nav')!;
     expect(toggle().getAttribute('aria-expanded')).toBe('true');
     expect([...nav.querySelectorAll('a')].map((link) => link.textContent)).toEqual([
-      'خانه', 'منو', 'رویدادها', 'گالری زیورآلات', 'داستان ما', 'رزرو میز'
+      'صفحه اصلی', 'منو', 'رویدادها', 'گالری زیورآلات', 'داستان ما', 'رزرو میز'
     ]);
 
     act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));

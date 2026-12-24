@@ -94,7 +94,7 @@ export function SiteHeader({ active = '', onGallerySearch, eventList }: { active
   }, [active, searchOpen]);
 
   return <header data-home={active === 'home'} data-over-hero={overHero} data-search={searchOpen} ref={headerRef} className={`site-header${gallery ? ' shop-header' : ''}`} id="top">
-    <Link className="brand flex min-w-0 items-center gap-[.55rem] no-underline" to={routes.home} aria-label="خانه سینادیا، صفحه اصلی">
+    <Link className="brand flex min-w-0 items-center gap-[.55rem] no-underline" to={routes.landing} aria-label="خانه سینادیا، صفحه ورود">
       <span className="brand-mark grid size-[2.2rem] place-items-center rounded-full bg-cream
         group-data-[home=true]/header:bg-transparent [&_img]:size-full [&_img]:object-contain" aria-hidden="true"><img src={assetUrl('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="28" height="28" /></span>
       <span className="brand-copy grid leading-none [&_strong]:text-[1.2rem] max-[700px]:[&_strong]:text-[1.05rem] [&_small]:mt-1
@@ -107,14 +107,14 @@ export function SiteHeader({ active = '', onGallerySearch, eventList }: { active
         [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]" type="button" aria-label={gallery ? 'رفتن به جست‌وجوی گالری' : 'جست‌وجو در سایت'} aria-controls={gallery ? 'shop-search' : 'site-search'} aria-expanded={onGallerySearch ? undefined : searchOpen} onClick={() => { if (onGallerySearch) onGallerySearch(); else setSearchOpen((open) => !open); setMenuOpen(false); }}><SearchIcon /></button>
       <Link className="icon-button grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-inherit
         no-underline hover:bg-sand focus-visible:bg-sand [&_svg]:size-[1.35rem] [&_svg]:fill-none
-        [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]" to={homeDestination} aria-label="رفتن به خانه"><HomeIcon /></Link>
+        [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]" to={homeDestination} aria-label="رفتن به صفحه اصلی"><HomeIcon /></Link>
       <button ref={menuToggleRef} className={`icon-button menu-button${gallery ? ' shop-menu-button' : ''} grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-transparent
         text-inherit no-underline hover:bg-sand focus-visible:bg-sand [&_svg]:size-[1.35rem] [&_svg]:fill-none
         [&_svg]:stroke-current [&_svg]:stroke-[1.5] [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round]`} type="button" aria-label={menuOpen ? 'بستن فهرست' : 'باز کردن فهرست'} aria-expanded={menuOpen} aria-controls={navId} onClick={() => { setMenuOpen((open) => !open); setSearchOpen(false); }}><span className="hamburger grid gap-[.3rem] [&_i]:block [&_i]:h-[2px] [&_i]:w-5 [&_i]:bg-current" aria-hidden="true"><i /><i /></span></button>
     </div>
     <nav id={navId} className={`main-nav${gallery ? ' shop-mobile-nav' : ''}${menuOpen ? ' is-open' : ''}`} aria-label="فهرست اصلی" aria-hidden={!menuOpen} inert={!menuOpen}
       onClick={(event) => { if ((event.target as HTMLElement).closest('a')) { setMenuOpen(false); if (gallery) menuToggleRef.current?.focus({ preventScroll: true }); } }}>
-      {gallery && <Link to={routes.home}>خانه</Link>}
+      <Link className={active === 'home' ? 'active' : ''} to={routes.home}>صفحه اصلی</Link>
       <Link className={active === 'menu' ? 'active' : ''} to={routes.menu}>منو</Link>
       <Link className={active === 'events' ? 'active' : ''} to={routes.events}>رویدادها</Link>
       <Link className={active === 'shop' ? 'active' : ''} to={routes.shop}>گالری زیورآلات</Link>
@@ -150,6 +150,7 @@ export function Footer() {
     <div className="site-footer-brand">
       <p>{settings?.name || 'خانه سینادیا'}؛ برای قهوه، گفت‌وگو و کمی ماندن.</p>
       <nav className="site-footer-nav" aria-label="لینک‌های فوتر">
+        <Link to={routes.home}>صفحه اصلی</Link>
         <Link to={routes.menu}>منوی کافه</Link>
         <Link to={routes.events}>رویدادها</Link>
         <Link to={routes.shop}>گالری زیورآلات</Link>

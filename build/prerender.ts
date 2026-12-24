@@ -4,6 +4,7 @@ import { createServer, type Plugin, type ResolvedConfig } from 'vite';
 
 const PRERENDER_ROUTES: Array<{ file: string; url: string }> = [
   { file: 'index.html', url: '/' },
+  { file: 'home.html', url: '/home.html' },
   { file: 'menu.html', url: '/menu.html' },
   { file: 'events.html', url: '/events.html' },
   { file: 'shop.html', url: '/shop.html' },

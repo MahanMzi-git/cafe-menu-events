@@ -151,7 +151,7 @@ export function ShopPage() {
       [&_address]:mt-4 [&_address]:max-w-[42ch] [&_address]:not-italic [&_address]:leading-[1.8] [&_a]:inline-flex
       [&_a]:min-h-11 [&_a]:items-center [&_a]:text-shop-paper [&_a]:underline max-[700px]:block max-[700px]:gap-8
       max-[700px]:py-8 max-[700px]:[&_a]:mt-4 max-[700px]:[&>div+div]:border-t
-      max-[700px]:[&>div+div]:border-shop-paper/50 max-[700px]:[&>div+div]:pt-4"><div><p lang="en" dir="ltr">SINADIA</p><p>خانه‌ای برای قهوه، هنر و زیورآلات</p><nav className="shop-footer-nav" aria-label="لینک‌های فوتر گالری"><Link to={routes.home}>خانهٔ سینادیا</Link><Link to={routes.menu}>منوی کافه</Link><Link to={routes.events}>رویدادها</Link></nav></div>
+      max-[700px]:[&>div+div]:border-shop-paper/50 max-[700px]:[&>div+div]:pt-4"><div><p lang="en" dir="ltr">SINADIA</p><p>خانه‌ای برای قهوه، هنر و زیورآلات</p><nav className="shop-footer-nav" aria-label="لینک‌های فوتر گالری"><Link to={routes.home}>صفحه اصلی</Link><Link to={routes.menu}>منوی کافه</Link><Link to={routes.events}>رویدادها</Link></nav></div>
       <div><h2>نشانی خانهٔ سینادیا</h2>
         {site.status === 'error' ? (
           <p role="alert">اطلاعات تماس از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>

@@ -1,6 +1,7 @@
 @import "tailwindcss" source(none);
 @source "./";
 @source "../index.html";
+@source "../home.html";
 @source "../menu.html";
 @source "../events.html";
 @source "../events-curves.html";

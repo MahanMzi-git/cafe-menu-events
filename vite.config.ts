@@ -25,7 +25,8 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       input: {
-        home: 'index.html',
+        landing: 'index.html',
+        home: 'home.html',
         menu: 'menu.html',
         events: 'events.html',
         eventsCurves: 'events-curves.html',

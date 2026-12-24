@@ -92,7 +92,7 @@ describe('events visual parity, D04 hiding, and category navigation', () => {
     mount('/events-curves.html#music', eligible);
     expect(container.querySelectorAll('.event-panel:not([hidden]) .event-card')).toHaveLength(1);
     expect(container.querySelector('#music #confirmed-music-night')?.textContent).toContain('شب موسیقی تاییدشده');
-    expect(container.querySelector('#music #confirmed-music-night a')?.getAttribute('href')).toBe('/index.html?event=confirmed-music-night#reserve');
+    expect(container.querySelector('#music #confirmed-music-night a')?.getAttribute('href')).toBe('/home.html?event=confirmed-music-night#reserve');
     expect(container.querySelector('#program-music')).toBeNull();
 
     act(() => container.querySelector<HTMLButtonElement>('button[aria-label="جست‌وجو در سایت"]')!.click());

@@ -1,5 +1,7 @@
 export const routes = {
-  home: "/index.html",
+  landing: "/",
+  landingAlias: "/index.html",
+  home: "/home.html",
   menu: "/menu.html",
   events: "/events.html",
   eventsAlias: "/events-curves.html",
@@ -7,6 +9,7 @@ export const routes = {
 } as const;
 
 export const legacyRoutePaths = [
+  routes.landingAlias,
   routes.home,
   routes.menu,
   routes.events,
