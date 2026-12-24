@@ -47,11 +47,11 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
   const homeMessage = site.data?.editorialBlocks['home-message']?.text ?? '';
   const homeStory = site.data?.editorialBlocks['home-story']?.text ?? '';
   const homeStoryQuote = site.data?.editorialBlocks['home-story-quote']?.text || '«برای کمی ماندن، همیشه جا هست.»';
-  const resolveMediaSrc = (raw: string) => {
+  const resolveMediaSrc = (raw: string, fallback: string) => {
     const trimmed = raw.trim();
     if (trimmed.startsWith('/assets/')) return assetUrl(trimmed);
     if (trimmed.startsWith('/media/') || /^https?:\/\//i.test(trimmed)) return trimmed;
-    return '';
+    return assetUrl(fallback);
   };
   const homeHeroVideo = site.data?.editorialBlocks['home-hero-video']?.text || '/assets/cafe/media/cinadia-hero.mp4';
   const homeHeroPoster = site.data?.editorialBlocks['home-hero-poster']?.text || '/assets/cafe/media/cinadia-poster.webp';
@@ -244,8 +244,8 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                   [&_video]:object-center max-[720px]:[&_video]:object-[58%_50%] [&.is-failed_video]:hidden
                   group-[.has-intro]/home:fixed group-[.has-intro]/home:z-[70] group-[.has-intro]/home:h-svh
                   group-[.has-intro]/home:w-screen
-                  ${videoFailed ? ' is-failed' : ''}`}><div className="hero-video-fallback absolute inset-0 z-0 bg-[linear-gradient(145deg,#4b2c1d,#20130f_72%)]" aria-hidden="true" /><video key={homeHeroVideo} ref={videoRef} preload="metadata" poster={resolveMediaSrc(homeHeroPoster)} muted playsInline loop aria-label={homeHeroVideoCaption} onError={handleVideoError} onPlay={handleVideoPlay}>
-                  <source src={resolveMediaSrc(homeHeroVideo)} type={heroVideoMime} />
+                  ${videoFailed ? ' is-failed' : ''}`}><div className="hero-video-fallback absolute inset-0 z-0 bg-[linear-gradient(145deg,#4b2c1d,#20130f_72%)]" aria-hidden="true" /><video key={homeHeroVideo} ref={videoRef} preload="metadata" poster={resolveMediaSrc(homeHeroPoster, '/assets/cafe/media/cinadia-poster.webp')} muted playsInline loop aria-label={homeHeroVideoCaption} onError={handleVideoError} onPlay={handleVideoPlay}>
+                  <source src={resolveMediaSrc(homeHeroVideo, '/assets/cafe/media/cinadia-hero.mp4')} type={heroVideoMime} />
                 </video></div>
               </div>
             </div>
@@ -381,8 +381,8 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
           [&_blockquote]:py-4 [&_blockquote]:text-[1.4rem] max-[700px]:grid-cols-1 max-[700px]:gap-6 [&_h2]:m-0
           [&_h2]:font-display [&_h2]:text-[clamp(2.1rem,4.5vw,4rem)] [&_h2]:font-normal [&_h2]:leading-[1.2]
           [&_h2]:text-balance" id="story">
-          <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video key={homeStoryVideo} muted loop playsInline controls preload="none" aria-label={homeStoryVideoCaption} poster={resolveMediaSrc(homeStoryPoster)}>
-            <source src={resolveMediaSrc(homeStoryVideo)} type={storyVideoMime} />
+          <div className="story-media [&_video]:block [&_video]:aspect-[5/7] [&_video]:w-full [&_video]:rounded-xl [&_video]:object-cover"><video key={homeStoryVideo} muted loop playsInline controls preload="none" aria-label={homeStoryVideoCaption} poster={resolveMediaSrc(homeStoryPoster, '/assets/cafe/media/cinadia-story-poster.webp')}>
+            <source src={resolveMediaSrc(homeStoryVideo, '/assets/cafe/media/landingpage-video.mp4')} type={storyVideoMime} />
           </video><img className="story-frame" src={assetUrl('/assets/cafe/images/story-gold-frame.webp')} alt="" width="420" height="620" /></div>
           <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">داستان ما</p><h2>{homeMessage}</h2><p>{homeStory}</p><blockquote>{homeStoryQuote}</blockquote></div>
         </section>

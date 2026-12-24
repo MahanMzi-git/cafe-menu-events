@@ -581,7 +581,13 @@ class ManagementAPITests(TestCase):
         self.assertEqual(del_forced.status_code, 200)
 
         # Path boundary & traversal rejection on media library delete
-        for bad_path in ("uploads/", "../outside.mp4", "uploads/../outside.mp4", "uploads/bad\x00.mp4"):
+        for bad_path in (
+            "uploads/",
+            "../outside.mp4",
+            "uploads/../outside.mp4",
+            "uploads/bad\x00.mp4",
+            "/assets/cafe/media/cinadia-hero.mp4",
+        ):
             bad_del = client.delete(
                 "/api/v1/manage/media/library/",
                 {"storage_path": bad_path},
@@ -589,6 +595,67 @@ class ManagementAPITests(TestCase):
                 HTTP_X_CSRFTOKEN=csrf,
             )
             self.assertEqual(bad_del.status_code, 400)
+
+        # Unauthenticated client cannot delete even with force=true
+        anon_del = APIClient().delete(
+            "/api/v1/manage/media/library/?storage_path=uploads/videos/any.mp4&force=true"
+        )
+        self.assertIn(anon_del.status_code, (401, 403))
+
+        # Symlink inside MEDIA_ROOT/uploads pointing outside must neither be listed nor deleted
+        import os
+        import tempfile
+        from pathlib import Path
+        from django.conf import settings as django_settings
+
+        uploads_dir = Path(django_settings.MEDIA_ROOT) / "uploads" / "videos"
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as ext_file:
+            ext_file.write(b"\x00\x00\x00\x18ftypisom")
+            ext_path = Path(ext_file.name)
+        link_path = uploads_dir / "escape_link.mp4"
+        try:
+            try:
+                os.symlink(ext_path, link_path)
+            except OSError:
+                link_path = None
+            if link_path is not None:
+                lib_with_link = client.get("/api/v1/manage/media/library/?type=video")
+                self.assertEqual(lib_with_link.status_code, 200)
+                listed_paths = [a["storage_path"] for a in lib_with_link.json()["assets"]]
+                self.assertNotIn("uploads/videos/escape_link.mp4", listed_paths)
+
+                del_link = client.delete(
+                    "/api/v1/manage/media/library/?storage_path=uploads/videos/escape_link.mp4&force=true",
+                    HTTP_X_CSRFTOKEN=csrf,
+                )
+                self.assertEqual(del_link.status_code, 400)
+                self.assertTrue(ext_path.exists())
+        finally:
+            if link_path is not None and link_path.is_symlink():
+                link_path.unlink()
+            if ext_path.exists():
+                ext_path.unlink()
+
+        # Failed publish must NOT overwrite published content or discard pending draft
+        draft_guard = client.patch(
+            "/api/v1/manage/editorial-blocks/home-hero-title/",
+            {"mode": "draft", "text": "پیش‌نویس محافظت‌شده"},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(draft_guard.status_code, 200)
+        bad_pub = client.patch(
+            "/api/v1/manage/editorial-blocks/home-hero-title/",
+            {"mode": "publish", "title": ""},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(bad_pub.status_code, 400)
+        after_bad_pub = client.get("/api/v1/manage/editorial-blocks/home-hero-title/").json()
+        self.assertTrue(after_bad_pub["has_draft"])
+        self.assertEqual(after_bad_pub["draft_text"], "پیش‌نویس محافظت‌شده")
+        self.assertEqual(after_bad_pub["text"], "پیش‌نویس تیتر جدید هیرو")
 
         # Ordinary staff can read site settings, but cannot mutate them (SEC-02)
         self.assertEqual(client.get("/api/v1/manage/site-settings/").status_code, 200)

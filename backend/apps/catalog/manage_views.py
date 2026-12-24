@@ -1082,6 +1082,18 @@ class ManageEditorialBlockDetailView(StaffManagementAPIView):
             raise Http404("Editorial block not found.")
         return Response(self._serialize_with_draft(block_key))
 
+    @staticmethod
+    def _get_or_create_locked_block(block_key: str, *, defaults: dict[str, str]) -> EditorialBlock:
+        try:
+            with transaction.atomic():
+                obj, _ = EditorialBlock.objects.select_for_update().get_or_create(
+                    block_key=block_key,
+                    defaults=defaults,
+                )
+                return obj
+        except IntegrityError:
+            return EditorialBlock.objects.select_for_update().get(block_key=block_key)
+
     def patch(self, request, block_key: str):
         if block_key.startswith("draft:"):
             raise Http404("Editorial block not found.")
@@ -1104,8 +1116,8 @@ class ManageEditorialBlockDetailView(StaffManagementAPIView):
             if mode == "draft":
                 base_title = existing.title if existing else default_spec["title"]
                 base_text = existing.text if existing else default_spec["text"]
-                draft_obj, _ = EditorialBlock.objects.select_for_update().get_or_create(
-                    block_key=draft_key,
+                draft_obj = self._get_or_create_locked_block(
+                    draft_key,
                     defaults={"title": base_title, "text": base_text},
                 )
                 serializer = ManageEditorialBlockSerializer(draft_obj, data=request.data, partial=True)
@@ -1117,8 +1129,8 @@ class ManageEditorialBlockDetailView(StaffManagementAPIView):
 
             # mode == "publish": update published block and clear any pending draft
             if existing is None:
-                block, _ = EditorialBlock.objects.select_for_update().get_or_create(
-                    block_key=block_key,
+                block = self._get_or_create_locked_block(
+                    block_key,
                     defaults={
                         "title": default_spec["title"],
                         "text": default_spec["text"],

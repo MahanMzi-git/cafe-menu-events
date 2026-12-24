@@ -21,7 +21,6 @@ from .media_upload import (
 from .models import EditorialBlock, EventSchedule, GalleryCollection, MenuItem
 
 DEFAULT_MAX_VIDEO_UPLOAD_BYTES = 25 * 1024 * 1024  # 25 MB
-DEFAULT_MAX_VIDEO_DURATION_SECONDS = 120
 
 
 @dataclass(frozen=True)
@@ -275,14 +274,22 @@ def list_media_library_assets() -> list[dict[str, object]]:
     usage_map = _collect_media_usages()
     assets: list[dict[str, object]] = []
 
-    media_root = Path(settings.MEDIA_ROOT)
-    uploads_dir = media_root / "uploads"
+    media_root = Path(settings.MEDIA_ROOT).resolve()
+    uploads_dir = (media_root / "uploads").resolve()
     if uploads_dir.exists() and uploads_dir.is_dir():
         video_exts = {".mp4", ".m4v", ".webm"}
         image_exts = {".jpg", ".jpeg", ".png", ".webp"}
         discovered: list[tuple[float, dict[str, object]]] = []
         for file_path in uploads_dir.rglob("*"):
-            if not file_path.is_file():
+            if file_path.is_symlink():
+                continue
+            try:
+                resolved_path = file_path.resolve(strict=True)
+            except OSError:
+                continue
+            if resolved_path == uploads_dir or not resolved_path.is_relative_to(uploads_dir):
+                continue
+            if not resolved_path.is_file():
                 continue
             ext = file_path.suffix.lower()
             if ext in video_exts:
@@ -340,7 +347,10 @@ def delete_uploaded_media_asset(storage_path: str, *, force: bool = False) -> di
 
     media_root = Path(settings.MEDIA_ROOT).resolve()
     uploads_root = (media_root / "uploads").resolve()
-    target = (media_root / clean).resolve()
+    raw_target = media_root / clean
+    if raw_target.is_symlink():
+        raise MediaValidationError("Invalid media path.")
+    target = raw_target.resolve()
     if target == uploads_root or not target.is_relative_to(uploads_root):
         raise MediaValidationError("Invalid media path.")
     if not target.exists() or not target.is_file():

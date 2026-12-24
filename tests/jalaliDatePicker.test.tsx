@@ -146,8 +146,16 @@ describe('Jalali date conversion & serialization', () => {
     container.remove();
   });
 
-  it('returns valid Asia/Tehran ISO date and validates Jalali leap-year Esfand 30 in expenses', () => {
+  it('returns valid Asia/Tehran ISO date across UTC midnight boundary and validates Jalali leap-year Esfand 30', () => {
     expect(getTodayIsoLocal()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    // At 2026-03-20T22:00:00Z, UTC is still 2026-03-20, but Asia/Tehran (+03:30) is already 2026-03-21 (1405-01-01)
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-03-20T22:00:00Z'));
+      expect(getTodayIsoLocal()).toBe('2026-03-21');
+    } finally {
+      vi.useRealTimers();
+    }
     expect(isValidExpenseDateInput('1403-12-30')).toBe(true);
     expect(isValidExpenseDateInput('1404-12-30')).toBe(false);
     expect(isValidExpenseDateInput('1405-12-30')).toBe(false);

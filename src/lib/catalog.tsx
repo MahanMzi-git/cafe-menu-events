@@ -183,11 +183,21 @@ export function CatalogProvider({
       }
     };
     const onMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent) return;
       if (!isAllowedOrigin(event.origin)) return;
       const msg = event.data;
       if (!msg || typeof msg !== 'object') return;
-      if (msg.type === 'SINADIA_CMS_PREVIEW' && msg.editorialBlocks && typeof msg.editorialBlocks === 'object') {
-        setPreviewBlocks(msg.editorialBlocks as EditorialBlocks);
+      if (msg.type === 'SINADIA_CMS_PREVIEW' && msg.editorialBlocks && typeof msg.editorialBlocks === 'object' && !Array.isArray(msg.editorialBlocks)) {
+        const sanitized: EditorialBlocks = {};
+        for (const [key, val] of Object.entries(msg.editorialBlocks as Record<string, unknown>)) {
+          if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+          if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+          const record = val as Record<string, unknown>;
+          const title = typeof record.title === 'string' ? record.title : '';
+          const text = typeof record.text === 'string' ? record.text : '';
+          sanitized[key] = { title, text };
+        }
+        setPreviewBlocks(sanitized);
       } else if (msg.type === 'SINADIA_CMS_PREVIEW_CLEAR') {
         setPreviewBlocks(null);
       }
