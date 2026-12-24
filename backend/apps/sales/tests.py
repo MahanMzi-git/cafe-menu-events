@@ -2183,6 +2183,57 @@ class SalesFoundationAPITests(TestCase):
         )
         self.assertEqual(no_csrf.status_code, 403)
 
+    def test_pr_a1_zero_payable_100_percent_discount_settlement(self):
+        """100%-discounted zero-payable purchases succeed cleanly under explicit settlement modes with 0 payment rows."""
+        mgr_client = APIClient()
+        mgr_client.force_authenticate(user=self.manager)
+        camp_res = mgr_client.post(
+            "/api/v1/manage/sales/campaigns/",
+            {
+                "name": "کمپین ۱۰۰٪ رایگان تست",
+                "scope": "purchase",
+                "discount_type": "percentage",
+                "percentage": 100,
+                "is_active": False,
+            },
+            format="json",
+        )
+        self.assertEqual(camp_res.status_code, 201)
+        cid = camp_res.data["campaign"]["id"]
+        preview = mgr_client.post("/api/v1/manage/sales/campaigns/preview/", {"campaign_id": cid}, format="json")
+        self.assertEqual(preview.status_code, 200)
+        act = mgr_client.patch(
+            f"/api/v1/manage/sales/campaigns/{cid}/",
+            {"is_active": True, "preview_token": preview.data["preview"]["preview_token"]},
+            format="json",
+        )
+        self.assertEqual(act.status_code, 200)
+
+        for mode in ("cash", "unpaid"):
+            res = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": cid,
+                    "settlement_mode": mode,
+                },
+                format="json",
+            )
+            self.assertEqual(res.status_code, 201, res.data)
+            purchase = res.data["purchase"]
+            self.assertEqual(purchase["final_payable_toman"], 0)
+            self.assertEqual(purchase["paid_amount_toman"], 0)
+            self.assertEqual(purchase["remaining_balance_toman"], 0)
+            self.assertEqual(purchase["financial_status"], "paid")
+            self.assertEqual(len(purchase["payments"]), 0)
+            # Zero-paid purchase must reject phantom refunds
+            refund_res = mgr_client.post(
+                f"/api/v1/manage/sales/purchases/{purchase['id']}/refund/",
+                {"amount_toman": 1000, "method": "cash", "reason": "phantom refund check"},
+                format="json",
+            )
+            self.assertEqual(refund_res.status_code, 400)
+
 
 class SalesConcurrencyIdempotencyTests(TransactionTestCase):
     """Genuine multi-threaded PostgreSQL concurrency tests for F-01 idempotency safety."""

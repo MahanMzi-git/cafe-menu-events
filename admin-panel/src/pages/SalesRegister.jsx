@@ -344,10 +344,6 @@ export default function SalesRegister({
     setCart((prev) => prev.map((r) => (r.menu_item_id === id ? { ...r, discount_percent: pct } : r)));
   }
 
-  function fillExactPayment() {
-    setPaymentRows([{ id: 'p1', method: paymentRows[0]?.method || 'pos_terminal', amount: formatPriceEN(pricing.finalPayable) }]);
-  }
-
   function addPaymentRow() {
     const rem = Math.max(0, pricing.finalPayable - enteredPaymentTotal);
     setPaymentRows((prev) => [
