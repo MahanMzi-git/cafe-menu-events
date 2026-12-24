@@ -89,7 +89,7 @@ export function ShopPage() {
           [&>div]:items-center [&>div]:gap-8 [&>div]:border-t [&>div]:border-linen [&>div]:pt-8 [&_img]:max-h-[420px]
           [&_img]:w-full [&_img]:object-cover [&_h2]:font-body [&_h2]:text-[3rem] max-[700px]:[&>div]:grid-cols-1
           [&_h2]:m-0 [&_h2]:font-normal [&_h2]:leading-[1.2] [&_h2]:text-balance" id="collection" aria-labelledby="collection-title">
-          <Link to={`${routes.shop}?audience=${audience}#categories`}>← همهٔ دسته‌بندی‌ها</Link>
+          <Link to={`${routes.shop}?audience=${audience}#categories`}>→ همهٔ دسته‌بندی‌ها</Link>
           <div><img src={assetUrl(current.image)} alt={current.alt} width={current.width} height={current.height} style={{ objectPosition: current.position }} />
             <div><p className="eyebrow mt-0 mb-[.6rem] text-[1.1rem] tracking-[.05em] text-red">مجموعهٔ {audience === 'men' ? 'مردانه' : 'زنانه'}</p><h2 id="collection-title">{current.title}</h2>
               <p>برای مشاهدهٔ مدل‌ها، اطلاع از موجودی و جزئیات این مجموعه، با گالری سینادیا در ارتباط باشید.</p>
@@ -156,7 +156,7 @@ export function ShopPage() {
         {site.status === 'error' ? (
           <p role="alert">اطلاعات تماس از سرور دریافت نشد. <button className="underline cursor-pointer border-0 bg-transparent p-0 text-inherit" type="button" onClick={site.retry}>تلاش مجدد</button></p>
         ) : (
-          <>{galleryAddress && <address>{galleryAddress}</address>}{phoneHref && phoneLabel && <a href={phoneHref}>{phoneLabel}</a>}</>
+          <>{galleryAddress && <address>{galleryAddress}</address>}<div className="site-footer-contact">{phoneHref && phoneLabel && <a href={phoneHref}><bdi>{phoneLabel}</bdi></a>}{instagramUrl && <a href={instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری ↗</a>}</div></>
         )}
       </div>
     </footer>

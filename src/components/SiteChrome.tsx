@@ -160,7 +160,7 @@ export function Footer() {
     ) : settings ? (
       <>
         <address className="max-w-[42ch] not-italic">{settings.address}</address>
-        <div className="site-footer-contact">{settings.phone && <a href={settings.phoneHref}><bdi>{settings.phone}</bdi></a>}{settings.instagramUrl && <a href={settings.instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری</a>}</div>
+        <div className="site-footer-contact">{settings.phone && <a href={settings.phoneHref}><bdi>{settings.phone}</bdi></a>}{settings.instagramUrl && <a href={settings.instagramUrl} target="_blank" rel="noreferrer">اینستاگرام گالری ↗</a>}</div>
       </>
     ) : null}
   </footer>;
