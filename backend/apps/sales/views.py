@@ -449,12 +449,20 @@ class PurchaseListCreateView(SalesManagementAPIView):
         if customer_id.isdigit():
             qs = qs.filter(customer_id=int(customer_id))
         if q:
-            qs = qs.filter(
+            q_filter = (
                 Q(receipt_code__icontains=q)
                 | Q(customer_name_snapshot__icontains=q)
                 | Q(customer_phone_snapshot__icontains=q)
+                | Q(customer__name__icontains=q)
+                | Q(customer__phone__icontains=q)
                 | Q(note__icontains=q)
             )
+            norm_q = normalize_phone(q)
+            if norm_q:
+                q_filter |= Q(customer__normalized_phone__icontains=norm_q) | Q(
+                    customer_phone_snapshot__icontains=norm_q
+                )
+            qs = qs.filter(q_filter)
         if parsed_from is not None:
             start_dt = datetime.combine(parsed_from, time.min, tzinfo=BUSINESS_TIME_ZONE)
             qs = qs.filter(created_at__gte=start_dt)
@@ -530,6 +538,44 @@ class PurchaseListCreateView(SalesManagementAPIView):
                     for m in MenuItem.objects.select_related("category").filter(pk__in=menu_ids)
                 }
 
+                # SYS-P2-04: Reject unavailable items by default; allow only with explicit manager override.
+                unavailable_items = []
+                seen_unavail = set()
+                for entry in data["items"]:
+                    m_obj = menu_map.get(entry["menu_item_id"])
+                    if m_obj is not None and not m_obj.is_available and m_obj.pk not in seen_unavail:
+                        seen_unavail.add(m_obj.pk)
+                        unavailable_items.append(m_obj)
+
+                allow_unavailable_override = bool(data.get("allow_unavailable_override", False))
+                unavailable_override_meta = None
+                if unavailable_items:
+                    names_str = "، ".join(m.name for m in unavailable_items)
+                    if not allow_unavailable_override:
+                        transaction.set_rollback(True)
+                        return Response(
+                            {
+                                "detail": (
+                                    f"محصول ناموجود است و امکان ثبت فروش عادی آن وجود ندارد: {names_str}. "
+                                    "در صورت ضرورت، مدیر می‌تواند با تأیید صریح ثبت کند."
+                                ),
+                                "code": "unavailable_items",
+                                "unavailable_item_ids": [m.pk for m in unavailable_items],
+                            },
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                    if not is_sales_manager(request.user):
+                        transaction.set_rollback(True)
+                        return Response(
+                            {"detail": "فقط مدیر مجاز به ثبت فروش استثنایی برای محصولات ناموجود است."},
+                            status=status.HTTP_403_FORBIDDEN,
+                        )
+                    unavailable_override_meta = {
+                        "confirmed_by": request.user.username,
+                        "item_ids": [m.pk for m in unavailable_items],
+                        "item_names": [m.name for m in unavailable_items],
+                    }
+
                 try:
                     pricing = compute_purchase_pricing(
                         items_input=data["items"],
@@ -600,6 +646,10 @@ class PurchaseListCreateView(SalesManagementAPIView):
 
                 is_anonymous = customer is None
 
+                discount_details_payload = dict(pricing.discount_details or {})
+                if unavailable_override_meta is not None:
+                    discount_details_payload["unavailable_override"] = unavailable_override_meta
+
                 p_num = next_purchase_number()
                 purchase = Purchase.objects.create(
                     purchase_number=p_num,
@@ -616,7 +666,7 @@ class PurchaseListCreateView(SalesManagementAPIView):
                     total_discount_toman=pricing.total_discount_toman,
                     final_payable_toman=pricing.final_payable_toman,
                     remaining_balance_toman=pricing.final_payable_toman,
-                    discount_details=pricing.discount_details,
+                    discount_details=discount_details_payload,
                     campaign_snapshot=serialize_campaign_snapshot(campaign),
                     idempotency_key=idem_key,
                     idempotency_payload_hash=payload_hash,
@@ -672,11 +722,16 @@ class PurchaseListCreateView(SalesManagementAPIView):
                     actor=request.user,
                 )
 
+                audit_reason = "ثبت اولیه فاکتور خرید"
+                if unavailable_override_meta is not None:
+                    override_names = "، ".join(unavailable_override_meta["item_names"])
+                    audit_reason = f"ثبت اولیه فاکتور خرید (تأیید استثنایی مدیر برای محصول ناموجود: {override_names})"
+
                 PurchaseAuditLog.objects.create(
                     purchase=purchase,
                     action=PurchaseAuditLog.Action.CREATED,
                     revision_number=1,
-                    reason="ثبت اولیه فاکتور خرید",
+                    reason=audit_reason,
                     before_snapshot={},
                     after_snapshot=build_purchase_snapshot(purchase),
                     amount_delta_toman=purchase.final_payable_toman,

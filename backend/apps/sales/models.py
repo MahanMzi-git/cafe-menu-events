@@ -175,6 +175,7 @@ class Purchase(models.Model):
         POS_TERMINAL = "pos_terminal", "کارت‌خوان"
         CARD_TO_CARD = "card_to_card", "کارت‌به‌کارت"
         MIXED = "mixed", "ترکیبی"
+        COMPLEMENTARY = "complementary", "تخفیف ۱۰۰٪"
 
     purchase_number = models.PositiveIntegerField(unique=True)
     receipt_code = models.CharField(max_length=32, unique=True, db_index=True)

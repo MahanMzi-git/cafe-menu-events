@@ -3110,3 +3110,122 @@ class PurchaseVoidAPITests(TestCase):
         self.assertEqual(report["sales"]["refunds_and_cancellations"]["voided_toman"], 240_000)
         self.assertEqual(report["top_products"][0]["quantity_sold"], 2)
         self.assertEqual(paid_p["financial_status"], "paid")
+
+
+class PurchaseSearchAvailabilityZeroPayableTests(TestCase):
+    """PR-A4 / SYS-P2-06C, SYS-P2-04, SYS-P2-05: History search, unavailable override RBAC, and zero-payable."""
+
+    def setUp(self):
+        self.staff = User.objects.create_user(username="a4_staff", password="p", is_staff=True)
+        self.manager = User.objects.create_user(username="a4_mgr", password="p", is_staff=True)
+        perm = Permission.objects.get(codename="manage_sales_financials")
+        self.manager.user_permissions.add(perm)
+
+        self.cat = MenuCategory.objects.create(name="دسر", position=1)
+        self.avail_item = MenuItem.objects.create(
+            category=self.cat, name="کیک شکلاتی", price_toman=150_000, position=1, is_available=True
+        )
+        self.unavail_item = MenuItem.objects.create(
+            category=self.cat, name="تیرامیسو تمام‌شده", price_toman=200_000, position=2, is_available=False
+        )
+        self.staff_client = APIClient()
+        self.staff_client.force_authenticate(user=self.staff)
+        self.manager_client = APIClient()
+        self.manager_client.force_authenticate(user=self.manager)
+
+    def test_unavailable_item_blocked_by_default_and_requires_manager_override(self):
+        # Default request without override -> 400
+        res_400 = self.staff_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": [{"menu_item_id": self.unavail_item.pk, "quantity": 1}],
+                "settlement_mode": "pos_terminal",
+            },
+            format="json",
+        )
+        self.assertEqual(res_400.status_code, 400)
+        self.assertEqual(res_400.data.get("code"), "unavailable_items")
+        self.assertEqual(Purchase.objects.count(), 0)
+
+        # Non-manager staff attempting override -> 403
+        res_403 = self.staff_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": [{"menu_item_id": self.unavail_item.pk, "quantity": 1}],
+                "settlement_mode": "pos_terminal",
+                "allow_unavailable_override": True,
+            },
+            format="json",
+        )
+        self.assertEqual(res_403.status_code, 403)
+        self.assertEqual(Purchase.objects.count(), 0)
+
+        # Manager with explicit override -> 201 + audit trail
+        res_201 = self.manager_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": [{"menu_item_id": self.unavail_item.pk, "quantity": 1}],
+                "settlement_mode": "pos_terminal",
+                "allow_unavailable_override": True,
+            },
+            format="json",
+        )
+        self.assertEqual(res_201.status_code, 201, res_201.data)
+        p = res_201.data["purchase"]
+        self.assertEqual(p["discount_details"]["unavailable_override"]["confirmed_by"], "a4_mgr")
+        self.assertIn(self.unavail_item.pk, p["discount_details"]["unavailable_override"]["item_ids"])
+        audit = PurchaseAuditLog.objects.get(purchase_id=p["id"], action=PurchaseAuditLog.Action.CREATED)
+        self.assertIn("ناموجود", audit.reason)
+        self.assertIn("تیرامیسو تمام‌شده", audit.reason)
+
+    def test_zero_payable_purchase_uses_complementary_summary_with_zero_payments(self):
+        res = self.staff_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": [{"menu_item_id": self.avail_item.pk, "quantity": 1, "discount_percent": 100}],
+                "settlement_mode": "pos_terminal",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        p = res.data["purchase"]
+        self.assertEqual(p["final_payable_toman"], 0)
+        self.assertEqual(p["financial_status"], Purchase.FinancialStatus.PAID)
+        self.assertEqual(p["payment_method_summary"], Purchase.PaymentSummary.COMPLEMENTARY)
+        self.assertEqual(len(p["payments"]), 0)
+        self.assertEqual(PurchasePayment.objects.filter(purchase_id=p["id"]).count(), 0)
+
+    def test_sales_history_search_by_receipt_name_and_phone(self):
+        r1 = self.staff_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "سارا رضایی",
+                "customer_phone": "09152223344",
+                "items": [{"menu_item_id": self.avail_item.pk, "quantity": 1}],
+                "settlement_mode": "cash",
+            },
+            format="json",
+        )
+        r2 = self.staff_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مهدی کریمی",
+                "customer_phone": "09159998877",
+                "items": [{"menu_item_id": self.avail_item.pk, "quantity": 1}],
+                "settlement_mode": "pos_terminal",
+            },
+            format="json",
+        )
+        code1 = r1.data["purchase"]["receipt_code"]
+
+        by_code = self.staff_client.get(f"/api/v1/manage/sales/purchases/?q={code1}")
+        self.assertEqual(len(by_code.data["purchases"]), 1)
+        self.assertEqual(by_code.data["purchases"][0]["receipt_code"], code1)
+
+        by_name = self.staff_client.get("/api/v1/manage/sales/purchases/?q=سارا")
+        self.assertEqual(len(by_name.data["purchases"]), 1)
+        self.assertEqual(by_name.data["purchases"][0]["customer_name_snapshot"], "سارا رضایی")
+
+        by_phone = self.staff_client.get("/api/v1/manage/sales/purchases/?q=9998877")
+        self.assertEqual(len(by_phone.data["purchases"]), 1)
+        self.assertEqual(by_phone.data["purchases"][0]["id"], r2.data["purchase"]["id"])

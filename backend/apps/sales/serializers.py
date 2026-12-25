@@ -296,6 +296,7 @@ class PurchaseCreateSerializer(serializers.Serializer):
         allow_null=True,
         default=None,
     )
+    allow_unavailable_override = serializers.BooleanField(required=False, default=False)
     items = PurchaseItemInputSerializer(many=True, allow_empty=False)
     payments = PaymentEntryInputSerializer(many=True, required=False, default=list)
 

@@ -595,4 +595,84 @@ describe('PR08 Simple Sales & Customer Foundation (Restaurant Workflow Removed)'
       items: [{ menu_item_id: 1, quantity: 2, discount_percent: 0 }],
     });
   });
+
+  it('PR-A4: blocks unavailable items for staff, requires manager override checkbox, and supports history search', async () => {
+    const menuWithUnavail = [
+      ...SAMPLE_MENU,
+      { id: 3, name: 'تیرامیسو ناموجود', price: 220000, category: 1, available: false, image: '' },
+    ];
+    const createSalesPurchase = vi.fn().mockResolvedValue({
+      purchase: {
+        id: 99,
+        receipt_code: 'SIN-000099',
+        financial_status: 'paid',
+        payment_method_summary: 'complementary',
+        final_payable_toman: 0,
+        paid_amount_toman: 0,
+        remaining_balance_toman: 0,
+        items: [],
+        payments: [],
+        audit_logs: [],
+      },
+    });
+    const listSalesPurchases = vi.fn().mockResolvedValue({
+      purchases: [],
+      summary: { successful_purchase_count: 0, net_sales_toman: 0, average_purchase_toman: 0 },
+      pagination: { page: 1, page_size: 8, total_filtered: 0, total_pages: 1 },
+    });
+    const apiClient = {
+      listSalesPurchases,
+      listDiscountCampaigns: vi.fn().mockResolvedValue({ campaigns: [] }),
+      getSalesCustomerMetrics: vi.fn().mockResolvedValue({ customers: [], summary: {}, pagination: {} }),
+      getLoyaltySettings: vi.fn().mockResolvedValue({ loyalty_settings: { threshold_purchases: 5, inactive_customer_days: 60 } }),
+      createSalesPurchase,
+    };
+
+    const host = renderEl(
+      <SalesRegister
+        menu={menuWithUnavail}
+        categories={SAMPLE_CATS}
+        apiClient={apiClient}
+        liveMode={true}
+        currentUser={{ username: 'mgr', is_manager: true, is_superuser: false }}
+        onNotify={vi.fn()}
+      />
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(host.querySelector('[data-testid="sales-unavailable-badge-3"]')?.textContent).toContain('ناموجود');
+
+    // Add unavailable item as manager -> warning box appears, submit blocked until checkbox checked
+    act(() => {
+      (host.querySelector('[data-testid="sales-menu-item-3"]') as HTMLButtonElement).click();
+    });
+    expect(host.querySelector('[data-testid="sales-unavailable-override-box"]')).not.toBeNull();
+    await act(async () => {
+      (host.querySelector('[data-testid="sales-submit-purchase"]') as HTMLButtonElement).click();
+    });
+    expect(createSalesPurchase).not.toHaveBeenCalled();
+
+    // Check override checkbox and submit -> sends allow_unavailable_override: true
+    act(() => {
+      (host.querySelector('[data-testid="sales-unavailable-override-checkbox"]') as HTMLInputElement).click();
+    });
+    await act(async () => {
+      (host.querySelector('[data-testid="sales-submit-purchase"]') as HTMLButtonElement).click();
+    });
+    expect(createSalesPurchase).toHaveBeenCalledTimes(1);
+    expect(createSalesPurchase.mock.calls[0][0].allow_unavailable_override).toBe(true);
+
+    // History search input triggers listSalesPurchases with q
+    const searchInput = host.querySelector('[data-testid="sales-history-search"]') as HTMLInputElement;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    await act(async () => {
+      setter?.call(searchInput, 'SIN-000099');
+      searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+      await Promise.resolve();
+    });
+    expect(listSalesPurchases.mock.calls.some((call) => call[0]?.q === 'SIN-000099')).toBe(true);
+  });
 });

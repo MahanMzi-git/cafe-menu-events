@@ -48,6 +48,7 @@ PURCHASE_PAYMENT_FILTER_CHOICES = {
     Purchase.PaymentSummary.CARD_TO_CARD,
     Purchase.PaymentSummary.MIXED,
     Purchase.PaymentSummary.UNPAID,
+    Purchase.PaymentSummary.COMPLEMENTARY,
 }
 
 EXPENSE_SCOPE_CHOICES = {
@@ -576,6 +577,7 @@ def get_report_filter_options() -> dict:
             {"value": Purchase.PaymentSummary.CARD_TO_CARD, "label": "کارت‌به‌کارت"},
             {"value": Purchase.PaymentSummary.MIXED, "label": "ترکیبی"},
             {"value": Purchase.PaymentSummary.UNPAID, "label": "پرداخت‌نشده"},
+            {"value": Purchase.PaymentSummary.COMPLEMENTARY, "label": "تخفیف ۱۰۰٪"},
         ],
         "expense_scopes": [
             {"value": "all", "label": "همه هزینه‌ها (کافه و رویداد)"},

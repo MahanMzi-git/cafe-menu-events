@@ -108,6 +108,7 @@ def compute_purchase_payload_hash(data: dict) -> str:
         "purchase_discount_percent": int(data.get("purchase_discount_percent") or 0),
         "campaign_id": data.get("campaign_id"),
         "settlement_mode": data.get("settlement_mode") or None,
+        "allow_unavailable_override": bool(data.get("allow_unavailable_override", False)),
         "items": [
             {
                 "menu_item_id": int(it["menu_item_id"]),
@@ -801,7 +802,11 @@ def recalculate_purchase_financials(purchase: Purchase) -> None:
 
     methods = {p.method for p in payments}
     if not methods:
-        method_summary = Purchase.PaymentSummary.UNPAID
+        method_summary = (
+            Purchase.PaymentSummary.COMPLEMENTARY
+            if purchase.final_payable_toman == 0
+            else Purchase.PaymentSummary.UNPAID
+        )
     elif len(methods) == 1:
         method_summary = next(iter(methods))
     else:
