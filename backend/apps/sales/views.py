@@ -511,6 +511,66 @@ class PurchaseListCreateView(SalesManagementAPIView):
                             status=status.HTTP_200_OK,
                         )
 
+                campaign = None
+                if data.get("campaign_id"):
+                    campaign = get_object_or_404(
+                        DiscountCampaign.objects.prefetch_related(
+                            "included_items",
+                            "included_categories",
+                            "excluded_items",
+                            "excluded_categories",
+                        ),
+                        pk=data["campaign_id"],
+                    )
+
+                menu_ids = {item["menu_item_id"] for item in data["items"]}
+                menu_map = {
+                    m.pk: m
+                    for m in MenuItem.objects.select_related("category").filter(pk__in=menu_ids)
+                }
+
+                try:
+                    pricing = compute_purchase_pricing(
+                        items_input=data["items"],
+                        menu_map=menu_map,
+                        purchase_discount_percent=data.get("purchase_discount_percent", 0),
+                        campaign=campaign,
+                    )
+                except FinancialRuleError as exc:
+                    transaction.set_rollback(True)
+                    return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+                settlement_mode = data.get("settlement_mode")
+                if settlement_mode in (
+                    PurchasePayment.Method.CASH,
+                    PurchasePayment.Method.POS_TERMINAL,
+                    PurchasePayment.Method.CARD_TO_CARD,
+                ):
+                    payments_in = (
+                        [
+                            {
+                                "method": settlement_mode,
+                                "amount_toman": pricing.final_payable_toman,
+                                "note": "",
+                            }
+                        ]
+                        if pricing.final_payable_toman > 0
+                        else []
+                    )
+                elif settlement_mode == "unpaid":
+                    payments_in = []
+                else:
+                    payments_in = data.get("payments") or []
+
+                total_initial_payment = sum(int(p["amount_toman"]) for p in payments_in)
+                if total_initial_payment > pricing.final_payable_toman:
+                    transaction.set_rollback(True)
+                    return Response(
+                        {"detail": "مجموع مبالغ پرداختی نمی‌تواند بیشتر از مبلغ قابل پرداخت باشد."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
+                # Resolve or create customer ONLY after all pricing, campaign, and payment validations succeed (AUD-001).
                 customer = None
                 cust_name = (data.get("customer_name") or "").strip()
                 cust_phone = (data.get("customer_phone") or "").strip()
@@ -538,63 +598,6 @@ class PurchaseListCreateView(SalesManagementAPIView):
                     customer = Customer.objects.create(name=cust_name, phone="")
 
                 is_anonymous = customer is None
-
-                campaign = None
-                if data.get("campaign_id"):
-                    campaign = get_object_or_404(
-                        DiscountCampaign.objects.prefetch_related(
-                            "included_items",
-                            "included_categories",
-                            "excluded_items",
-                            "excluded_categories",
-                        ),
-                        pk=data["campaign_id"],
-                    )
-
-                menu_ids = {item["menu_item_id"] for item in data["items"]}
-                menu_map = {
-                    m.pk: m
-                    for m in MenuItem.objects.select_related("category").filter(pk__in=menu_ids)
-                }
-
-                try:
-                    pricing = compute_purchase_pricing(
-                        items_input=data["items"],
-                        menu_map=menu_map,
-                        purchase_discount_percent=data.get("purchase_discount_percent", 0),
-                        campaign=campaign,
-                    )
-                except FinancialRuleError as exc:
-                    return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-
-                settlement_mode = data.get("settlement_mode")
-                if settlement_mode in (
-                    PurchasePayment.Method.CASH,
-                    PurchasePayment.Method.POS_TERMINAL,
-                    PurchasePayment.Method.CARD_TO_CARD,
-                ):
-                    payments_in = (
-                        [
-                            {
-                                "method": settlement_mode,
-                                "amount_toman": pricing.final_payable_toman,
-                                "note": "",
-                            }
-                        ]
-                        if pricing.final_payable_toman > 0
-                        else []
-                    )
-                elif settlement_mode == "unpaid":
-                    payments_in = []
-                else:
-                    payments_in = data.get("payments") or []
-
-                total_initial_payment = sum(int(p["amount_toman"]) for p in payments_in)
-                if total_initial_payment > pricing.final_payable_toman:
-                    return Response(
-                        {"detail": "مجموع مبالغ پرداختی نمی‌تواند بیشتر از مبلغ قابل پرداخت باشد."},
-                        status=status.HTTP_400_BAD_REQUEST,
-                    )
 
                 p_num = next_purchase_number()
                 purchase = Purchase.objects.create(

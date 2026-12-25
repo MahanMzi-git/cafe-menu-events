@@ -2234,6 +2234,191 @@ class SalesFoundationAPITests(TestCase):
             )
             self.assertEqual(refund_res.status_code, 400)
 
+    def test_aud001_rejected_purchase_never_commits_customer_or_partial_records(self):
+        """AUD-001: Rejected purchase requests (400/404) must never leak orphaned or duplicate Customer rows."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.sales.models import LoyaltyLedger, PurchaseAuditLog
+
+        inactive_camp = DiscountCampaign.objects.create(
+            name="کمپین غیرفعال AUD001",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=15,
+            is_active=False,
+        )
+        expired_camp = DiscountCampaign.objects.create(
+            name="کمپین منقضی AUD001",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=10,
+            is_active=True,
+            ends_at=timezone.now() - timedelta(days=1),
+        )
+        non_stack_camp = DiscountCampaign.objects.create(
+            name="کمپین غیرتجمیعی AUD001",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=10,
+            stackable=False,
+            is_active=True,
+        )
+
+        def snapshot_counts():
+            return (
+                Customer.objects.count(),
+                Purchase.objects.count(),
+                PurchasePayment.objects.count(),
+                LoyaltyLedger.objects.count(),
+                PurchaseAuditLog.objects.count(),
+            )
+
+        base_counts = snapshot_counts()
+
+        # 6.1 New phone customer + overpayment -> 400, zero writes committed
+        r1 = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مشتری تلفن اضافه پرداخت",
+                "customer_phone": "09158887766",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "payments": [{"method": "cash", "amount_toman": 999999}],
+            },
+            format="json",
+        )
+        self.assertEqual(r1.status_code, 400)
+        self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.2 Name-only customer + overpayment -> 400, zero writes committed
+        r2 = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مشتری فقط نام اضافه پرداخت",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "payments": [{"method": "pos_terminal", "amount_toman": 999999}],
+            },
+            format="json",
+        )
+        self.assertEqual(r2.status_code, 400)
+        self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.3 Inactive campaign repeated twice (both phone and name-only) -> 400, zero customers / zero duplicates
+        for _ in range(2):
+            r3a = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "customer_name": "مشتری کمپین غیرفعال",
+                    "customer_phone": "09157776655",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": inactive_camp.pk,
+                    "settlement_mode": "cash",
+                },
+                format="json",
+            )
+            self.assertEqual(r3a.status_code, 400)
+            r3b = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "customer_name": "مشتری نام‌دار تکراری AUD001",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": inactive_camp.pk,
+                    "settlement_mode": "cash",
+                },
+                format="json",
+            )
+            self.assertEqual(r3b.status_code, 400)
+        self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.4 Expired campaign + non-stackable conflict + nonexistent campaign
+        for bad_payload, expected_code in [
+            (
+                {
+                    "customer_name": "مشتری منقضی",
+                    "customer_phone": "09156665544",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": expired_camp.pk,
+                    "settlement_mode": "cash",
+                },
+                400,
+            ),
+            (
+                {
+                    "customer_name": "مشتری غیرتجمیعی",
+                    "customer_phone": "09155554433",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "purchase_discount_percent": 5,
+                    "campaign_id": non_stack_camp.pk,
+                    "settlement_mode": "cash",
+                },
+                400,
+            ),
+            (
+                {
+                    "customer_name": "مشتری کمپین ناموجود",
+                    "customer_phone": "09154443322",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": 999999,
+                    "settlement_mode": "cash",
+                },
+                404,
+            ),
+        ]:
+            res = self.client.post("/api/v1/manage/sales/purchases/", bad_payload, format="json")
+            self.assertEqual(res.status_code, expected_code)
+            self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.5 Negative payment, contradictory settlement + payments, empty payments
+        for bad_pay in [
+            {
+                "customer_name": "مشتری منفی",
+                "customer_phone": "09153332211",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "payments": [{"method": "cash", "amount_toman": -5000}],
+            },
+            {
+                "customer_name": "مشتری متناقض",
+                "customer_phone": "09152221100",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "settlement_mode": "cash",
+                "payments": [{"method": "cash", "amount_toman": 10000}],
+            },
+            {
+                "customer_name": "مشتری مبهم",
+                "customer_phone": "09151110099",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "payments": [],
+            },
+        ]:
+            res = self.client.post("/api/v1/manage/sales/purchases/", bad_pay, format="json")
+            self.assertEqual(res.status_code, 400)
+            self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.6 Valid purchases still work cleanly for new phone, name-only, and existing customer
+        ok_phone = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مشتری معتبر تلفن",
+                "customer_phone": "09158887766",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "settlement_mode": "cash",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_phone.status_code, 201, ok_phone.data)
+        self.assertEqual(Customer.objects.filter(normalized_phone="09158887766").count(), 1)
+
+        ok_name = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مشتری معتبر فقط نام",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "settlement_mode": "pos_terminal",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_name.status_code, 201, ok_name.data)
+        self.assertEqual(Customer.objects.filter(name="مشتری معتبر فقط نام").count(), 1)
+
 
 class SalesConcurrencyIdempotencyTests(TransactionTestCase):
     """Genuine multi-threaded PostgreSQL concurrency tests for F-01 idempotency safety."""
@@ -2717,3 +2902,50 @@ class SalesConcurrencyIdempotencyTests(TransactionTestCase):
             ).status_code,
             400,
         )
+
+    def test_aud001_concurrent_rejected_purchases_leave_zero_customers(self):
+        """AUD-001 (PG concurrency): 5 simultaneous rejected purchases with new customers commit zero rows."""
+        from concurrent.futures import ThreadPoolExecutor
+        from django.db import close_old_connections
+
+        inactive = DiscountCampaign.objects.create(
+            name="کمپین همزمان غیرفعال AUD001",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=15,
+            is_active=False,
+        )
+        before_customers = Customer.objects.count()
+        before_purchases = Purchase.objects.count()
+        barrier = threading.Barrier(5)
+
+        def worker(idx: int):
+            close_old_connections()
+            cli = APIClient()
+            cli.force_authenticate(user=self.staff)
+            barrier.wait(timeout=10)
+            payload = (
+                {
+                    "customer_name": f"مشتری همزمان {idx}",
+                    "customer_phone": f"0915900000{idx}",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "payments": [{"method": "cash", "amount_toman": 999999}],
+                }
+                if idx % 2 == 0
+                else {
+                    "customer_name": "مشتری همزمان تکراری",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": inactive.pk,
+                    "settlement_mode": "cash",
+                }
+            )
+            res = cli.post("/api/v1/manage/sales/purchases/", payload, format="json")
+            close_old_connections()
+            return res.status_code
+
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            statuses = list(ex.map(worker, range(5)))
+
+        self.assertEqual(statuses, [400, 400, 400, 400, 400])
+        self.assertEqual(Customer.objects.count(), before_customers)
+        self.assertEqual(Purchase.objects.count(), before_purchases)
