@@ -30,6 +30,8 @@ export function ShopPage() {
   const instagramUrl = site.data?.settings?.instagramUrl ?? '';
   const phoneHref = site.data?.settings?.phoneHref ?? '';
   const phoneLabel = site.data?.settings?.phone ?? '';
+  const shopHeroEyebrow = site.data?.editorialBlocks['shop-hero-eyebrow']?.text || 'زیبایی ماندگار، با امضای سینادیا';
+  const shopHeroCopy = site.data?.editorialBlocks['shop-hero-copy']?.text || 'طراحی‌های منحصربه‌فرد سینادیا.\nبرای درخشیدن در مهم‌ترین لحظات زندگی شما.';
   const galleryStory = site.data?.editorialBlocks['gallery-story']?.text ?? '';
 
   useEffect(() => {
@@ -55,7 +57,7 @@ export function ShopPage() {
     <main id="main">
       <section className="shop-hero">
         <img className="shop-botanical" src={assetUrl('/assets/jewelry/hero-botanical.webp')} alt="" width="144" height="360" />
-        <div className="shop-hero-copy"><p className="eyebrow">زیبایی ماندگار، با امضای سینادیا</p><h1>جواهراتی<br /><span>با الهام از لحظه‌های خاص</span></h1><p>طراحی‌های منحصربه‌فرد سینادیا.<br />برای درخشیدن در مهم‌ترین لحظات زندگی شما.</p><a className="shop-hero-action" href="#categories">مشاهدهٔ فروشگاه ←</a></div>
+        <div className="shop-hero-copy"><p className="eyebrow">{shopHeroEyebrow}</p><h1>جواهراتی<br /><span>با الهام از لحظه‌های خاص</span></h1><p style={{ whiteSpace: 'pre-line' }}>{shopHeroCopy}</p><a className="shop-hero-action" href="#categories">مشاهدهٔ فروشگاه ←</a></div>
         <div className="shop-hero-image"><img src={assetUrl('/assets/jewelry/sapphire-hero.webp')} alt="آویز و انگشتر با نگین آبی روی پارچهٔ شامپاینی" width="551" height="251" fetchPriority="high" /></div>
       </section>
       <section className="shop-content mx-auto max-w-[1160px] px-4 py-16 [&_.section-heading]:block [&_.section-heading]:text-center

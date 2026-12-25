@@ -473,6 +473,190 @@ class ManagementAPITests(TestCase):
             405,
         )
 
+        # Allowlisted website editorial block can be initialized via PATCH without migrations
+        patch_allowlisted = client.patch(
+            "/api/v1/manage/editorial-blocks/home-hero-tagline/",
+            {"text": "کافه، فرهنگ و گالری زیورآلات در مشهد"},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(patch_allowlisted.status_code, 200)
+        self.assertEqual(patch_allowlisted.json()["block_key"], "home-hero-tagline")
+        self.assertEqual(patch_allowlisted.json()["text"], "کافه، فرهنگ و گالری زیورآلات در مشهد")
+
+        # Unknown non-allowlisted editorial block key still returns 404
+        patch_unknown = client.patch(
+            "/api/v1/manage/editorial-blocks/not-in-allowlist-key/",
+            {"text": "باید رد شود"},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(patch_unknown.status_code, 404)
+
+        # Real server-persisted Draft/Publish workflow: draft does NOT leak to public API
+        draft_resp = client.patch(
+            "/api/v1/manage/editorial-blocks/home-hero-title/",
+            {"mode": "draft", "text": "پیش‌نویس تیتر جدید هیرو"},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(draft_resp.status_code, 200)
+        self.assertTrue(draft_resp.json()["has_draft"])
+        self.assertEqual(draft_resp.json()["draft_text"], "پیش‌نویس تیتر جدید هیرو")
+
+        pub_before = client.get("/api/v1/public/site/").json()
+        self.assertNotIn("draft:home-hero-title", pub_before["editorial_blocks"])
+        self.assertNotEqual(
+            pub_before["editorial_blocks"].get("home-hero-title", {}).get("text"),
+            "پیش‌نویس تیتر جدید هیرو",
+        )
+
+        # Publish promotes draft to public API and clears draft flag
+        pub_resp = client.patch(
+            "/api/v1/manage/editorial-blocks/home-hero-title/",
+            {"mode": "publish"},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(pub_resp.status_code, 200)
+        self.assertFalse(pub_resp.json()["has_draft"])
+        self.assertEqual(pub_resp.json()["text"], "پیش‌نویس تیتر جدید هیرو")
+        pub_after = client.get("/api/v1/public/site/").json()
+        self.assertEqual(pub_after["editorial_blocks"]["home-hero-title"]["text"], "پیش‌نویس تیتر جدید هیرو")
+
+        # Video upload + Media Library + safe deletion reference check
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        spoofed_video = SimpleUploadedFile("fake.mp4", b"NOT_A_REAL_VIDEO_HEADER", content_type="video/mp4")
+        bad_vid = client.post(
+            "/api/v1/manage/media/video-upload/",
+            {"file": spoofed_video},
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(bad_vid.status_code, 400)
+
+        valid_mp4 = SimpleUploadedFile(
+            "hero-test.mp4",
+            b"\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2mp41",
+            content_type="video/mp4",
+        )
+        ok_vid = client.post(
+            "/api/v1/manage/media/video-upload/",
+            {"file": valid_mp4},
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(ok_vid.status_code, 201)
+        vid_data = ok_vid.json()
+        self.assertEqual(vid_data["media_type"], "video")
+
+        # Assign video to home-hero-video and verify library reports usage & blocks unforced delete
+        assign_resp = client.patch(
+            "/api/v1/manage/editorial-blocks/home-hero-video/",
+            {"mode": "publish", "text": vid_data["url"]},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(assign_resp.status_code, 200)
+
+        lib_resp = client.get("/api/v1/manage/media/library/?type=video")
+        self.assertEqual(lib_resp.status_code, 200)
+        uploaded_entry = next(
+            (a for a in lib_resp.json()["assets"] if a["storage_path"] == vid_data["storage_path"]),
+            None,
+        )
+        self.assertIsNotNone(uploaded_entry)
+        self.assertTrue(len(uploaded_entry["usages"]) >= 1)
+
+        del_conflict = client.delete(
+            f"/api/v1/manage/media/library/?storage_path={vid_data['storage_path']}",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(del_conflict.status_code, 409)
+        self.assertTrue(del_conflict.json()["in_use"])
+
+        del_forced = client.delete(
+            f"/api/v1/manage/media/library/?storage_path={vid_data['storage_path']}&force=true",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(del_forced.status_code, 200)
+
+        # Path boundary & traversal rejection on media library delete
+        for bad_path in (
+            "uploads/",
+            "../outside.mp4",
+            "uploads/../outside.mp4",
+            "uploads/bad\x00.mp4",
+            "/assets/cafe/media/cinadia-hero.mp4",
+        ):
+            bad_del = client.delete(
+                "/api/v1/manage/media/library/",
+                {"storage_path": bad_path},
+                format="json",
+                HTTP_X_CSRFTOKEN=csrf,
+            )
+            self.assertEqual(bad_del.status_code, 400)
+
+        # Unauthenticated client cannot delete even with force=true
+        anon_del = APIClient().delete(
+            "/api/v1/manage/media/library/?storage_path=uploads/videos/any.mp4&force=true"
+        )
+        self.assertIn(anon_del.status_code, (401, 403))
+
+        # Symlink inside MEDIA_ROOT/uploads pointing outside must neither be listed nor deleted
+        import os
+        import tempfile
+        from pathlib import Path
+        from django.conf import settings as django_settings
+
+        uploads_dir = Path(django_settings.MEDIA_ROOT) / "uploads" / "videos"
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as ext_file:
+            ext_file.write(b"\x00\x00\x00\x18ftypisom")
+            ext_path = Path(ext_file.name)
+        link_path = uploads_dir / "escape_link.mp4"
+        try:
+            try:
+                os.symlink(ext_path, link_path)
+            except OSError:
+                link_path = None
+            if link_path is not None:
+                lib_with_link = client.get("/api/v1/manage/media/library/?type=video")
+                self.assertEqual(lib_with_link.status_code, 200)
+                listed_paths = [a["storage_path"] for a in lib_with_link.json()["assets"]]
+                self.assertNotIn("uploads/videos/escape_link.mp4", listed_paths)
+
+                del_link = client.delete(
+                    "/api/v1/manage/media/library/?storage_path=uploads/videos/escape_link.mp4&force=true",
+                    HTTP_X_CSRFTOKEN=csrf,
+                )
+                self.assertEqual(del_link.status_code, 400)
+                self.assertTrue(ext_path.exists())
+        finally:
+            if link_path is not None and link_path.is_symlink():
+                link_path.unlink()
+            if ext_path.exists():
+                ext_path.unlink()
+
+        # Failed publish must NOT overwrite published content or discard pending draft
+        draft_guard = client.patch(
+            "/api/v1/manage/editorial-blocks/home-hero-title/",
+            {"mode": "draft", "text": "پیش‌نویس محافظت‌شده"},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(draft_guard.status_code, 200)
+        bad_pub = client.patch(
+            "/api/v1/manage/editorial-blocks/home-hero-title/",
+            {"mode": "publish", "title": ""},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf,
+        )
+        self.assertEqual(bad_pub.status_code, 400)
+        after_bad_pub = client.get("/api/v1/manage/editorial-blocks/home-hero-title/").json()
+        self.assertTrue(after_bad_pub["has_draft"])
+        self.assertEqual(after_bad_pub["draft_text"], "پیش‌نویس محافظت‌شده")
+        self.assertEqual(after_bad_pub["text"], "پیش‌نویس تیتر جدید هیرو")
+
         # Ordinary staff can read site settings, but cannot mutate them (SEC-02)
         self.assertEqual(client.get("/api/v1/manage/site-settings/").status_code, 200)
         self.assertEqual(

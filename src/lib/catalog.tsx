@@ -166,6 +166,50 @@ export function CatalogProvider({
   const [siteState, setSiteState] = useState<SliceInternal<PublicSitePayload>>(() =>
     createInitialSlice(mode, STATIC_SITE_PAYLOAD),
   );
+  const [previewBlocks, setPreviewBlocks] = useState<EditorialBlocks | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.parent === window) return;
+    const isCurrentLocalDev =
+      window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+    const isAllowedOrigin = (origin: string) => {
+      if (origin === window.location.origin) return true;
+      if (!isCurrentLocalDev) return false;
+      try {
+        const parsed = new URL(origin);
+        return parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost';
+      } catch {
+        return false;
+      }
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent) return;
+      if (!isAllowedOrigin(event.origin)) return;
+      const msg = event.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'SINADIA_CMS_PREVIEW' && msg.editorialBlocks && typeof msg.editorialBlocks === 'object' && !Array.isArray(msg.editorialBlocks)) {
+        const sanitized: EditorialBlocks = {};
+        for (const [key, val] of Object.entries(msg.editorialBlocks as Record<string, unknown>)) {
+          if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+          if (!val || typeof val !== 'object' || Array.isArray(val)) continue;
+          const record = val as Record<string, unknown>;
+          const title = typeof record.title === 'string' ? record.title : '';
+          const text = typeof record.text === 'string' ? record.text : '';
+          sanitized[key] = { title, text };
+        }
+        setPreviewBlocks(sanitized);
+      } else if (msg.type === 'SINADIA_CMS_PREVIEW_CLEAR') {
+        setPreviewBlocks(null);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    try {
+      window.parent.postMessage({ type: 'SINADIA_CMS_PREVIEW_READY' }, '*');
+    } catch {
+      // Ignore cross-origin parent handshake errors
+    }
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   const controllersRef = useRef<Partial<Record<PublicApiResource, AbortController>>>({});
 
@@ -245,6 +289,22 @@ export function CatalogProvider({
     };
   }, [mode, loadResource]);
 
+  const mergedSiteState = useMemo<SliceInternal<PublicSitePayload>>(() => {
+    if (!previewBlocks) return siteState;
+    const baseData = siteState.data ?? STATIC_SITE_PAYLOAD;
+    return {
+      status: 'ready',
+      error: null,
+      data: {
+        ...baseData,
+        editorialBlocks: {
+          ...baseData.editorialBlocks,
+          ...previewBlocks,
+        },
+      },
+    };
+  }, [siteState, previewBlocks]);
+
   const value = useMemo<CatalogContextValue>(
     () => ({
       mode,
@@ -252,9 +312,9 @@ export function CatalogProvider({
       menu: { ...menuState, retry: () => loadResource('menu') },
       events: { ...eventsState, retry: () => loadResource('events') },
       gallery: { ...galleryState, retry: () => loadResource('gallery') },
-      site: { ...siteState, retry: () => loadResource('site') },
+      site: { ...mergedSiteState, retry: () => loadResource('site') },
     }),
-    [mode, apiBaseUrl, menuState, eventsState, galleryState, siteState, loadResource],
+    [mode, apiBaseUrl, menuState, eventsState, galleryState, mergedSiteState, loadResource],
   );
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;

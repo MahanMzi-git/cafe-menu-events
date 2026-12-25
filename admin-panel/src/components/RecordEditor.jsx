@@ -2,6 +2,7 @@ import { useLanguage } from "../i18n/index.js";
 import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal.jsx';
 import Icon from './Icon.jsx';
+import PersianDatePicker from './PersianDatePicker.jsx';
 import SelectMenu from './SelectMenu.jsx';
 import { asset, digits, formatPriceEN, normalize } from '../services/content.js';
 const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
@@ -289,11 +290,7 @@ export default function RecordEditor({
             dir: 'ltr'
           })}<div className="field"><span>{t("تکرار")}</span><SelectMenu name="recurrence" ariaLabel={t("تکرار")} value={form.recurrence || 'once'} onChange={v => set('recurrence', v)} options={[{ value: 'once', label: t("یک‌باره") }, { value: 'weekly', label: t("هفتگی") }]} /></div></>}{!isLiveMode && field('dateLabel', t("برچسب تاریخ"), {
             wide: true
-          })}{(!isLiveMode || !item) && field('date', t("تاریخ دقیق، در صورت تأیید"), {
-            type: 'date',
-            dir: 'ltr',
-            wide: true
-          })}<p className="full-field field-help">{isLiveMode ? t("تقویم اصلی شمسی (Asia/Tehran) است. برای رویدادهای قدیمی بدون تاریخ تأییدشده، انتشار عمومی مسدود است.") : t("برچسب‌های فعلی سال ندارند. تاریخ دقیق در این پیش‌نمایش اختیاری است.")}</p></>}
+          })}{(!isLiveMode || !item) && <div className="field full-field"><span>{t("تاریخ دقیق، در صورت تأیید")}</span><PersianDatePicker id="record-event-date" value={form.date || ''} onChange={v => set('date', v)} placeholder={t("انتخاب تاریخ رویداد")} ariaLabel={t("تاریخ دقیق، در صورت تأیید")} />{errors.date && <small className="field-error">{t(errors.date)}</small>}</div>}<p className="full-field field-help">{isLiveMode ? t("تقویم اصلی شمسی (Asia/Tehran) است. برای رویدادهای قدیمی بدون تاریخ تأییدشده، انتشار عمومی مسدود است.") : t("برچسب‌های فعلی سال ندارند. تاریخ دقیق در این پیش‌نمایش اختیاری است.")}</p></>}
     {type === 'collections' && <>{field('title', t("عنوان مجموعه"), {
             wide: true
           })}<div className="field full-field"><span>{t("مخاطب مجموعه")}</span><SelectMenu ariaLabel={t("مخاطب مجموعه")} value={form.audience} onChange={v => set('audience', v)} options={[{ value: 'women', label: t("زنانه") }, { value: 'men', label: t("مردانه") }]} /></div></>}

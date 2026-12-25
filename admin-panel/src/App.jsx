@@ -22,6 +22,7 @@ import './styles/sales.css';
 import './styles/design-system.css';
 import './styles/reports.css';
 import './styles/access.css';
+import './styles/cms-editor.css';
 import { asset, nav, normalize, statusLabel } from './services/content.js';
 import {
   AdminApiError,
@@ -56,6 +57,20 @@ export default function App() {
   const [page, go] = useRoute();
   const [modal, setModal] = useState(null);
   const [toast, setToast] = useState('');
+  const [cmsDirty, setCmsDirty] = useState(false);
+  const [pendingNavTarget, setPendingNavTarget] = useState(null);
+
+  const requestGo = useCallback(
+    (targetId) => {
+      const targetPage = String(targetId || '').split('?')[0];
+      if (page === 'content' && cmsDirty && targetPage !== 'content') {
+        setPendingNavTarget((prev) => (prev === null ? targetId : prev));
+        return;
+      }
+      go(targetId);
+    },
+    [page, cmsDirty, go]
+  );
 
   // Mode A starts immediately with static seed.json and issues zero API calls.
   // Mode B starts empty, checks staff session, and never silently falls back to seed.json.
@@ -369,14 +384,20 @@ export default function App() {
     }
 
     if (!liveMode) {
-      setData(d => ({
-        ...d,
-        [type]: item ? d[type].map(x => x.id === item.id ? record : x) : [...d[type], {
-          ...record,
-          id: `${type}-${crypto.randomUUID()}`,
-          sortOrder: d[type].length
-        }]
-      }));
+      setData(d => {
+        const list = d[type] || [];
+        const exists = item && list.some(x => x.id === item.id);
+        return {
+          ...d,
+          [type]: exists
+            ? list.map(x => x.id === item.id ? record : x)
+            : [...list, {
+                ...record,
+                id: item?.id || `${type}-${crypto.randomUUID()}`,
+                sortOrder: list.length
+              }]
+        };
+      });
       setModal(null);
       notify(item ? 'تغییرات در پیش‌نمایش ذخیره شد.' : 'مورد جدید به پیش‌نمایش اضافه شد.');
       return;
@@ -536,7 +557,8 @@ export default function App() {
     <div className={page === 'collections' ? 'gallery-theme' : page === 'menu' ? 'menu-theme' : undefined}>
       <Shell
         page={page}
-        go={go}
+        go={requestGo}
+        onNavigate={requestGo}
         data={data}
         openRecord={details}
         authUser={authUser}
@@ -635,7 +657,30 @@ export default function App() {
                 isLiveMode={liveMode}
               />
             )}
-            {page === 'content' && <Content items={data.content} edit={edit} />}
+            {page === 'content' && (
+              <Content
+                items={data.content}
+                edit={edit}
+                apiClient={apiClient}
+                liveMode={liveMode}
+                onDirtyChange={setCmsDirty}
+                onReloadData={() => loadLiveData({ background: true })}
+                onNotify={notify}
+                onDemoSaveBlocks={(updates) => {
+                  setData((prev) => {
+                    const byId = new Map((prev.content || []).map((c) => [c.blockKey || c.id, c]));
+                    for (const [k, val] of Object.entries(updates)) {
+                      byId.set(k, {
+                        ...(byId.get(k) || { id: k, blockKey: k }),
+                        title: val.title,
+                        text: val.text,
+                      });
+                    }
+                    return { ...prev, content: Array.from(byId.values()) };
+                  });
+                }}
+              />
+            )}
             {page === 'settings' && (
               <Settings
                 settings={data.settings}
@@ -731,6 +776,44 @@ export default function App() {
           move={move}
           onClose={() => setModal(null)}
         />
+      )}
+
+      {pendingNavTarget !== null && (
+        <Modal
+          title="تغییرات ذخیره‌نشده در ویرایشگر محتوا"
+          small
+          onClose={() => setPendingNavTarget(null)}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <p>
+              تغییراتی در محتوای وب‌سایت انجام داده‌اید که هنوز ذخیره نشده‌اند. در صورت خروج، این تغییرات از بین می‌روند.
+            </p>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="sn-btn sn-btn-primary"
+                onClick={() => setPendingNavTarget(null)}
+                data-testid="cms-leave-stay-btn"
+              >
+                ماندن و ادامه ویرایش
+              </button>
+              <button
+                type="button"
+                className="sn-btn sn-btn-secondary"
+                style={{ color: '#9c2c24' }}
+                onClick={() => {
+                  const target = pendingNavTarget;
+                  setPendingNavTarget(null);
+                  setCmsDirty(false);
+                  go(target);
+                }}
+                data-testid="cms-leave-discard-btn"
+              >
+                خروج بدون ذخیره
+              </button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       <div className={`toast ${toast ? 'visible' : ''}`} role="status" aria-live="polite">
