@@ -563,6 +563,7 @@ export default function App() {
         openRecord={details}
         authUser={authUser}
         isLiveMode={liveMode}
+        apiClient={apiClient}
         onLogout={liveMode ? handleLogout : null}
       >
         {liveMode && !hasLoadedLiveData && loadingData && (
@@ -593,7 +594,7 @@ export default function App() {
         )}
         {(!liveMode || hasLoadedLiveData) && (
           <div className="admin-page-content" aria-busy={liveMode && refreshingData ? 'true' : undefined}>
-            {page === 'dashboard' && <Dashboard data={data} go={go} openRecord={details} edit={edit} />}
+            {page === 'dashboard' && <Dashboard data={data} go={go} openRecord={details} edit={edit} isLiveMode={liveMode} />}
             {page === 'sales' && (
               <SalesRegister
                 menu={data.menu}

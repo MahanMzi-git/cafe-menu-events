@@ -18,7 +18,8 @@ export default function Dashboard({
   data,
   go,
   openRecord,
-  edit
+  edit,
+  isLiveMode = false
 }) {
   const {
     t
@@ -63,7 +64,7 @@ export default function Dashboard({
   }];
   const sectionTitle = (title, page) => <div className="section-heading"><h2>{t(title)}</h2><button className="text-button" onClick={() => go(page)}>{t("مشاهده همه")} <Icon name="arrow" size={17} /></button></div>;
   return <>
-    <div className="page-intro"><div><p>{t("یک نگاه به خانه")}</p><span>{t("همهٔ بخش‌های سینادیا، مرتب و در دسترس شما.")}</span></div><span className="demo-pill"><i /> {t("پیش‌نمایش مدیریت محتوا")}</span></div>
+    <div className="page-intro"><div><p>{t("یک نگاه به خانه")}</p><span>{isLiveMode ? t("خلاصه وضعیت منو، رویدادها و محتوای وب‌سایت سینادیا.") : t("همهٔ بخش‌های سینادیا، مرتب و در دسترس شما.")}</span></div>{!isLiveMode && <span className="demo-pill"><i /> {t("پیش‌نمایش مدیریت محتوا")}</span>}</div>
     <section className="stats-grid" aria-label={t("خلاصه محتوای سایت")}>{stats.map(s => <button className={`stat-card ${s.accent ? 'stat-accent' : ''} ${s.tone ? `stat-${s.tone}` : ''}`} key={s.icon} onClick={() => go(s.page)}><div className="stat-top"><span>{s.title}</span><span className="stat-icon"><Icon name={s.icon} size={25} /></span></div><strong>{fa(s.value)}</strong><div className="stat-note"><span>{s.note}</span><Icon name="arrow" size={18} /></div></button>)}</section>
     <div className="dashboard-middle">
       <section className="surface chart-card"><div className="section-heading"><div><h2>{t("ترکیب منوی خانه")}</h2><p>{t("تعداد آیتم‌ها در هر دسته‌بندی")}</p></div><SelectMenu compact ariaLabel={t("نمایش نمودار")} value={chartMode} onChange={v => {

@@ -3,6 +3,19 @@ import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import LanguageToggle from '../components/LanguageToggle.jsx';
 import { asset, fa, nav, normalize } from '../services/content.js';
+const PAGE_SUBTITLES = {
+  dashboard: 'امروز هم با سلیقهٔ شما، سینادیا زیباتر است.',
+  sales: 'صندوق فروش کافه، مشتریان، وفاداری و تاریخچه فاکتورها',
+  expenses: 'ثبت، پیگیری و حسابرسی هزینه‌های کافه و رویدادها',
+  reports: 'گزارش‌های مالی، روند فروش و خروجی PDF مدیریتی',
+  menu: 'مدیریت دسته‌بندی‌ها، قیمت‌ها و موجودی منوی کافه',
+  events: 'برنامه‌ریزی و انتشار رویدادها و کارگاه‌های خانه سینادیا',
+  collections: 'مدیریت مجموعه‌ها و آثار گالری هنری سینادیا',
+  content: 'ویرایش متن‌ها، تصاویر و ویدیوهای وب‌سایت سینادیا',
+  access: 'مدیریت نقش‌ها، مجوزهای کارکنان و تاریخچه ممیزی امنیتی',
+  settings: 'تنظیمات عمومی، اطلاعات تماس و پیکربندی مجموعه',
+};
+
 export default function Shell({
   children,
   page,
@@ -12,6 +25,7 @@ export default function Shell({
   openRecord,
   authUser = null,
   isLiveMode = false,
+  apiClient = null,
   onLogout = null,
 }) {
   const {
@@ -20,7 +34,8 @@ export default function Shell({
   const [more, setMore] = useState(false),
     [panel, setPanel] = useState(''),
     [query, setQuery] = useState(''),
-    [read, setRead] = useState(false);
+    [read, setRead] = useState(false),
+    [liveResults, setLiveResults] = useState([]);
   const header = useRef(null),
     searchRef = useRef(null),
     searchButton = useRef(null);
@@ -48,10 +63,73 @@ export default function Shell({
       document.removeEventListener('pointerdown', close);
     };
   }, [panel]);
-  const results = query.trim() ? ['menu', 'events', 'collections', 'galleryItems', 'content'].flatMap(type => data[type].filter(x => normalize(x.name || x.title).includes(normalize(query))).map(item => ({
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (!isLiveMode || !apiClient || panel !== 'search' || trimmed.length < 2) {
+      setLiveResults([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(async () => {
+      const [purchasesRes, customersRes, expensesRes] = await Promise.allSettled([
+        apiClient.listSalesPurchases ? apiClient.listSalesPurchases({ q: trimmed, page_size: 4 }) : Promise.resolve(null),
+        apiClient.searchSalesCustomers ? apiClient.searchSalesCustomers({ q: trimmed, page_size: 4 }) : Promise.resolve(null),
+        apiClient.listExpenses ? apiClient.listExpenses({ q: trimmed, page_size: 4 }) : Promise.resolve(null),
+      ]);
+      if (!active) return;
+      const merged = [];
+      if (purchasesRes.status === 'fulfilled' && Array.isArray(purchasesRes.value?.purchases)) {
+        purchasesRes.value.purchases.slice(0, 4).forEach(p => {
+          merged.push({
+            type: 'sales_purchase',
+            label: 'رسید فروش',
+            targetPage: 'sales',
+            item: {
+              id: p.id,
+              name: `${p.receipt_code}${p.customer_name_snapshot ? ` — ${p.customer_name_snapshot}` : ''}`,
+            },
+          });
+        });
+      }
+      if (customersRes.status === 'fulfilled' && Array.isArray(customersRes.value?.customers)) {
+        customersRes.value.customers.slice(0, 4).forEach(c => {
+          merged.push({
+            type: 'sales_customer',
+            label: 'مشتری',
+            targetPage: 'sales',
+            item: {
+              id: c.id,
+              name: c.name || c.phone || `مشتری #${c.id}`,
+            },
+          });
+        });
+      }
+      if (expensesRes.status === 'fulfilled' && Array.isArray(expensesRes.value?.expenses)) {
+        expensesRes.value.expenses.slice(0, 4).forEach(ex => {
+          merged.push({
+            type: 'expense',
+            label: 'هزینه',
+            targetPage: 'expenses',
+            item: {
+              id: ex.id,
+              name: ex.title || ex.category_name || `هزینه #${ex.id}`,
+            },
+          });
+        });
+      }
+      setLiveResults(merged);
+    }, 220);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isLiveMode, apiClient, panel, query]);
+
+  const cmsResults = query.trim() ? ['menu', 'events', 'collections', 'galleryItems', 'content'].flatMap(type => data[type].filter(x => normalize(x.name || x.title).includes(normalize(query))).map(item => ({
     type,
     item
   }))) : [];
+  const results = [...liveResults, ...cmsResults];
   const navGroups = [
     { id: 'ops', label: 'عملیات روزانه', items: nav.filter(n => ['dashboard', 'sales', 'expenses', 'reports'].includes(n.id)) },
     { id: 'cms', label: 'محتوای وب‌سایت', items: nav.filter(n => ['menu', 'events', 'collections', 'content'].includes(n.id)) },
@@ -96,7 +174,7 @@ export default function Shell({
     <div className="workspace">
       <header className="topbar" ref={header}>
         <a href="#/dashboard" className="mobile-brand" lang="en">Sinadia<small>Café & Events</small></a>
-        <div className="greeting"><span className="avatar">{t("س")}</span><div><h1>{page === 'dashboard' ? t("سلام، به خانه خوش آمدید") : t(nav.find(n => n.id === page)?.label)}</h1><p>{page === 'dashboard' ? t("امروز هم با سلیقهٔ شما، سینادیا زیباتر است.") : t("مدیریت محتوای خانه سینادیا")}</p></div></div>
+        <div className="greeting"><span className="avatar">{t("س")}</span><div><h1>{page === 'dashboard' ? t("سلام، به خانه خوش آمدید") : t(nav.find(n => n.id === page)?.label)}</h1><p data-testid="topbar-subtitle">{t(PAGE_SUBTITLES[page] || 'مدیریت خانه سینادیا')}</p></div></div>
         <div className="header-tools"><LanguageToggle />
           <div className={'global-search ' + (panel === 'search' ? 'search-open' : '')}>
             <button type="button" ref={searchButton} className="search-toggle" aria-label={t(panel === 'search' ? 'بستن جست‌وجو' : 'باز کردن جست‌وجو')} aria-expanded={panel === 'search'} aria-controls="header-search-panel" onClick={() => {
@@ -104,27 +182,40 @@ export default function Shell({
               else { setPanel('search'); requestAnimationFrame(() => searchRef.current?.focus()); }
             }}><Icon name="search" size={17} /></button>
           </div>
-          <button className="icon-button notification-button" aria-label={t("اعلان‌ها")} aria-expanded={panel === 'notifications'} onClick={() => setPanel(panel === 'notifications' ? '' : 'notifications')}><Icon name="bell" size={18} />{!read && <i />}</button>
+          <button className="icon-button notification-button" aria-label={t("اعلان‌ها")} aria-expanded={panel === 'notifications'} onClick={() => setPanel(panel === 'notifications' ? '' : 'notifications')}><Icon name="bell" size={18} />{!isLiveMode && !read && <i />}</button>
           {panel === 'search' && <div className="header-search-panel" id="header-search-panel" role="search" aria-label={t("جست‌وجو در محتوا")}>
-            <div className="header-search-field"><Icon name="search" size={16} /><input ref={searchRef} aria-label={t("جست‌وجو در محتوا")} placeholder={t("جست‌وجو در بخش‌ها…")} autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} />
+            <div className="header-search-field"><Icon name="search" size={16} /><input ref={searchRef} aria-label={t("جست‌وجو در محتوا")} placeholder={isLiveMode ? t("جست‌وجو در رسید، مشتری، هزینه و منو…") : t("جست‌وجو در بخش‌ها…")} autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} />
               {query && <button type="button" className="clear-search" aria-label={t("پاک کردن جست‌وجو")} onClick={() => { setQuery(''); searchRef.current?.focus(); }}><Icon name="close" size={15} /></button>}
             </div>
             {query.trim() && <section className="search-results" aria-label={t("نتایج جست‌وجو")}>
               <p className="search-count" role="status">{fa(results.length)} {t("نتیجه")}</p>
-              {results.slice(0, 12).map(({type, item}) => <button type="button" key={type + '-' + item.id} onClick={() => {
+              {results.slice(0, 12).map(({type, item, label, targetPage}) => <button type="button" key={type + '-' + item.id} onClick={() => {
                 setPanel(''); setQuery('');
+                if (targetPage) {
+                  go(targetPage);
+                  return;
+                }
                 const parent = type === 'galleryItems' ? data.collections.find(c => c.id === item.collectionId) : null;
                 go(parent ? 'collections?audience=' + parent.audience + '&collection=' + encodeURIComponent(parent.id) : type);
                 openRecord(type, item);
-              }}><span>{item.name || item.title}</span><small>{type === 'galleryItems' ? t("آیتم گالری") : t(nav.find(n => n.id === type)?.label)}</small><Icon name="arrow" size={16} /></button>)}
+              }}><span>{item.name || item.title}</span><small>{label ? t(label) : (type === 'galleryItems' ? t("آیتم گالری") : t(nav.find(n => n.id === type)?.label))}</small><Icon name="arrow" size={16} /></button>)}
               {!results.length && <p className="search-empty">{t("نتیجه‌ای پیدا نشد؛ نام دیگری را امتحان کنید.")}</p>}
             </section>}
           </div>}
         </div>
-        {panel === 'notifications' && <section className="header-popover notifications" aria-label={t("مرکز اعلان‌ها")}><h2>{t("یادآوری‌های محتوا")}</h2><p>{t("تاریخ رویدادهای منبع سال ندارد؛ پیش از انتشار نهایی آن را بررسی کنید.")}</p><p>{t("واحد نهایی قیمت‌های منو باید پیش از اتصال تأیید شود.")}</p><button className="text-button" onClick={() => {
-            setRead(true);
-            setPanel('');
-          }}>{t("خواندم")} <Icon name="check" size={17} /></button></section>}
+        {panel === 'notifications' && (
+          isLiveMode ? (
+            <section className="header-popover notifications" aria-label={t("مرکز اعلان‌ها")} data-testid="live-notifications-empty">
+              <h2>{t("اعلان‌ها")}</h2>
+              <p>{t("اعلان جدیدی برای نمایش وجود ندارد.")}</p>
+            </section>
+          ) : (
+            <section className="header-popover notifications" aria-label={t("مرکز اعلان‌ها")}><h2>{t("یادآوری‌های محتوا")}</h2><p>{t("تاریخ رویدادهای منبع سال ندارد؛ پیش از انتشار نهایی آن را بررسی کنید.")}</p><p>{t("واحد نهایی قیمت‌های منو باید پیش از اتصال تأیید شود.")}</p><button className="text-button" onClick={() => {
+              setRead(true);
+              setPanel('');
+            }}>{t("خواندم")} <Icon name="check" size={17} /></button></section>
+          )
+        )}
       </header>
       <main id="main-content" tabIndex="-1">{children}</main>
       <footer className="workspace-footer"><span>{t("با سلیقهٔ سینادیا")}</span></footer>
