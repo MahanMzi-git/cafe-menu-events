@@ -305,51 +305,6 @@ a:focus-visible,
   line-height: 2.35;
 }
 
-.home-page .hero-details {
-  bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px));
-  gap: 10px;
-}
-
-.home-page .hero-details .hero-message h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(1.9rem, 3.6vw, 3.1rem);
-  line-height: 1.25;
-  color: var(--color-cream);
-  text-shadow: 0 3px 18px rgba(19, 14, 11, 0.78);
-}
-
-.home-page .hero-details > p.hero-tagline {
-  visibility: visible;
-  margin: 0;
-  color: rgba(255, 248, 237, 0.9);
-  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
-  line-height: 1.5;
-  text-shadow: 0 2px 10px rgba(19, 14, 11, 0.72);
-}
-
-.home-page .hero-actions {
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.home-page .hero-actions a {
-  min-height: 44px;
-  padding-inline: 22px;
-}
-
-.home-page .hero-actions .outline {
-  background: rgba(16, 43, 76, 0.72);
-  border-color: rgba(255, 248, 237, 0.45);
-}
-
-.home-page .hero-actions .outline:hover,
-.home-page .hero-actions .outline:focus-visible {
-  background: var(--color-navy);
-  border-color: var(--color-cream);
-}
-
 /* Compact, unboxed Sinadia cultural & café introduction */
 .home-page .home-intro {
   padding: clamp(44px, 5vw, 68px) 20px clamp(20px, 3vw, 32px);
