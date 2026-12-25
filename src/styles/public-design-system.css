@@ -127,6 +127,14 @@ a:focus-visible,
   letter-spacing: 0.04em;
 }
 
+.site-header[data-home=true] {
+  transition: color 240ms ease;
+}
+
+.site-header[data-home=true]::before {
+  transition: opacity 280ms ease;
+}
+
 .site-header[data-home=true][data-over-hero=true] .brand-mark {
   background: transparent;
   box-shadow: none;
@@ -252,14 +260,17 @@ a:focus-visible,
 
 /* ---------- 2. Home Page — Preserve Nostalgic Hero, Visible H1/CTAs & Clean Identity ---------- */
 .home-page .hero {
-  min-height: 122svh;
+  min-height: 112svh;
   background: radial-gradient(circle at 50% 48%, #160e0a 0%, #0d0806 62%, #070403 100%);
 }
 
 .home-page .hero-frame {
-  width: min(68vw, 860px);
-  height: min(52svh, 480px);
-  box-shadow: 0 28px 84px rgba(0, 0, 0, 0.72);
+  width: min(76vw, 1020px);
+  height: min(64svh, 580px);
+  border-radius: 4px;
+  box-shadow:
+    0 32px 92px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(255, 211, 106, 0.14);
 }
 
 .home-page .hero-media {
@@ -790,6 +801,15 @@ a:focus-visible,
     height: 42px;
   }
 
+  .home-page .hero {
+    min-height: 108svh;
+  }
+
+  .home-page .hero-frame {
+    width: min(86vw, 660px);
+    height: min(58svh, 580px);
+  }
+
   .printed-menu-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -844,8 +864,8 @@ a:focus-visible,
   }
 
   .home-page .hero-frame {
-    width: calc(100% - 32px);
-    height: min(46svh, 360px);
+    width: calc(100% - 28px);
+    height: min(56svh, 460px);
   }
 
   .menu-page {
@@ -1329,6 +1349,8 @@ a:focus-visible,
   .sinadia-route-view {
     animation: none;
   }
+  .site-header[data-home=true],
+  .site-header[data-home=true]::before,
   .site-header .main-nav a,
   .site-footer a,
   .menu-page .filter-bar button,
