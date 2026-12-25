@@ -39,6 +39,7 @@ from .serializers import (
     PurchaseCreateSerializer,
     PurchaseRefundSerializer,
     PurchaseSerializer,
+    PurchaseVoidSerializer,
 )
 from .services import (
     SUCCESSFUL_PURCHASE_Q,
@@ -735,6 +736,12 @@ class PurchasePaymentCreateView(SalesManagementAPIView):
                             status=status.HTTP_200_OK,
                         )
 
+                if purchase.financial_status == Purchase.FinancialStatus.VOIDED:
+                    return Response(
+                        {"detail": "برای فاکتور باطل‌شده نمی‌توان پرداخت ثبت کرد."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+
                 if purchase.financial_status == Purchase.FinancialStatus.REFUNDED:
                     return Response(
                         {"detail": "برای فاکتور مستردشده نمی‌توان پرداخت جدید ثبت کرد."},
@@ -813,6 +820,12 @@ class PurchaseCorrectView(SalesManagementAPIView):
 
         with transaction.atomic():
             purchase = get_object_or_404(Purchase.objects.select_for_update(), pk=pk)
+            if purchase.financial_status == Purchase.FinancialStatus.VOIDED:
+                return Response(
+                    {"detail": "فاکتور باطل‌شده قابل اصلاح نیست."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             if purchase.financial_status == Purchase.FinancialStatus.REFUNDED:
                 return Response(
                     {"detail": "فاکتور کاملاً مستردشده قابل اصلاح نیست."},
@@ -942,6 +955,11 @@ class PurchaseRefundView(SalesManagementAPIView):
 
         with transaction.atomic():
             purchase = get_object_or_404(Purchase.objects.select_for_update(), pk=pk)
+            if purchase.financial_status == Purchase.FinancialStatus.VOIDED:
+                return Response(
+                    {"detail": "برای فاکتور باطل‌شده امکان استرداد وجود ندارد."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             refundable = purchase.paid_amount_toman - purchase.refunded_amount_toman
             if refundable <= 0:
                 return Response(
@@ -991,6 +1009,70 @@ class PurchaseRefundView(SalesManagementAPIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class PurchaseVoidView(SalesManagementAPIView):
+    """Manager-only auditable voiding of strictly unpaid purchases (SYS-P2-06A)."""
+
+    permission_classes = [IsManagerUser]
+
+    def post(self, request, pk: int):
+        serializer = PurchaseVoidSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        with transaction.atomic():
+            purchase = get_object_or_404(Purchase.objects.select_for_update(), pk=pk)
+            if purchase.financial_status == Purchase.FinancialStatus.VOIDED:
+                return Response(
+                    {"detail": "این فاکتور قبلاً باطل شده است."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if (
+                purchase.financial_status != Purchase.FinancialStatus.UNPAID
+                or purchase.paid_amount_toman > 0
+                or purchase.payments.exists()
+            ):
+                return Response(
+                    {
+                        "detail": (
+                            "فقط فاکتورهای پرداخت‌نشده و بدون پرداخت ثبت‌شده قابل ابطال هستند. "
+                            "برای فاکتورهای دارای پرداخت از بخش استرداد وجه استفاده کنید."
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            before_snap = build_purchase_snapshot(purchase)
+            old_payable = int(purchase.final_payable_toman)
+            purchase.financial_status = Purchase.FinancialStatus.VOIDED
+            purchase.remaining_balance_toman = 0
+            purchase.current_revision += 1
+            purchase.updated_by = request.user
+            purchase.save(
+                update_fields=[
+                    "financial_status",
+                    "remaining_balance_toman",
+                    "current_revision",
+                    "updated_by",
+                    "updated_at",
+                ]
+            )
+
+            PurchaseAuditLog.objects.create(
+                purchase=purchase,
+                action=PurchaseAuditLog.Action.VOIDED,
+                revision_number=purchase.current_revision,
+                reason=data["reason"],
+                before_snapshot=before_snap,
+                after_snapshot=build_purchase_snapshot(purchase),
+                amount_delta_toman=-old_payable,
+                actor=request.user,
+            )
+
+        refreshed = _purchase_queryset().get(pk=purchase.pk)
+        return Response({"purchase": PurchaseSerializer(refreshed).data}, status=status.HTTP_200_OK)
 
 
 class LoyaltySettingsView(SalesManagementAPIView):

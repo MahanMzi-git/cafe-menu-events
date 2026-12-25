@@ -18,6 +18,7 @@ const STATUS_LABELS = {
   paid: 'تسویه‌شده',
   partially_refunded: 'استرداد جزئی',
   refunded: 'مستردشده',
+  voided: 'باطل‌شده',
 };
 
 const PAYMENT_LABELS = {
@@ -561,6 +562,27 @@ export default function SalesRegister({
     }
   }
 
+  async function handleManagerVoid(e) {
+    e.preventDefault();
+    if (!detailsPurchase || !apiClient) return;
+    setModalBusy(true);
+    setModalErr('');
+    try {
+      const res = await apiClient.voidSalesPurchase(detailsPurchase.id, {
+        reason: actionReason.trim(),
+      });
+      setDetailsPurchase(res.purchase);
+      setModalAction(null);
+      setActionReason('');
+      await loadSalesData();
+      onNotify?.(`فاکتور ${res.purchase.receipt_code} با موفقیت باطل شد.`);
+    } catch (err) {
+      setModalErr(err instanceof Error ? err.message : 'ابطال فاکتور ناموفق بود.');
+    } finally {
+      setModalBusy(false);
+    }
+  }
+
   async function openCustomerHistory(cust) {
     if (!liveMode || !apiClient) {
       setCustomerModal({ customer: cust, purchases: [], loyalty_history: [] });
@@ -958,6 +980,7 @@ export default function SalesRegister({
                   { value: 'unpaid', label: 'پرداخت‌نشده' },
                   { value: 'partially_refunded', label: 'استرداد جزئی' },
                   { value: 'refunded', label: 'مستردشده' },
+                  { value: 'voided', label: 'باطل‌شده' },
                 ]}
               />
             </div>
@@ -1134,7 +1157,7 @@ export default function SalesRegister({
               </div>
             </div>
 
-            {liveMode && detailsPurchase.remaining_balance_toman > 0 && detailsPurchase.financial_status !== 'refunded' && (
+            {liveMode && detailsPurchase.remaining_balance_toman > 0 && detailsPurchase.financial_status !== 'refunded' && detailsPurchase.financial_status !== 'voided' && (
               <form onSubmit={handleAddSettlementPayment} className="sales-payment-box" style={{ margin: 0 }}>
                 <strong>ثبت پرداخت مانده (<span className="ltr-num">{formatTomanEN(detailsPurchase.remaining_balance_toman)}</span> تومان)</strong>
                 <div className="sales-payment-row">
@@ -1152,7 +1175,7 @@ export default function SalesRegister({
               </form>
             )}
 
-            {liveMode && isManager && detailsPurchase.financial_status !== 'refunded' && !modalAction && (
+            {liveMode && isManager && detailsPurchase.financial_status !== 'refunded' && detailsPurchase.financial_status !== 'voided' && !modalAction && (
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <button
                   type="button"
@@ -1162,6 +1185,18 @@ export default function SalesRegister({
                 >
                   اصلاح فاکتور (مدیر)
                 </button>
+                {detailsPurchase.financial_status === 'unpaid' &&
+                  detailsPurchase.paid_amount_toman === 0 &&
+                  (detailsPurchase.payments || []).length === 0 && (
+                    <button
+                      type="button"
+                      className="danger-button"
+                      onClick={() => { setModalAction('void'); setActionReason(''); setModalErr(''); }}
+                      data-testid="sales-open-void-btn"
+                    >
+                      ابطال فاکتور (مدیر)
+                    </button>
+                  )}
                 {detailsPurchase.paid_amount_toman - detailsPurchase.refunded_amount_toman > 0 && (
                   <button
                     type="button"
@@ -1189,6 +1224,23 @@ export default function SalesRegister({
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                   <button type="button" className="secondary-button" onClick={() => setModalAction(null)}>انصراف</button>
                   <button type="submit" className="primary-button" disabled={modalBusy} data-testid="sales-confirm-correct">ثبت اصلاح</button>
+                </div>
+              </form>
+            )}
+
+            {modalAction === 'void' && (
+              <form onSubmit={handleManagerVoid} className="sales-payment-box" style={{ margin: 0 }} data-testid="sales-void-form">
+                <strong>ابطال فاکتور پرداخت‌نشده (با ثبت در تاریخچه حسابرسی)</strong>
+                <p style={{ margin: 0, fontSize: '0.84rem', color: '#6b5e50' }}>
+                  پس از ابطال، امکان ثبت پرداخت، اصلاح یا استرداد برای این فاکتور وجود نخواهد داشت و از گزارش‌های فروش حذف می‌شود.
+                </p>
+                <div className="sales-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="void-reason">دلیل ابطال *</label>
+                  <input id="void-reason" value={actionReason} onChange={(e) => setActionReason(e.target.value)} required placeholder="دلیل دقیق ابطال فاکتور…" />
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
+                  <button type="button" className="secondary-button" onClick={() => setModalAction(null)}>انصراف</button>
+                  <button type="submit" className="danger-button" disabled={modalBusy} data-testid="sales-confirm-void">تأیید ابطال</button>
                 </div>
               </form>
             )}

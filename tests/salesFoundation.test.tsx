@@ -403,4 +403,93 @@ describe('PR08 Simple Sales & Customer Foundation (Restaurant Workflow Removed)'
     expect(unpaidPayload.settlement_mode).toBe('unpaid');
     expect(unpaidPayload.payments).toBeUndefined();
   });
+
+  it('PR-A2: manager can void an unpaid purchase with reason and voided controls disappear', async () => {
+    const unpaidPurchase = {
+      id: 77,
+      receipt_code: 'SIN-000077',
+      is_anonymous: true,
+      customer_name_snapshot: '',
+      customer_phone_snapshot: '',
+      financial_status: 'unpaid',
+      payment_method_summary: 'unpaid',
+      final_payable_toman: 190000,
+      paid_amount_toman: 0,
+      refunded_amount_toman: 0,
+      remaining_balance_toman: 190000,
+      items: [{ id: 1, menu_item_id: 1, product_name_snapshot: 'اسپرسو سینگل', quantity: 1, final_line_toman: 190000 }],
+      payments: [],
+      audit_logs: [],
+    };
+    const voidedPurchase = {
+      ...unpaidPurchase,
+      financial_status: 'voided',
+      remaining_balance_toman: 0,
+      current_revision: 2,
+      audit_logs: [
+        {
+          id: 9,
+          action: 'voided',
+          revision_number: 2,
+          reason: 'انصراف مشتری پیش از پرداخت',
+          amount_delta_toman: -190000,
+          actor_username: 'mgr',
+        },
+      ],
+    };
+    const voidSalesPurchase = vi.fn().mockResolvedValue({ purchase: voidedPurchase });
+    const apiClient = {
+      listSalesPurchases: vi.fn().mockResolvedValue({
+        purchases: [unpaidPurchase],
+        summary: { successful_purchase_count: 0, net_sales_toman: 0, average_purchase_toman: 0 },
+        pagination: { page: 1, page_size: 8, total_filtered: 1, total_pages: 1 },
+      }),
+      listDiscountCampaigns: vi.fn().mockResolvedValue({ campaigns: [] }),
+      getSalesCustomerMetrics: vi.fn().mockResolvedValue({ customers: [], summary: {}, pagination: {} }),
+      getLoyaltySettings: vi.fn().mockResolvedValue({ loyalty_settings: { threshold_purchases: 5, inactive_customer_days: 60 } }),
+      voidSalesPurchase,
+    };
+
+    const host = renderEl(
+      <SalesRegister
+        menu={SAMPLE_MENU}
+        categories={SAMPLE_CATS}
+        apiClient={apiClient}
+        liveMode={true}
+        currentUser={{ username: 'mgr', is_manager: true, is_superuser: false }}
+        onNotify={vi.fn()}
+      />
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    act(() => {
+      (host.querySelector('[data-testid="sales-details-btn-77"]') as HTMLButtonElement).click();
+    });
+    const openVoidBtn = document.body.querySelector('[data-testid="sales-open-void-btn"]') as HTMLButtonElement;
+    expect(openVoidBtn).not.toBeNull();
+
+    act(() => {
+      openVoidBtn.click();
+    });
+    const reasonInput = document.body.querySelector('#void-reason') as HTMLInputElement;
+    expect(reasonInput).not.toBeNull();
+    act(() => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(reasonInput, 'انصراف مشتری پیش از پرداخت');
+      reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    await act(async () => {
+      const form = document.body.querySelector('[data-testid="sales-void-form"]') as HTMLFormElement;
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    expect(voidSalesPurchase).toHaveBeenCalledWith(77, { reason: 'انصراف مشتری پیش از پرداخت' });
+    expect(document.body.querySelector('[data-testid="sales-details-modal"]')?.textContent).toContain('باطل‌شده');
+    expect(document.body.querySelector('[data-testid="sales-open-void-btn"]')).toBeNull();
+    expect(document.body.querySelector('[data-testid="sales-open-correct-btn"]')).toBeNull();
+  });
 });

@@ -563,6 +563,7 @@
 .sales-badge.status-unpaid { background: #e5e7eb; color: #374151; }
 .sales-badge.status-partially_refunded { background: #ffedd5; color: #9a3412; }
 .sales-badge.status-refunded { background: #fee2e2; color: #991b1b; }
+.sales-badge.status-voided { background: #f1f5f9; color: #475569; text-decoration: line-through; }
 
 .sales-history-list {
   display: grid;

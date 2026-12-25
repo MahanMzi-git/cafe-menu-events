@@ -2949,3 +2949,164 @@ class SalesConcurrencyIdempotencyTests(TransactionTestCase):
         self.assertEqual(statuses, [400, 400, 400, 400, 400])
         self.assertEqual(Customer.objects.count(), before_customers)
         self.assertEqual(Purchase.objects.count(), before_purchases)
+
+
+class PurchaseVoidAPITests(TestCase):
+    """PR-A2 / SYS-P2-06A: Auditable unpaid purchase voiding and exclusion invariants."""
+
+    def setUp(self):
+        self.staff = User.objects.create_user(username="void_staff", password="p", is_staff=True)
+        self.manager = User.objects.create_user(username="void_mgr", password="p", is_staff=True)
+        perm = Permission.objects.get(codename="manage_sales_financials")
+        self.manager.user_permissions.add(perm)
+
+        self.cat = MenuCategory.objects.create(name="قهوه ابطال", position=1)
+        self.item = MenuItem.objects.create(
+            category=self.cat,
+            name="اسپرسو ابطال",
+            price_toman=120_000,
+            position=1,
+            is_available=True,
+        )
+        self.staff_client = APIClient()
+        self.staff_client.force_authenticate(user=self.staff)
+        self.manager_client = APIClient()
+        self.manager_client.force_authenticate(user=self.manager)
+
+    def _create_purchase(self, settlement_mode="unpaid", payments=None):
+        payload = {
+            "customer_name": "مشتری ابطال",
+            "customer_phone": "09151112233",
+            "items": [{"menu_item_id": self.item.pk, "quantity": 2}],
+        }
+        if payments is not None:
+            payload["payments"] = payments
+        else:
+            payload["settlement_mode"] = settlement_mode
+        res = self.staff_client.post("/api/v1/manage/sales/purchases/", payload, format="json")
+        self.assertEqual(res.status_code, 201, res.data)
+        return res.data["purchase"]
+
+    def test_manager_can_void_unpaid_purchase_and_all_downstream_mutators_reject(self):
+        p = self._create_purchase(settlement_mode="unpaid")
+        pid = p["id"]
+        self.assertEqual(p["financial_status"], "unpaid")
+        self.assertEqual(p["final_payable_toman"], 240_000)
+
+        # Non-manager staff receives 403
+        res_403 = self.staff_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/void/",
+            {"reason": "انصراف مشتری پیش از پرداخت"},
+            format="json",
+        )
+        self.assertEqual(res_403.status_code, 403)
+
+        # Short/empty reason receives 400
+        res_short = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/void/",
+            {"reason": "بد"},
+            format="json",
+        )
+        self.assertEqual(res_short.status_code, 400)
+
+        # Manager void succeeds
+        res = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/void/",
+            {"reason": "انصراف مشتری پیش از پرداخت"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        vp = res.data["purchase"]
+        self.assertEqual(vp["financial_status"], "voided")
+        self.assertEqual(vp["remaining_balance_toman"], 0)
+        self.assertEqual(vp["current_revision"], 2)
+
+        logs = list(PurchaseAuditLog.objects.filter(purchase_id=pid).order_by("pk"))
+        self.assertEqual(logs[-1].action, PurchaseAuditLog.Action.VOIDED)
+        self.assertEqual(logs[-1].amount_delta_toman, -240_000)
+        self.assertEqual(logs[-1].reason, "انصراف مشتری پیش از پرداخت")
+        self.assertEqual(logs[-1].before_snapshot["financial_status"], "unpaid")
+        self.assertEqual(logs[-1].after_snapshot["financial_status"], "voided")
+
+        # Double void rejected 400
+        res_dup = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/void/",
+            {"reason": "تلاش مجدد برای ابطال"},
+            format="json",
+        )
+        self.assertEqual(res_dup.status_code, 400)
+
+        # Adding payment to voided purchase rejected 400
+        res_pay = self.staff_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/payments/",
+            {"method": "cash", "amount_toman": 100_000},
+            format="json",
+        )
+        self.assertEqual(res_pay.status_code, 400)
+
+        # Correcting voided purchase rejected 400
+        res_corr = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/correct/",
+            {"reason": "تلاش اصلاح فاکتور باطل‌شده", "note": "تست"},
+            format="json",
+        )
+        self.assertEqual(res_corr.status_code, 400)
+
+        # Refunding voided purchase rejected 400
+        res_ref = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/refund/",
+            {"reason": "تلاش استرداد فاکتور باطل‌شده", "full_refund": True},
+            format="json",
+        )
+        self.assertEqual(res_ref.status_code, 400)
+
+    def test_paid_and_partially_paid_purchases_cannot_be_voided(self):
+        paid_p = self._create_purchase(settlement_mode="pos_terminal")
+        res_paid = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{paid_p['id']}/void/",
+            {"reason": "تلاش ابطال فاکتور پرداخت‌شده"},
+            format="json",
+        )
+        self.assertEqual(res_paid.status_code, 400)
+
+        part_p = self._create_purchase(payments=[{"method": "cash", "amount_toman": 50_000}])
+        res_part = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{part_p['id']}/void/",
+            {"reason": "تلاش ابطال فاکتور پرداخت جزئی"},
+            format="json",
+        )
+        self.assertEqual(res_part.status_code, 400)
+
+    def test_voided_purchase_excluded_from_reports_sales_summary_and_crm(self):
+        from apps.reports.services import build_financial_report
+
+        paid_p = self._create_purchase(settlement_mode="pos_terminal")
+        unpaid_p = self._create_purchase(settlement_mode="unpaid")
+        res = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{unpaid_p['id']}/void/",
+            {"reason": "ثبت اشتباه فاکتور"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200)
+
+        # Sales summary excludes voided
+        list_res = self.manager_client.get("/api/v1/manage/sales/purchases/")
+        self.assertEqual(list_res.data["summary"]["successful_purchase_count"], 1)
+        self.assertEqual(list_res.data["summary"]["net_sales_toman"], 240_000)
+
+        # Status filter supports voided
+        void_list = self.manager_client.get("/api/v1/manage/sales/purchases/?status=voided")
+        self.assertEqual(len(void_list.data["purchases"]), 1)
+        self.assertEqual(void_list.data["purchases"][0]["id"], unpaid_p["id"])
+
+        # Financial report excludes voided from totals, active_count, and top_products
+        report = build_financial_report({})
+        self.assertEqual(report["sales"]["active_purchase_count"], 1)
+        self.assertEqual(report["sales"]["total_purchase_count"], 1)
+        self.assertEqual(report["sales"]["final_payable_toman"], 240_000)
+        self.assertEqual(report["sales"]["net_sales_toman"], 240_000)
+        self.assertEqual(report["sales"]["remaining_balance_toman"], 0)
+        self.assertEqual(report["sales"]["refunds_and_cancellations"]["voided_count"], 1)
+        self.assertEqual(report["sales"]["refunds_and_cancellations"]["voided_toman"], 240_000)
+        self.assertEqual(report["top_products"][0]["quantity_sold"], 2)
+        self.assertEqual(paid_p["financial_status"], "paid")

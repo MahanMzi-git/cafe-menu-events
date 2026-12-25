@@ -381,3 +381,13 @@ class PurchaseRefundSerializer(serializers.Serializer):
                 {"amount_toman": "مبلغ استرداد یا گزینه استرداد کامل را مشخص کنید."}
             )
         return attrs
+
+
+class PurchaseVoidSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=500)
+
+    def validate_reason(self, value: str) -> str:
+        cleaned = (value or "").strip()
+        if len(cleaned) < 3:
+            raise serializers.ValidationError("ثبت دلیل ابطال فاکتور الزامی است (حداقل ۳ کاراکتر).")
+        return cleaned
