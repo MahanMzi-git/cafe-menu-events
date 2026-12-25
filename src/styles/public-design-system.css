@@ -267,10 +267,7 @@ a:focus-visible,
 .home-page .hero-frame {
   width: min(76vw, 1020px);
   height: min(64svh, 580px);
-  border-radius: 4px;
-  box-shadow:
-    0 32px 92px rgba(0, 0, 0, 0.78),
-    0 0 0 1px rgba(255, 211, 106, 0.14);
+  box-shadow: 0 28px 84px rgba(0, 0, 0, 0.72);
 }
 
 .home-page .hero-media {
