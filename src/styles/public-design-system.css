@@ -128,10 +128,10 @@ a:focus-visible,
 }
 
 .site-header[data-home=true][data-over-hero=true] .brand-mark {
-  background: rgba(255, 248, 237, 0.92);
-  box-shadow: 0 2px 10px rgba(19, 14, 11, 0.25);
-  padding: 4px;
-  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
 }
 
 .site-header[data-home=true][data-over-hero=true] .icon-button:hover,
@@ -253,11 +253,23 @@ a:focus-visible,
 /* ---------- 2. Home Page — Preserve Nostalgic Hero, Visible H1/CTAs & Clean Identity ---------- */
 .home-page .hero {
   min-height: 122svh;
+  background: radial-gradient(circle at 50% 48%, #160e0a 0%, #0d0806 62%, #070403 100%);
 }
 
 .home-page .hero-frame {
   width: min(68vw, 860px);
   height: min(52svh, 480px);
+  box-shadow: 0 28px 84px rgba(0, 0, 0, 0.72);
+}
+
+.home-page .hero-media {
+  background: #0d0806;
+}
+
+.home-page .hero-media::after {
+  background:
+    radial-gradient(ellipse at 50% 50%, rgba(10, 6, 4, 0.28) 0%, rgba(10, 6, 4, 0.56) 72%, rgba(7, 4, 3, 0.78) 100%),
+    linear-gradient(180deg, rgba(10, 6, 4, 0.56) 0%, rgba(12, 8, 5, 0.42) 48%, rgba(8, 5, 3, 0.74) 100%);
 }
 
 .home-page .reserve input,

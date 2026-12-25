@@ -33,14 +33,13 @@ describe('Phase 1 Home first-visit experience & predictable header scroll', () =
     vi.unstubAllGlobals();
   });
 
-  it('renders Home H1, primary CTAs, Sinadia intro, jewelry preview, and deferred story video immediately at scrollY=0', () => {
-    act(() => root.render(createElement(MemoryRouter, { initialEntries: ['/index.html#hero'] }, createElement(HomePage))));
+  it('renders Home hero video, poetry overlay, accessible H1, Sinadia intro, jewelry preview, and deferred story video without redundant hero-details', () => {
+    act(() => root.render(createElement(MemoryRouter, { initialEntries: ['/home.html#hero'] }, createElement(HomePage))));
     const h1 = container.querySelector('h1');
-    const details = container.querySelector<HTMLElement>('.hero-details');
     expect(h1?.textContent).toContain('خانه سینادیا');
-    expect(details?.hasAttribute('inert')).toBe(false);
-    expect(Boolean(details?.inert)).toBe(false);
-    expect(details?.style.opacity).not.toBe('0');
+    expect(container.querySelector('.hero-details')).toBeNull();
+    expect(container.querySelector('.hero-opening')?.textContent).toContain('عشق بود کان هنر');
+    expect(container.querySelector('.home-page .hero video')).not.toBeNull();
     expect(container.querySelector('.home-intro')?.textContent).toContain('مشهد، احمدآباد، پاستور ۹، پلاک ۴');
     const jewelryLinks = container.querySelectorAll('.home-jewelry-item');
     expect(jewelryLinks.length).toBe(3);
