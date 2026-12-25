@@ -127,6 +127,14 @@ a:focus-visible,
   letter-spacing: 0.04em;
 }
 
+.site-header[data-home=true] {
+  transition: color 240ms ease;
+}
+
+.site-header[data-home=true]::before {
+  transition: opacity 280ms ease;
+}
+
 .site-header[data-home=true][data-over-hero=true] .brand-mark {
   background: transparent;
   box-shadow: none;
@@ -252,13 +260,13 @@ a:focus-visible,
 
 /* ---------- 2. Home Page — Preserve Nostalgic Hero, Visible H1/CTAs & Clean Identity ---------- */
 .home-page .hero {
-  min-height: 122svh;
+  min-height: 112svh;
   background: radial-gradient(circle at 50% 48%, #160e0a 0%, #0d0806 62%, #070403 100%);
 }
 
 .home-page .hero-frame {
-  width: min(68vw, 860px);
-  height: min(52svh, 480px);
+  width: min(76vw, 1020px);
+  height: min(64svh, 580px);
   box-shadow: 0 28px 84px rgba(0, 0, 0, 0.72);
 }
 
@@ -303,51 +311,6 @@ a:focus-visible,
 }
 .home-page .hero-opening {
   line-height: 2.35;
-}
-
-.home-page .hero-details {
-  bottom: max(28px, calc(env(safe-area-inset-bottom) + 20px));
-  gap: 10px;
-}
-
-.home-page .hero-details .hero-message h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 400;
-  font-size: clamp(1.9rem, 3.6vw, 3.1rem);
-  line-height: 1.25;
-  color: var(--color-cream);
-  text-shadow: 0 3px 18px rgba(19, 14, 11, 0.78);
-}
-
-.home-page .hero-details > p.hero-tagline {
-  visibility: visible;
-  margin: 0;
-  color: rgba(255, 248, 237, 0.9);
-  font-size: clamp(1.05rem, 1.5vw, 1.25rem);
-  line-height: 1.5;
-  text-shadow: 0 2px 10px rgba(19, 14, 11, 0.72);
-}
-
-.home-page .hero-actions {
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.home-page .hero-actions a {
-  min-height: 44px;
-  padding-inline: 22px;
-}
-
-.home-page .hero-actions .outline {
-  background: rgba(16, 43, 76, 0.72);
-  border-color: rgba(255, 248, 237, 0.45);
-}
-
-.home-page .hero-actions .outline:hover,
-.home-page .hero-actions .outline:focus-visible {
-  background: var(--color-navy);
-  border-color: var(--color-cream);
 }
 
 /* Compact, unboxed Sinadia cultural & café introduction */
@@ -835,6 +798,15 @@ a:focus-visible,
     height: 42px;
   }
 
+  .home-page .hero {
+    min-height: 108svh;
+  }
+
+  .home-page .hero-frame {
+    width: min(86vw, 660px);
+    height: min(58svh, 580px);
+  }
+
   .printed-menu-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -889,8 +861,8 @@ a:focus-visible,
   }
 
   .home-page .hero-frame {
-    width: calc(100% - 32px);
-    height: min(46svh, 360px);
+    width: calc(100% - 28px);
+    height: min(56svh, 460px);
   }
 
   .menu-page {
@@ -1374,6 +1346,8 @@ a:focus-visible,
   .sinadia-route-view {
     animation: none;
   }
+  .site-header[data-home=true],
+  .site-header[data-home=true]::before,
   .site-header .main-nav a,
   .site-footer a,
   .menu-page .filter-bar button,
