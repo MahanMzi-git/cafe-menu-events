@@ -27,8 +27,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
   const heroRef = useRef<HTMLElement>(null);
   const heroFrameRef = useRef<HTMLDivElement>(null);
   const englishMessageRef = useRef<HTMLParagraphElement>(null);
-  const persianMessageRef = useRef<HTMLDivElement>(null);
-  const heroDetailsRef = useRef<HTMLDivElement>(null);
   const featured = useMemo(() => {
     if (!menu.data) return [];
     const byId = new Map(menu.data.items.map((item) => [item.id, item]));
@@ -104,12 +102,9 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
     const hero = heroRef.current;
     const frame = heroFrameRef.current;
     const englishMessage = englishMessageRef.current;
-    const persianMessage = persianMessageRef.current;
-    const details = heroDetailsRef.current;
     const stage = hero?.querySelector<HTMLElement>('.hero-stage');
-    const title = persianMessage?.querySelector('h1');
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-    if (!hero || !frame || !englishMessage || !persianMessage || !details || !stage || !title) return;
+    if (!hero || !frame || !englishMessage || !stage) return;
 
     let animationFrame = 0;
     let heroTop = 0;
@@ -118,7 +113,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
     let initialHeight = 1;
     let sceneWidth = 1;
     let coverScale = 1;
-    let titleSize = 1;
 
     const update = () => {
       animationFrame = 0;
@@ -127,10 +121,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
         frame.style.borderRadius = '0';
         englishMessage.style.opacity = '0';
         englishMessage.style.transform = 'none';
-        persianMessage.style.opacity = '1';
-        persianMessage.style.transform = 'none';
-        details.style.opacity = '1';
-        details.inert = false;
         return;
       }
 
@@ -145,10 +135,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
       frame.style.borderRadius = `${2 * (1 - eased)}px`;
       englishMessage.style.opacity = String(englishOpacity);
       englishMessage.style.maxWidth = `${textWidth}px`;
-      persianMessage.style.opacity = '1';
-      persianMessage.style.transform = 'none';
-      details.style.opacity = '1';
-      details.inert = false;
     };
 
     const scheduleUpdate = () => {
@@ -164,7 +150,6 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
       heroTop = hero.getBoundingClientRect().top + window.scrollY;
       runway = Math.max(hero.offsetHeight - sceneHeight, 1);
       coverScale = Math.max((sceneWidth + 2) / initialWidth, (sceneHeight + 2) / initialHeight);
-      titleSize = Math.max(1, Math.min(72, (sceneWidth - 40) / 7.5, sceneHeight / 4));
       scheduleUpdate();
     };
 
@@ -238,26 +223,7 @@ export function HomePage({ eventList }: { eventList?: CafeEvent[] }) {
                 <span className="block whitespace-nowrap">دوست شود جلوه از آن پوست شود پر زر</span>
               </p>
             </div>
-              <div ref={heroDetailsRef} className="hero-details absolute inset-x-5 bottom-[max(32px,calc(env(safe-area-inset-bottom)_+_24px))] z-[3] grid
-                justify-items-center gap-3 text-center text-cream opacity-100 [&>p]:m-0 [&>p]:max-w-[560px] [&>p]:text-[1.2rem]
-                max-[720px]:[&>p]:text-[1.05rem]">
-                <div ref={persianMessageRef} className="hero-message">
-                  <h1 id="hero-title">خانه سینادیا؛ سینا و نادیا</h1>
-                </div>
-                <p className="hero-tagline">کافه، فرهنگ، رویدادها و گالری زیورآلات در مشهد</p>
-                <div className="hero-actions m-0 flex flex-wrap justify-center gap-[.65rem] [&_.outline]:text-cream">
-                  <Link className="button primary inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
-                    py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-                    motion-reduce:transition-none border-transparent bg-red text-cream hover:bg-[#7c2d22]
-                    focus-visible:bg-[#7c2d22]" to={routes.menu}>منوی خانه</Link>
-                  <Link className="button outline inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
-                    py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-                    motion-reduce:transition-none border-current bg-transparent" to={routes.shop}>گالری زیورآلات</Link>
-                  <Link className="button outline inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border px-[1.1rem]
-                    py-[.55rem] no-underline transition-[background-color,color,border-color] duration-200 ease-[ease]
-                    motion-reduce:transition-none border-current bg-transparent" to={routes.events}>رویدادها</Link>
-                </div>
-              </div>
+              <h1 id="hero-title" className="sr-only">خانه سینادیا؛ سینا و نادیا</h1>
             {videoBlocked && !videoFailed && <button className="video-play button outline absolute right-4 bottom-4 z-[2] text-cream inline-flex min-h-11 cursor-pointer
               items-center justify-center rounded-full border px-[1.1rem] py-[.55rem] no-underline
               transition-[background-color,color,border-color] duration-200 ease-[ease] motion-reduce:transition-none

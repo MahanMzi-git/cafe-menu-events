@@ -96,7 +96,7 @@ export function SiteHeader({ active = '', onGallerySearch, eventList }: { active
   return <header data-home={active === 'home'} data-over-hero={overHero} data-search={searchOpen} ref={headerRef} className={`site-header${gallery ? ' shop-header' : ''}`} id="top">
     <Link className="brand flex min-w-0 items-center gap-[.55rem] no-underline" to={routes.landing} aria-label="خانه سینادیا، صفحه ورود">
       <span className="brand-mark grid size-[2.2rem] place-items-center rounded-full bg-cream
-        group-data-[home=true]/header:bg-transparent [&_img]:size-full [&_img]:object-contain" aria-hidden="true"><img src={assetUrl('/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="28" height="28" /></span>
+        group-data-[home=true]/header:bg-transparent [&_img]:size-full [&_img]:object-contain" aria-hidden="true"><img src={assetUrl(active === 'home' && overHero ? '/assets/cafe/images/sinadia-logo-hero.png' : '/assets/cafe/images/sinadia-logo-blue.png')} alt="" width="28" height="28" /></span>
       <span className="brand-copy grid leading-none [&_strong]:text-[1.2rem] max-[700px]:[&_strong]:text-[1.05rem] [&_small]:mt-1
         [&_small]:font-body [&_small]:text-[11px] [&_small]:font-semibold [&_small]:leading-none
         [&_small]:tracking-[.08em] [&_small]:text-start max-[400px]:[&_*]:whitespace-nowrap"><strong>خانه سینادیا</strong><small lang="en" dir="ltr">KHANE SINADIA</small></span>
