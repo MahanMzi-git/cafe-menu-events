@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CampaignManagerPanel from '../components/CampaignManagerPanel.jsx';
+import CheckoutSettlementSelector, { getSettlementSummaryText } from '../components/CheckoutSettlementSelector.jsx';
 import CustomerCrmPanel from '../components/CustomerCrmPanel.jsx';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
@@ -94,6 +95,7 @@ export default function SalesRegister({
   // New purchase draft state
   const [cart, setCart] = useState([]);
   const [purchaseDiscountPct, setPurchaseDiscountPct] = useState('0');
+  const [settlementMode, setSettlementMode] = useState('pos_terminal');
   const [paymentRows, setPaymentRows] = useState([{ id: 'p1', method: 'pos_terminal', amount: '' }]);
   const [note, setNote] = useState('');
   const [draftKey, setDraftKey] = useState(() => makeIdemKey('buy'));
@@ -342,10 +344,6 @@ export default function SalesRegister({
     setCart((prev) => prev.map((r) => (r.menu_item_id === id ? { ...r, discount_percent: pct } : r)));
   }
 
-  function fillExactPayment() {
-    setPaymentRows([{ id: 'p1', method: paymentRows[0]?.method || 'pos_terminal', amount: formatPriceEN(pricing.finalPayable) }]);
-  }
-
   function addPaymentRow() {
     const rem = Math.max(0, pricing.finalPayable - enteredPaymentTotal);
     setPaymentRows((prev) => [
@@ -370,20 +368,27 @@ export default function SalesRegister({
       return;
     }
 
+    const hasCampaign = Boolean(selectedCampaignId);
     const validPayments = paymentRows
       .map((r) => ({ method: r.method, amount_toman: parseTomanInput(r.amount) }))
       .filter((r) => r.amount_toman > 0);
 
-    // If user left payment amount blank with a single row and no campaign is selected, settle full amount.
-    // When a campaign is selected, backend computes the exact discounted payable; send explicit payments only.
-    const hasCampaign = Boolean(selectedCampaignId);
-    const paymentsPayload =
-      validPayments.length === 0 && pricing.finalPayable > 0 && !hasCampaign
-        ? [{ method: paymentRows[0]?.method || 'pos_terminal', amount_toman: pricing.finalPayable }]
-        : validPayments;
+    const isExplicitFullMode =
+      settlementMode === 'cash' || settlementMode === 'pos_terminal' || settlementMode === 'card_to_card';
+    const isExplicitUnpaid = settlementMode === 'unpaid';
 
-    const totalPaying = paymentsPayload.reduce((acc, r) => acc + r.amount_toman, 0);
-    if (!hasCampaign && totalPaying > pricing.finalPayable) {
+    if (settlementMode === 'custom' && validPayments.length === 0) {
+      setFormError('در حالت پرداخت جزئی یا ترکیبی، وارد کردن حداقل یک مبلغ پرداختی الزامی است.');
+      return;
+    }
+
+    const totalPaying = isExplicitFullMode
+      ? pricing.finalPayable
+      : isExplicitUnpaid
+        ? 0
+        : validPayments.reduce((acc, r) => acc + r.amount_toman, 0);
+
+    if (settlementMode === 'custom' && !hasCampaign && totalPaying > pricing.finalPayable) {
       setFormError('مجموع مبالغ پرداختی نمی‌تواند بیشتر از مبلغ قابل پرداخت باشد.');
       return;
     }
@@ -397,9 +402,13 @@ export default function SalesRegister({
           discount_percent: r.discount_percent || 0,
         })),
         purchase_discount_percent: pricing.pPct,
-        payments: paymentsPayload,
         note: note.trim(),
       };
+      if (isExplicitFullMode || isExplicitUnpaid) {
+        payload.settlement_mode = settlementMode;
+      } else {
+        payload.payments = validPayments;
+      }
       if (hasCampaign) {
         payload.campaign_id = Number(selectedCampaignId);
       }
@@ -409,6 +418,14 @@ export default function SalesRegister({
         if (customerName.trim()) payload.customer_name = customerName.trim();
         if (customerPhone.trim()) payload.customer_phone = customerPhone.trim();
       }
+
+      const demoPayments = isExplicitFullMode
+        ? pricing.finalPayable > 0
+          ? [{ method: settlementMode, amount_toman: pricing.finalPayable }]
+          : []
+        : isExplicitUnpaid
+          ? []
+          : validPayments;
 
       let created;
       if (liveMode && apiClient) {
@@ -424,7 +441,10 @@ export default function SalesRegister({
           customer_name_snapshot: selectedCustomer?.name || customerName.trim(),
           customer_phone_snapshot: selectedCustomer?.phone || customerPhone.trim(),
           financial_status: totalPaying >= pricing.finalPayable ? 'paid' : totalPaying > 0 ? 'partially_paid' : 'unpaid',
-          payment_method_summary: new Set(paymentsPayload.map((p) => p.method)).size > 1 ? 'mixed' : paymentsPayload[0]?.method || 'unpaid',
+          payment_method_summary:
+            new Set(demoPayments.map((p) => p.method)).size > 1
+              ? 'mixed'
+              : demoPayments[0]?.method || 'unpaid',
           subtotal_toman: pricing.subtotal,
           total_discount_toman: pricing.totalDiscount,
           final_payable_toman: pricing.finalPayable,
@@ -440,7 +460,7 @@ export default function SalesRegister({
             quantity: r.quantity,
             final_line_toman: r.price * r.quantity,
           })),
-          payments: paymentsPayload.map((p, i) => ({ id: i + 1, ...p })),
+          payments: demoPayments.map((p, i) => ({ id: i + 1, ...p })),
           audit_logs: [],
         };
         setPurchases((prev) => [created, ...prev]);
@@ -450,6 +470,7 @@ export default function SalesRegister({
       setCart([]);
       setPurchaseDiscountPct('0');
       setSelectedCampaignId('');
+      setSettlementMode('pos_terminal');
       setPaymentRows([{ id: 'p1', method: 'pos_terminal', amount: '' }]);
       setNote('');
       clearCustomer();
@@ -855,71 +876,34 @@ export default function SalesRegister({
                 </div>
               )}
 
-              {/* Purchase Discount & Payment Methods (Single or Split/Mixed) */}
-              <div className="sales-payment-box" data-testid="sales-payment-section">
-                <div className="sales-customer-top" style={{ marginBottom: 0 }}>
-                  <strong>پرداخت و تسویه</strong>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                    <button type="button" className="secondary-button" onClick={fillExactPayment} style={{ minHeight: '34px', padding: '0 0.7rem', fontSize: '0.8rem' }}>
-                      تسویه کامل
-                    </button>
-                    <button type="button" className="secondary-button" onClick={addPaymentRow} data-testid="sales-add-payment-row" style={{ minHeight: '34px', padding: '0 0.7rem', fontSize: '0.8rem' }}>
-                      + پرداخت ترکیبی
-                    </button>
-                  </div>
+              {/* Explicit Settlement Mode & Split/Partial Payments */}
+              <CheckoutSettlementSelector
+                settlementMode={settlementMode}
+                onSelectMode={setSettlementMode}
+                paymentRows={paymentRows}
+                onChangePaymentRows={setPaymentRows}
+                onAddPaymentRow={addPaymentRow}
+                paymentOptions={PAYMENT_OPTIONS}
+                pricingFinalPayable={pricing.finalPayable}
+                hasCampaign={Boolean(selectedCampaignId)}
+              />
+
+              <div className="sales-form-row" style={{ marginBottom: '0.65rem' }}>
+                <div className="sales-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="sales-purchase-discount">تخفیف کل فاکتور (درصد)</label>
+                  <input
+                    id="sales-purchase-discount"
+                    type="number"
+                    min={0}
+                    max={100}
+                    dir="ltr"
+                    value={purchaseDiscountPct}
+                    onChange={(e) => setPurchaseDiscountPct(e.target.value)}
+                  />
                 </div>
-
-                {paymentRows.map((row, idx) => (
-                  <div key={row.id} className="sales-payment-row">
-                    <SelectMenu
-                      ariaLabel={`روش پرداخت ${idx + 1}`}
-                      value={row.method}
-                      onChange={(val) => setPaymentRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, method: val } : r)))}
-                      options={PAYMENT_OPTIONS}
-                    />
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      dir="ltr"
-                      aria-label={`مبلغ پرداخت ${idx + 1} (تومان)`}
-                      placeholder={idx === 0 && paymentRows.length === 1 ? `خالی = تسویه کامل (${formatTomanEN(pricing.finalPayable)})` : 'مبلغ به تومان'}
-                      value={row.amount}
-                      onChange={(e) => {
-                        const formatted = formatPriceEN(e.target.value);
-                        setPaymentRows((prev) => prev.map((r) => (r.id === row.id ? { ...r, amount: formatted } : r)));
-                      }}
-                      data-testid={`sales-payment-amount-${idx}`}
-                    />
-                    {paymentRows.length > 1 && (
-                      <button
-                        type="button"
-                        className="icon-button danger-text"
-                        aria-label="حذف ردیف پرداخت"
-                        onClick={() => setPaymentRows((prev) => prev.filter((r) => r.id !== row.id))}
-                      >
-                        <Icon name="trash" size={16} />
-                      </button>
-                    )}
-                  </div>
-                ))}
-
-                <div className="sales-form-row" style={{ marginBottom: 0 }}>
-                  <div className="sales-field" style={{ marginBottom: 0 }}>
-                    <label htmlFor="sales-purchase-discount">تخفیف کل فاکتور (درصد)</label>
-                    <input
-                      id="sales-purchase-discount"
-                      type="number"
-                      min={0}
-                      max={100}
-                      dir="ltr"
-                      value={purchaseDiscountPct}
-                      onChange={(e) => setPurchaseDiscountPct(e.target.value)}
-                    />
-                  </div>
-                  <div className="sales-field" style={{ marginBottom: 0 }}>
-                    <label htmlFor="sales-note">توضیح فاکتور (اختیاری)</label>
-                    <input id="sales-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح مالی یا رسید…" />
-                  </div>
+                <div className="sales-field" style={{ marginBottom: 0 }}>
+                  <label htmlFor="sales-note">توضیح فاکتور (اختیاری)</label>
+                  <input id="sales-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="توضیح مالی یا رسید…" />
                 </div>
               </div>
 
@@ -944,10 +928,12 @@ export default function SalesRegister({
               {formError && <p className="field-error" role="alert" style={{ marginTop: '0.6rem' }}>{formError}</p>}
 
               <div className="sales-card-footer" style={{ marginTop: '0.85rem' }}>
-                <small style={{ color: '#6b6358' }}>
-                  {enteredPaymentTotal > 0
-                    ? `پرداخت واردشده: ${formatTomanEN(enteredPaymentTotal)} تومان · مانده: ${formatTomanEN(Math.max(0, pricing.finalPayable - enteredPaymentTotal))} تومان`
-                    : 'با ثبت، فاکتور با روش پرداخت انتخابی تسویه می‌شود.'}
+                <small style={{ color: settlementMode === 'unpaid' ? '#8b3023' : '#6b6358' }} data-testid="sales-settlement-summary">
+                  {getSettlementSummaryText(settlementMode, {
+                    hasCampaign: Boolean(selectedCampaignId),
+                    finalPayable: pricing.finalPayable,
+                    enteredPaymentTotal,
+                  })}
                 </small>
                 <button type="submit" className="primary-button" disabled={submitting} data-testid="sales-submit-purchase">
                   {submitting ? 'در حال ثبت…' : 'ثبت و نهایی‌سازی خرید'}

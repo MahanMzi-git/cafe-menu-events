@@ -1184,6 +1184,7 @@ class SalesFoundationAPITests(TestCase):
                 ],
                 "campaign_id": fixed_id,
                 "purchase_discount_percent": 10,  # 10% of 310k = 31k + 30k fixed = 61k
+                "settlement_mode": "cash",
             },
             format="json",
         )
@@ -1300,6 +1301,7 @@ class SalesFoundationAPITests(TestCase):
                 "items": fix_items,
                 "campaign_id": cid_fix,
                 "purchase_discount_percent": 20,
+                "settlement_mode": "cash",
             },
             format="json",
         )
@@ -1513,6 +1515,7 @@ class SalesFoundationAPITests(TestCase):
             {
                 "items": [{"menu_item_id": target_item.pk, "quantity": 1}],
                 "campaign_id": cid,
+                "settlement_mode": "pos_terminal",
             },
             format="json",
         )
@@ -1990,6 +1993,431 @@ class SalesFoundationAPITests(TestCase):
         self.assertEqual(past_day.status_code, 200)
         self.assertEqual(past_day.data["pagination"]["total_filtered"], 0)
         self.assertEqual(len(past_day.data["purchases"]), 0)
+
+    def test_pr_a1_explicit_settlement_modes_campaign_and_idempotency(self):
+        """PR-A1: Explicit settlement_mode (cash/pos_terminal/card_to_card/unpaid), campaigns, validation & idempotency."""
+        items_in = [{"menu_item_id": self.espresso.pk, "quantity": 1}]  # 190,000 Toman
+
+        # 1-3. Full settlement for each explicit payment method (non-campaign)
+        for method in ("cash", "pos_terminal", "card_to_card"):
+            res = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "items": items_in,
+                    "settlement_mode": method,
+                    "final_payable_toman": 1,  # Must be ignored by authoritative server pricing
+                },
+                format="json",
+            )
+            self.assertEqual(res.status_code, 201, res.data)
+            p = res.data["purchase"]
+            self.assertEqual(p["final_payable_toman"], 190000)
+            self.assertEqual(p["paid_amount_toman"], 190000)
+            self.assertEqual(p["remaining_balance_toman"], 0)
+            self.assertEqual(p["financial_status"], "paid")
+            self.assertEqual(p["payment_method_summary"], method)
+            self.assertEqual(len(p["payments"]), 1)
+            self.assertEqual(p["payments"][0]["method"], method)
+            self.assertEqual(p["payments"][0]["amount_toman"], 190000)
+
+        # 4. Explicit unpaid checkout creates 0 payment rows
+        unpaid_res = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "settlement_mode": "unpaid"},
+            format="json",
+        )
+        self.assertEqual(unpaid_res.status_code, 201, unpaid_res.data)
+        up = unpaid_res.data["purchase"]
+        self.assertEqual(up["financial_status"], "unpaid")
+        self.assertEqual(up["payment_method_summary"], "unpaid")
+        self.assertEqual(up["paid_amount_toman"], 0)
+        self.assertEqual(up["remaining_balance_toman"], 190000)
+        self.assertEqual(len(up["payments"]), 0)
+
+        # 5-6. Campaign (10% off 190,000 -> 171,000) + each settlement mode + unpaid
+        campaign = DiscountCampaign.objects.create(
+            name="کمپین ۱۰٪ نوروز",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=10,
+            is_active=True,
+        )
+        for method in ("cash", "pos_terminal", "card_to_card"):
+            cres = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {"items": items_in, "campaign_id": campaign.pk, "settlement_mode": method},
+                format="json",
+            )
+            self.assertEqual(cres.status_code, 201, cres.data)
+            cp = cres.data["purchase"]
+            self.assertEqual(cp["final_payable_toman"], 171000)
+            self.assertEqual(cp["paid_amount_toman"], 171000)
+            self.assertEqual(cp["remaining_balance_toman"], 0)
+            self.assertEqual(cp["financial_status"], "paid")
+            self.assertEqual(cp["payment_method_summary"], method)
+            self.assertEqual(len(cp["payments"]), 1)
+            self.assertEqual(cp["payments"][0]["amount_toman"], 171000)
+
+        camp_unpaid = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "campaign_id": campaign.pk, "settlement_mode": "unpaid"},
+            format="json",
+        )
+        self.assertEqual(camp_unpaid.status_code, 201, camp_unpaid.data)
+        self.assertEqual(camp_unpaid.data["purchase"]["final_payable_toman"], 171000)
+        self.assertEqual(camp_unpaid.data["purchase"]["paid_amount_toman"], 0)
+        self.assertEqual(camp_unpaid.data["purchase"]["financial_status"], "unpaid")
+        self.assertEqual(len(camp_unpaid.data["purchase"]["payments"]), 0)
+
+        # 7-9. Empty or contradictory settlement payloads rejected with 400
+        empty_res = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "payments": []},
+            format="json",
+        )
+        self.assertEqual(empty_res.status_code, 400)
+
+        omitted_res = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "campaign_id": campaign.pk},
+            format="json",
+        )
+        self.assertEqual(omitted_res.status_code, 400)
+
+        contradictory_paid = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "settlement_mode": "cash",
+                "payments": [{"method": "cash", "amount_toman": 190000}],
+            },
+            format="json",
+        )
+        self.assertEqual(contradictory_paid.status_code, 400)
+
+        contradictory_unpaid = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "settlement_mode": "unpaid",
+                "payments": [{"method": "cash", "amount_toman": 100000}],
+            },
+            format="json",
+        )
+        self.assertEqual(contradictory_unpaid.status_code, 400)
+
+        # 10. Split-payment regression (no settlement_mode, explicit payments)
+        split_res = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "payments": [
+                    {"method": "cash", "amount_toman": 90000},
+                    {"method": "pos_terminal", "amount_toman": 100000},
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(split_res.status_code, 201, split_res.data)
+        self.assertEqual(split_res.data["purchase"]["financial_status"], "paid")
+        self.assertEqual(split_res.data["purchase"]["payment_method_summary"], "mixed")
+
+        # 11-12. Idempotency replay on identical settlement_mode, 409 conflict on changed settlement_mode
+        idem_first = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "campaign_id": campaign.pk,
+                "settlement_mode": "cash",
+                "idempotency_key": "pr-a1-idem-001",
+            },
+            format="json",
+        )
+        self.assertEqual(idem_first.status_code, 201)
+        idem_replay = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": items_in,
+                "campaign_id": campaign.pk,
+                "settlement_mode": "cash",
+                "idempotency_key": "pr-a1-idem-001",
+            },
+            format="json",
+        )
+        self.assertEqual(idem_replay.status_code, 200)
+        self.assertTrue(idem_replay.data["idempotent_replay"])
+        self.assertEqual(idem_replay.data["purchase"]["id"], idem_first.data["purchase"]["id"])
+
+        for conflict_mode in ("pos_terminal", "unpaid"):
+            idem_conflict = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "items": items_in,
+                    "campaign_id": campaign.pk,
+                    "settlement_mode": conflict_mode,
+                    "idempotency_key": "pr-a1-idem-001",
+                },
+                format="json",
+            )
+            self.assertEqual(idem_conflict.status_code, 409)
+
+        # 13. Permission & CSRF enforcement regression
+        anon = APIClient()
+        self.assertIn(
+            anon.post(
+                "/api/v1/manage/sales/purchases/",
+                {"items": items_in, "settlement_mode": "cash"},
+                format="json",
+            ).status_code,
+            (401, 403),
+        )
+        csrf_client = APIClient(enforce_csrf_checks=True)
+        csrf_client.force_authenticate(user=self.staff)
+        # Session auth enforces CSRF on unsafe POST
+        csrf_client.force_authenticate(user=None)
+        csrf_client.force_login(self.staff)
+        no_csrf = csrf_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {"items": items_in, "settlement_mode": "cash"},
+            format="json",
+        )
+        self.assertEqual(no_csrf.status_code, 403)
+
+    def test_pr_a1_zero_payable_100_percent_discount_settlement(self):
+        """100%-discounted zero-payable purchases succeed cleanly under explicit settlement modes with 0 payment rows."""
+        mgr_client = APIClient()
+        mgr_client.force_authenticate(user=self.manager)
+        camp_res = mgr_client.post(
+            "/api/v1/manage/sales/campaigns/",
+            {
+                "name": "کمپین ۱۰۰٪ رایگان تست",
+                "scope": "purchase",
+                "discount_type": "percentage",
+                "percentage": 100,
+                "is_active": False,
+            },
+            format="json",
+        )
+        self.assertEqual(camp_res.status_code, 201)
+        cid = camp_res.data["campaign"]["id"]
+        preview = mgr_client.post("/api/v1/manage/sales/campaigns/preview/", {"campaign_id": cid}, format="json")
+        self.assertEqual(preview.status_code, 200)
+        act = mgr_client.patch(
+            f"/api/v1/manage/sales/campaigns/{cid}/",
+            {"is_active": True, "preview_token": preview.data["preview"]["preview_token"]},
+            format="json",
+        )
+        self.assertEqual(act.status_code, 200)
+
+        for mode in ("cash", "unpaid"):
+            res = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": cid,
+                    "settlement_mode": mode,
+                },
+                format="json",
+            )
+            self.assertEqual(res.status_code, 201, res.data)
+            purchase = res.data["purchase"]
+            self.assertEqual(purchase["final_payable_toman"], 0)
+            self.assertEqual(purchase["paid_amount_toman"], 0)
+            self.assertEqual(purchase["remaining_balance_toman"], 0)
+            self.assertEqual(purchase["financial_status"], "paid")
+            self.assertEqual(len(purchase["payments"]), 0)
+            # Zero-paid purchase must reject phantom refunds
+            refund_res = mgr_client.post(
+                f"/api/v1/manage/sales/purchases/{purchase['id']}/refund/",
+                {"amount_toman": 1000, "method": "cash", "reason": "phantom refund check"},
+                format="json",
+            )
+            self.assertEqual(refund_res.status_code, 400)
+
+    def test_aud001_rejected_purchase_never_commits_customer_or_partial_records(self):
+        """AUD-001: Rejected purchase requests (400/404) must never leak orphaned or duplicate Customer rows."""
+        from datetime import timedelta
+        from django.utils import timezone
+        from apps.sales.models import LoyaltyLedger, PurchaseAuditLog
+
+        inactive_camp = DiscountCampaign.objects.create(
+            name="کمپین غیرفعال AUD001",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=15,
+            is_active=False,
+        )
+        expired_camp = DiscountCampaign.objects.create(
+            name="کمپین منقضی AUD001",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=10,
+            is_active=True,
+            ends_at=timezone.now() - timedelta(days=1),
+        )
+        non_stack_camp = DiscountCampaign.objects.create(
+            name="کمپین غیرتجمیعی AUD001",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=10,
+            stackable=False,
+            is_active=True,
+        )
+
+        def snapshot_counts():
+            return (
+                Customer.objects.count(),
+                Purchase.objects.count(),
+                PurchasePayment.objects.count(),
+                LoyaltyLedger.objects.count(),
+                PurchaseAuditLog.objects.count(),
+            )
+
+        base_counts = snapshot_counts()
+
+        # 6.1 New phone customer + overpayment -> 400, zero writes committed
+        r1 = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مشتری تلفن اضافه پرداخت",
+                "customer_phone": "09158887766",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "payments": [{"method": "cash", "amount_toman": 999999}],
+            },
+            format="json",
+        )
+        self.assertEqual(r1.status_code, 400)
+        self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.2 Name-only customer + overpayment -> 400, zero writes committed
+        r2 = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مشتری فقط نام اضافه پرداخت",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "payments": [{"method": "pos_terminal", "amount_toman": 999999}],
+            },
+            format="json",
+        )
+        self.assertEqual(r2.status_code, 400)
+        self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.3 Inactive campaign repeated twice (both phone and name-only) -> 400, zero customers / zero duplicates
+        for _ in range(2):
+            r3a = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "customer_name": "مشتری کمپین غیرفعال",
+                    "customer_phone": "09157776655",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": inactive_camp.pk,
+                    "settlement_mode": "cash",
+                },
+                format="json",
+            )
+            self.assertEqual(r3a.status_code, 400)
+            r3b = self.client.post(
+                "/api/v1/manage/sales/purchases/",
+                {
+                    "customer_name": "مشتری نام‌دار تکراری AUD001",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": inactive_camp.pk,
+                    "settlement_mode": "cash",
+                },
+                format="json",
+            )
+            self.assertEqual(r3b.status_code, 400)
+        self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.4 Expired campaign + non-stackable conflict + nonexistent campaign
+        for bad_payload, expected_code in [
+            (
+                {
+                    "customer_name": "مشتری منقضی",
+                    "customer_phone": "09156665544",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": expired_camp.pk,
+                    "settlement_mode": "cash",
+                },
+                400,
+            ),
+            (
+                {
+                    "customer_name": "مشتری غیرتجمیعی",
+                    "customer_phone": "09155554433",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "purchase_discount_percent": 5,
+                    "campaign_id": non_stack_camp.pk,
+                    "settlement_mode": "cash",
+                },
+                400,
+            ),
+            (
+                {
+                    "customer_name": "مشتری کمپین ناموجود",
+                    "customer_phone": "09154443322",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": 999999,
+                    "settlement_mode": "cash",
+                },
+                404,
+            ),
+        ]:
+            res = self.client.post("/api/v1/manage/sales/purchases/", bad_payload, format="json")
+            self.assertEqual(res.status_code, expected_code)
+            self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.5 Negative payment, contradictory settlement + payments, empty payments
+        for bad_pay in [
+            {
+                "customer_name": "مشتری منفی",
+                "customer_phone": "09153332211",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "payments": [{"method": "cash", "amount_toman": -5000}],
+            },
+            {
+                "customer_name": "مشتری متناقض",
+                "customer_phone": "09152221100",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "settlement_mode": "cash",
+                "payments": [{"method": "cash", "amount_toman": 10000}],
+            },
+            {
+                "customer_name": "مشتری مبهم",
+                "customer_phone": "09151110099",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "payments": [],
+            },
+        ]:
+            res = self.client.post("/api/v1/manage/sales/purchases/", bad_pay, format="json")
+            self.assertEqual(res.status_code, 400)
+            self.assertEqual(snapshot_counts(), base_counts)
+
+        # 6.6 Valid purchases still work cleanly for new phone, name-only, and existing customer
+        ok_phone = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مشتری معتبر تلفن",
+                "customer_phone": "09158887766",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "settlement_mode": "cash",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_phone.status_code, 201, ok_phone.data)
+        self.assertEqual(Customer.objects.filter(normalized_phone="09158887766").count(), 1)
+
+        ok_name = self.client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "customer_name": "مشتری معتبر فقط نام",
+                "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                "settlement_mode": "pos_terminal",
+            },
+            format="json",
+        )
+        self.assertEqual(ok_name.status_code, 201, ok_name.data)
+        self.assertEqual(Customer.objects.filter(name="مشتری معتبر فقط نام").count(), 1)
 
 
 class SalesConcurrencyIdempotencyTests(TransactionTestCase):
@@ -2474,3 +2902,50 @@ class SalesConcurrencyIdempotencyTests(TransactionTestCase):
             ).status_code,
             400,
         )
+
+    def test_aud001_concurrent_rejected_purchases_leave_zero_customers(self):
+        """AUD-001 (PG concurrency): 5 simultaneous rejected purchases with new customers commit zero rows."""
+        from concurrent.futures import ThreadPoolExecutor
+        from django.db import close_old_connections
+
+        inactive = DiscountCampaign.objects.create(
+            name="کمپین همزمان غیرفعال AUD001",
+            scope=DiscountCampaign.Scope.PURCHASE,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=15,
+            is_active=False,
+        )
+        before_customers = Customer.objects.count()
+        before_purchases = Purchase.objects.count()
+        barrier = threading.Barrier(5)
+
+        def worker(idx: int):
+            close_old_connections()
+            cli = APIClient()
+            cli.force_authenticate(user=self.staff)
+            barrier.wait(timeout=10)
+            payload = (
+                {
+                    "customer_name": f"مشتری همزمان {idx}",
+                    "customer_phone": f"0915900000{idx}",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "payments": [{"method": "cash", "amount_toman": 999999}],
+                }
+                if idx % 2 == 0
+                else {
+                    "customer_name": "مشتری همزمان تکراری",
+                    "items": [{"menu_item_id": self.espresso.pk, "quantity": 1}],
+                    "campaign_id": inactive.pk,
+                    "settlement_mode": "cash",
+                }
+            )
+            res = cli.post("/api/v1/manage/sales/purchases/", payload, format="json")
+            close_old_connections()
+            return res.status_code
+
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            statuses = list(ex.map(worker, range(5)))
+
+        self.assertEqual(statuses, [400, 400, 400, 400, 400])
+        self.assertEqual(Customer.objects.count(), before_customers)
+        self.assertEqual(Purchase.objects.count(), before_purchases)

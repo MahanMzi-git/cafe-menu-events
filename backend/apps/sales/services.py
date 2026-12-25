@@ -107,6 +107,7 @@ def compute_purchase_payload_hash(data: dict) -> str:
         "note": (data.get("note") or "").strip(),
         "purchase_discount_percent": int(data.get("purchase_discount_percent") or 0),
         "campaign_id": data.get("campaign_id"),
+        "settlement_mode": data.get("settlement_mode") or None,
         "items": [
             {
                 "menu_item_id": int(it["menu_item_id"]),

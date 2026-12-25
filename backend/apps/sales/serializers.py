@@ -276,6 +276,13 @@ class PaymentEntryInputSerializer(serializers.Serializer):
 
 
 class PurchaseCreateSerializer(serializers.Serializer):
+    SETTLEMENT_MODE_CHOICES = (
+        (PurchasePayment.Method.CASH, "نقدی (تسویه کامل)"),
+        (PurchasePayment.Method.POS_TERMINAL, "کارت‌خوان (تسویه کامل)"),
+        (PurchasePayment.Method.CARD_TO_CARD, "کارت‌به‌کارت (تسویه کامل)"),
+        ("unpaid", "ثبت بدون پرداخت (پرداخت‌نشده)"),
+    )
+
     customer_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     customer_name = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     customer_phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
@@ -283,8 +290,36 @@ class PurchaseCreateSerializer(serializers.Serializer):
     purchase_discount_percent = serializers.IntegerField(min_value=0, max_value=100, required=False, default=0)
     campaign_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     idempotency_key = serializers.CharField(max_length=128, required=False, allow_blank=True, default="")
+    settlement_mode = serializers.ChoiceField(
+        choices=SETTLEMENT_MODE_CHOICES,
+        required=False,
+        allow_null=True,
+        default=None,
+    )
     items = PurchaseItemInputSerializer(many=True, allow_empty=False)
     payments = PaymentEntryInputSerializer(many=True, required=False, default=list)
+
+    def validate(self, attrs):
+        settlement_mode = attrs.get("settlement_mode")
+        payments = attrs.get("payments") or []
+        if settlement_mode and payments:
+            raise serializers.ValidationError(
+                {
+                    "settlement_mode": (
+                        "امکان ارسال هم‌زمان روش تسویه صریح و فهرست پرداخت‌های جزئی وجود ندارد."
+                    )
+                }
+            )
+        if not settlement_mode and not payments:
+            raise serializers.ValidationError(
+                {
+                    "settlement_mode": (
+                        "لطفاً روش تسویه (نقدی، کارت‌خوان، کارت‌به‌کارت یا ثبت بدون پرداخت) "
+                        "یا مبالغ پرداختی را به‌صورت صریح مشخص کنید."
+                    )
+                }
+            )
+        return attrs
 
     def validate_customer_phone(self, value: str) -> str:
         raw = (value or "").strip()

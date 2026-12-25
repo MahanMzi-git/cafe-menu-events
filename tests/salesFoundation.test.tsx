@@ -310,4 +310,97 @@ describe('PR08 Simple Sales & Customer Foundation (Restaurant Workflow Removed)'
     });
     expect(onReload).toHaveBeenCalled();
   });
+
+  it('PR-A1: sends explicit settlement_mode for campaign & unpaid checkouts and blocks blank custom mode', async () => {
+    const createSalesPurchase = vi.fn().mockResolvedValue({
+      purchase: {
+        id: 501,
+        receipt_code: 'SIN-000501',
+        financial_status: 'paid',
+        payment_method_summary: 'cash',
+        final_payable_toman: 171000,
+        paid_amount_toman: 171000,
+        remaining_balance_toman: 0,
+        items: [],
+        payments: [{ id: 1, method: 'cash', amount_toman: 171000 }],
+        audit_logs: [],
+      },
+    });
+    const apiClient = {
+      listSalesPurchases: vi.fn().mockResolvedValue({
+        purchases: [],
+        summary: { successful_purchase_count: 0, net_sales_toman: 0, average_purchase_toman: 0 },
+        pagination: { page: 1, page_size: 12, total_filtered: 0, total_pages: 1 },
+      }),
+      listDiscountCampaigns: vi.fn().mockResolvedValue({
+        campaigns: [
+          {
+            id: 42,
+            name: 'کمپین تست ۱۰٪',
+            scope: 'purchase',
+            discount_type: 'percentage',
+            percentage: 10,
+            is_active: true,
+            is_currently_valid: true,
+          },
+        ],
+      }),
+      listSalesCustomers: vi.fn().mockResolvedValue({ customers: [] }),
+      getCustomerMetrics: vi.fn().mockResolvedValue({ customers: [], summary: {}, pagination: {} }),
+      createSalesPurchase,
+    };
+
+    const host = renderEl(
+      <SalesRegister
+        menu={SAMPLE_MENU}
+        categories={SAMPLE_CATS}
+        apiClient={apiClient}
+        liveMode={true}
+        currentUser={{ username: 'mgr', is_manager: true, is_superuser: false }}
+        onNotify={vi.fn()}
+      />
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Add espresso and choose explicit cash full settlement
+    act(() => {
+      (host.querySelector('[data-testid="sales-menu-item-1"]') as HTMLButtonElement).click();
+      (host.querySelector('[data-testid="sales-settlement-mode-cash"]') as HTMLButtonElement).click();
+    });
+    expect(host.querySelector('[data-testid="sales-settlement-summary"]')?.textContent).toContain('تسویه کامل نقدی');
+
+    await act(async () => {
+      (host.querySelector('[data-testid="sales-submit-purchase"]') as HTMLButtonElement).click();
+    });
+    expect(createSalesPurchase).toHaveBeenCalledTimes(1);
+    const [cashPayload] = createSalesPurchase.mock.calls[0];
+    expect(cashPayload.settlement_mode).toBe('cash');
+    expect(cashPayload.payments).toBeUndefined();
+
+    // Custom mode with blank amount must show error and NOT submit
+    act(() => {
+      (host.querySelector('[data-testid="sales-menu-item-1"]') as HTMLButtonElement).click();
+      (host.querySelector('[data-testid="sales-settlement-mode-custom"]') as HTMLButtonElement).click();
+    });
+    await act(async () => {
+      (host.querySelector('[data-testid="sales-submit-purchase"]') as HTMLButtonElement).click();
+    });
+    expect(createSalesPurchase).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('حداقل یک مبلغ پرداختی');
+
+    // Explicit unpaid mode submits settlement_mode='unpaid' with no payments array
+    act(() => {
+      (host.querySelector('[data-testid="sales-settlement-mode-unpaid"]') as HTMLButtonElement).click();
+    });
+    expect(host.querySelector('[data-testid="sales-unpaid-notice"]')).not.toBeNull();
+    await act(async () => {
+      (host.querySelector('[data-testid="sales-submit-purchase"]') as HTMLButtonElement).click();
+    });
+    expect(createSalesPurchase).toHaveBeenCalledTimes(2);
+    const [unpaidPayload] = createSalesPurchase.mock.calls[1];
+    expect(unpaidPayload.settlement_mode).toBe('unpaid');
+    expect(unpaidPayload.payments).toBeUndefined();
+  });
 });
