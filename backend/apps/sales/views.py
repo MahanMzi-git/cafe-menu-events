@@ -55,6 +55,7 @@ from .services import (
     compute_purchase_payload_hash,
     compute_purchase_pricing,
     extract_campaign_spec,
+    extract_manual_line_discount_percent,
     format_receipt_code,
     get_customer_metrics_map,
     issue_campaign_preview_token,
@@ -893,14 +894,25 @@ class PurchaseCorrectView(SalesManagementAPIView):
             if "items" in data or "purchase_discount_percent" in data:
                 items_in = data.get("items")
                 if items_in is None:
+                    existing_items = list(purchase.items.all())
+                    if any(it.menu_item_id is None for it in existing_items):
+                        return Response(
+                            {
+                                "detail": (
+                                    "این فاکتور شامل محصول حذف‌شده از منو است. "
+                                    "امکان تغییر تخفیف کلی بدون ارسال فهرست کامل اقلام معتبر وجود ندارد؛ "
+                                    "برای حفظ سوابق تاریخی فقط توضیح فاکتور را اصلاح کنید یا فهرست کامل اقلام معتبر ارسال نمایید."
+                                )
+                            },
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
                     items_in = [
                         {
                             "menu_item_id": it.menu_item_id,
                             "quantity": it.quantity,
-                            "discount_percent": it.discount_percent,
+                            "discount_percent": extract_manual_line_discount_percent(it),
                         }
-                        for it in purchase.items.all()
-                        if it.menu_item_id is not None
+                        for it in existing_items
                     ]
                 menu_ids = {entry["menu_item_id"] for entry in items_in}
                 menu_map = {
