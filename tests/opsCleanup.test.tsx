@@ -8,6 +8,8 @@ import Shell from '../admin-panel/src/layouts/Shell.jsx';
 import Dashboard from '../admin-panel/src/pages/Dashboard.jsx';
 // @ts-expect-error Admin panel page is plain JSX without .d.ts declarations
 import SalesRegister from '../admin-panel/src/pages/SalesRegister.jsx';
+// @ts-expect-error Admin panel service is plain JS without .d.ts declarations
+import { createAdminApiClient } from '../admin-panel/src/services/api.js';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -22,7 +24,9 @@ const EMPTY_DATA = {
 
 const roots: Array<{ unmount: () => void }> = [];
 afterEach(() => {
-  while (roots.length) roots.pop()?.unmount();
+  act(() => {
+    while (roots.length) roots.pop()?.unmount();
+  });
   document.body.innerHTML = '';
 });
 
@@ -100,11 +104,83 @@ describe('PR-OPS-CLEANUP: Shell notifications, Dashboard pill, Global Search, Su
         await Promise.resolve();
         await Promise.resolve();
       });
-      expect(apiClient.listSalesPurchases).toHaveBeenCalledWith({ q: 'نیما', page_size: 4 });
-      expect(apiClient.searchSalesCustomers).toHaveBeenCalledWith({ q: 'نیما', page_size: 4 });
+      expect(apiClient.listSalesPurchases).toHaveBeenCalledWith(
+        { q: 'نیما', page_size: 4 },
+        expect.objectContaining({ suppressExpiryCallback: true })
+      );
+      expect(apiClient.searchSalesCustomers).toHaveBeenCalledWith(
+        { q: 'نیما', page_size: 4 },
+        expect.objectContaining({ suppressExpiryCallback: true })
+      );
       expect(host.textContent).toContain('SIN-000012');
       expect(host.textContent).toContain('نیما اکبری');
     } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('SYS-P2-03: real createAdminApiClient does NOT invoke onSessionExpired when global search receives 403', async () => {
+    vi.useFakeTimers();
+    const onSessionExpired = vi.fn();
+    const fetchMock = vi.fn().mockImplementation((url: string) => {
+      if (url.includes('/manage/expenses/')) {
+        return Promise.resolve({
+          ok: false,
+          status: 403,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: () => Promise.resolve({ detail: 'Forbidden' }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        json: () =>
+          Promise.resolve(
+            url.includes('/purchases/')
+              ? { purchases: [{ id: 19, receipt_code: 'SIN-000019', customer_name_snapshot: 'آرش' }] }
+              : { customers: [] }
+          ),
+      });
+    });
+    const prevFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    try {
+      const realClient = createAdminApiClient({ baseUrl: '/api/v1', onSessionExpired });
+      const go = vi.fn();
+      const host = renderEl(
+        <Shell page="dashboard" go={go} data={EMPTY_DATA} openRecord={vi.fn()} isLiveMode={true} apiClient={realClient}>
+          <div>body</div>
+        </Shell>
+      );
+      act(() => {
+        (host.querySelector('.search-toggle') as HTMLButtonElement).click();
+      });
+      const input = host.querySelector('#header-search-panel input') as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      act(() => {
+        setter?.call(input, 'آرش');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+      expect(host.querySelector('.search-count')?.textContent).toContain('در حال جست‌وجو');
+      await act(async () => {
+        vi.advanceTimersByTime(260);
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      expect(onSessionExpired).not.toHaveBeenCalled();
+      expect(host.textContent).toContain('SIN-000019');
+      const resultBtn = Array.from(host.querySelectorAll('.search-results button')).find((b) =>
+        b.textContent?.includes('SIN-000019')
+      ) as HTMLButtonElement;
+      expect(resultBtn).toBeDefined();
+      act(() => {
+        resultBtn.click();
+      });
+      expect(go).toHaveBeenCalledWith('sales');
+    } finally {
+      globalThis.fetch = prevFetch;
       vi.useRealTimers();
     }
   });

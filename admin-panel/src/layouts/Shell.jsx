@@ -35,7 +35,8 @@ export default function Shell({
     [panel, setPanel] = useState(''),
     [query, setQuery] = useState(''),
     [read, setRead] = useState(false),
-    [liveResults, setLiveResults] = useState([]);
+    [liveResults, setLiveResults] = useState([]),
+    [searchingLive, setSearchingLive] = useState(false);
   const header = useRef(null),
     searchRef = useRef(null),
     searchButton = useRef(null);
@@ -67,61 +68,73 @@ export default function Shell({
     const trimmed = query.trim();
     if (!isLiveMode || !apiClient || panel !== 'search' || trimmed.length < 2) {
       setLiveResults([]);
+      setSearchingLive(false);
       return;
     }
     let active = true;
+    const controller = new AbortController();
+    const reqOpts = { suppressExpiryCallback: true, signal: controller.signal };
+    setLiveResults([]);
+    setSearchingLive(true);
     const timer = setTimeout(async () => {
-      const [purchasesRes, customersRes, expensesRes] = await Promise.allSettled([
-        apiClient.listSalesPurchases ? apiClient.listSalesPurchases({ q: trimmed, page_size: 4 }) : Promise.resolve(null),
-        apiClient.searchSalesCustomers ? apiClient.searchSalesCustomers({ q: trimmed, page_size: 4 }) : Promise.resolve(null),
-        apiClient.listExpenses ? apiClient.listExpenses({ q: trimmed, page_size: 4 }) : Promise.resolve(null),
-      ]);
-      if (!active) return;
-      const merged = [];
-      if (purchasesRes.status === 'fulfilled' && Array.isArray(purchasesRes.value?.purchases)) {
-        purchasesRes.value.purchases.slice(0, 4).forEach(p => {
-          merged.push({
-            type: 'sales_purchase',
-            label: 'رسید فروش',
-            targetPage: 'sales',
-            item: {
-              id: p.id,
-              name: `${p.receipt_code}${p.customer_name_snapshot ? ` — ${p.customer_name_snapshot}` : ''}`,
-            },
+      try {
+        const [purchasesRes, customersRes, expensesRes] = await Promise.allSettled([
+          apiClient.listSalesPurchases ? apiClient.listSalesPurchases({ q: trimmed, page_size: 4 }, reqOpts) : Promise.resolve(null),
+          apiClient.searchSalesCustomers ? apiClient.searchSalesCustomers({ q: trimmed, page_size: 4 }, reqOpts) : Promise.resolve(null),
+          apiClient.listExpenses ? apiClient.listExpenses({ q: trimmed, page_size: 4 }, reqOpts) : Promise.resolve(null),
+        ]);
+        if (!active || controller.signal.aborted) return;
+        const merged = [];
+        if (purchasesRes.status === 'fulfilled' && Array.isArray(purchasesRes.value?.purchases)) {
+          purchasesRes.value.purchases.slice(0, 4).forEach(p => {
+            merged.push({
+              type: 'sales_purchase',
+              label: 'رسید فروش',
+              targetPage: 'sales',
+              item: {
+                id: p.id,
+                name: `${p.receipt_code}${p.customer_name_snapshot ? ` — ${p.customer_name_snapshot}` : ''}`,
+              },
+            });
           });
-        });
-      }
-      if (customersRes.status === 'fulfilled' && Array.isArray(customersRes.value?.customers)) {
-        customersRes.value.customers.slice(0, 4).forEach(c => {
-          merged.push({
-            type: 'sales_customer',
-            label: 'مشتری',
-            targetPage: 'sales',
-            item: {
-              id: c.id,
-              name: c.name || c.phone || `مشتری #${c.id}`,
-            },
+        }
+        if (customersRes.status === 'fulfilled' && Array.isArray(customersRes.value?.customers)) {
+          customersRes.value.customers.slice(0, 4).forEach(c => {
+            merged.push({
+              type: 'sales_customer',
+              label: 'مشتری',
+              targetPage: 'sales',
+              item: {
+                id: c.id,
+                name: c.name || c.phone || `مشتری #${c.id}`,
+              },
+            });
           });
-        });
-      }
-      if (expensesRes.status === 'fulfilled' && Array.isArray(expensesRes.value?.expenses)) {
-        expensesRes.value.expenses.slice(0, 4).forEach(ex => {
-          merged.push({
-            type: 'expense',
-            label: 'هزینه',
-            targetPage: 'expenses',
-            item: {
-              id: ex.id,
-              name: ex.title || ex.category_name || `هزینه #${ex.id}`,
-            },
+        }
+        if (expensesRes.status === 'fulfilled' && Array.isArray(expensesRes.value?.expenses)) {
+          expensesRes.value.expenses.slice(0, 4).forEach(ex => {
+            merged.push({
+              type: 'expense',
+              label: 'هزینه',
+              targetPage: 'expenses',
+              item: {
+                id: ex.id,
+                name: ex.title || ex.category_name || `هزینه #${ex.id}`,
+              },
+            });
           });
-        });
+        }
+        setLiveResults(merged);
+      } finally {
+        if (active && !controller.signal.aborted) {
+          setSearchingLive(false);
+        }
       }
-      setLiveResults(merged);
     }, 220);
     return () => {
       active = false;
       clearTimeout(timer);
+      controller.abort();
     };
   }, [isLiveMode, apiClient, panel, query]);
 
@@ -183,12 +196,12 @@ export default function Shell({
             }}><Icon name="search" size={17} /></button>
           </div>
           <button className="icon-button notification-button" aria-label={t("اعلان‌ها")} aria-expanded={panel === 'notifications'} onClick={() => setPanel(panel === 'notifications' ? '' : 'notifications')}><Icon name="bell" size={18} />{!isLiveMode && !read && <i />}</button>
-          {panel === 'search' && <div className="header-search-panel" id="header-search-panel" role="search" aria-label={t("جست‌وجو در محتوا")}>
-            <div className="header-search-field"><Icon name="search" size={16} /><input ref={searchRef} aria-label={t("جست‌وجو در محتوا")} placeholder={isLiveMode ? t("جست‌وجو در رسید، مشتری، هزینه و منو…") : t("جست‌وجو در بخش‌ها…")} autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} />
+          {panel === 'search' && <div className="header-search-panel" id="header-search-panel" role="search" aria-label={isLiveMode ? t("جست‌وجو در رسید، مشتری، هزینه و منو") : t("جست‌وجو در محتوا")}>
+            <div className="header-search-field"><Icon name="search" size={16} /><input ref={searchRef} aria-label={isLiveMode ? t("جست‌وجو در رسید، مشتری، هزینه و منو") : t("جست‌وجو در محتوا")} placeholder={isLiveMode ? t("جست‌وجو در رسید، مشتری، هزینه و منو…") : t("جست‌وجو در بخش‌ها…")} autoComplete="off" value={query} onChange={e => setQuery(e.target.value)} />
               {query && <button type="button" className="clear-search" aria-label={t("پاک کردن جست‌وجو")} onClick={() => { setQuery(''); searchRef.current?.focus(); }}><Icon name="close" size={15} /></button>}
             </div>
             {query.trim() && <section className="search-results" aria-label={t("نتایج جست‌وجو")}>
-              <p className="search-count" role="status">{fa(results.length)} {t("نتیجه")}</p>
+              <p className="search-count" role="status">{searchingLive ? t("در حال جست‌وجو…") : `${fa(results.length)} ${t("نتیجه")}`}</p>
               {results.slice(0, 12).map(({type, item, label, targetPage}) => <button type="button" key={type + '-' + item.id} onClick={() => {
                 setPanel(''); setQuery('');
                 if (targetPage) {
@@ -199,7 +212,7 @@ export default function Shell({
                 go(parent ? 'collections?audience=' + parent.audience + '&collection=' + encodeURIComponent(parent.id) : type);
                 openRecord(type, item);
               }}><span>{item.name || item.title}</span><small>{label ? t(label) : (type === 'galleryItems' ? t("آیتم گالری") : t(nav.find(n => n.id === type)?.label))}</small><Icon name="arrow" size={16} /></button>)}
-              {!results.length && <p className="search-empty">{t("نتیجه‌ای پیدا نشد؛ نام دیگری را امتحان کنید.")}</p>}
+              {!searchingLive && !results.length && <p className="search-empty">{t("نتیجه‌ای پیدا نشد؛ نام دیگری را امتحان کنید.")}</p>}
             </section>}
           </div>}
         </div>
