@@ -450,6 +450,7 @@ class PurchaseListCreateView(SalesManagementAPIView):
         if customer_id.isdigit():
             qs = qs.filter(customer_id=int(customer_id))
         if q:
+            digit_q = normalize_digits(q)
             q_filter = (
                 Q(receipt_code__icontains=q)
                 | Q(customer_name_snapshot__icontains=q)
@@ -458,6 +459,8 @@ class PurchaseListCreateView(SalesManagementAPIView):
                 | Q(customer__phone__icontains=q)
                 | Q(note__icontains=q)
             )
+            if digit_q and digit_q != q:
+                q_filter |= Q(receipt_code__icontains=digit_q)
             norm_q = normalize_phone(q)
             if norm_q:
                 q_filter |= Q(customer__normalized_phone__icontains=norm_q) | Q(

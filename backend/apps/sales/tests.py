@@ -3374,3 +3374,17 @@ class PurchaseSearchAvailabilityZeroPayableTests(TestCase):
         by_phone = self.staff_client.get("/api/v1/manage/sales/purchases/?q=9998877")
         self.assertEqual(len(by_phone.data["purchases"]), 1)
         self.assertEqual(by_phone.data["purchases"][0]["id"], r2.data["purchase"]["id"])
+
+        # Persian & Arabic digits in receipt code and phone number
+        persian_code = code1.translate(str.maketrans("0123456789", "۰۱۲۳۴۵۶۷۸۹"))
+        by_fa_code = self.staff_client.get(f"/api/v1/manage/sales/purchases/?q={persian_code}")
+        self.assertEqual(len(by_fa_code.data["purchases"]), 1)
+        self.assertEqual(by_fa_code.data["purchases"][0]["receipt_code"], code1)
+
+        by_fa_phone = self.staff_client.get("/api/v1/manage/sales/purchases/?q=۰۹۱۵۹۹۹۸۸۷۷")
+        self.assertEqual(len(by_fa_phone.data["purchases"]), 1)
+        self.assertEqual(by_fa_phone.data["purchases"][0]["id"], r2.data["purchase"]["id"])
+
+        by_ar_phone = self.staff_client.get("/api/v1/manage/sales/purchases/?q=٠٩١٥٢٢٢٣٣٤٤")
+        self.assertEqual(len(by_ar_phone.data["purchases"]), 1)
+        self.assertEqual(by_ar_phone.data["purchases"][0]["id"], r1.data["purchase"]["id"])
