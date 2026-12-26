@@ -53,6 +53,12 @@ function calcPercent(amount, pct) {
   return Math.floor((amount * pct + 50) / 100);
 }
 
+function getManualLineDiscountPercent(item) {
+  const source = String(item?.discount_source || '').trim();
+  if (source.startsWith('کمپین:')) return 0;
+  return Number.parseInt(item?.discount_percent, 10) || 0;
+}
+
 function ItemThumb({ src, size = 'md' }) {
   if (src) {
     return <img src={asset(src)} alt="" className={`sales-item-thumb thumb-${size}`} loading="lazy" />;
@@ -137,6 +143,12 @@ export default function SalesRegister({
   const [refundAmount, setRefundAmount] = useState('');
   const [fullRefund, setFullRefund] = useState(true);
   const [correctNote, setCorrectNote] = useState('');
+  const [correctItems, setCorrectItems] = useState([]);
+  const [correctPurchaseDiscountPct, setCorrectPurchaseDiscountPct] = useState('0');
+  const [correctAddItemId, setCorrectAddItemId] = useState('');
+  const [correctItemsDirty, setCorrectItemsDirty] = useState(false);
+  const [correctDiscountDirty, setCorrectDiscountDirty] = useState(false);
+  const [correctHasDeletedItems, setCorrectHasDeletedItems] = useState(false);
   const [modalBusy, setModalBusy] = useState(false);
   const [modalErr, setModalErr] = useState('');
 
@@ -511,16 +523,104 @@ export default function SalesRegister({
     }
   }
 
+  function openCorrectionForm(purchase) {
+    const allItems = purchase.items || [];
+    const hasDeleted = allItems.some((it) => it.menu_item_id == null);
+    const editableItems = allItems
+      .filter((it) => it.menu_item_id != null)
+      .map((it) => ({
+        menu_item_id: Number(it.menu_item_id),
+        name: it.product_name_snapshot,
+        unit_price_toman: Number(it.unit_price_toman_snapshot || 0),
+        quantity: Number(it.quantity || 1),
+        discount_percent: getManualLineDiscountPercent(it),
+      }));
+    setCorrectItems(editableItems);
+    const manualPct =
+      purchase.discount_details?.manual_purchase_discount_percent ??
+      purchase.purchase_discount_percent ??
+      0;
+    setCorrectPurchaseDiscountPct(String(manualPct));
+    setCorrectAddItemId('');
+    setCorrectItemsDirty(false);
+    setCorrectDiscountDirty(false);
+    setCorrectHasDeletedItems(hasDeleted);
+    setCorrectNote(purchase.note || '');
+    setActionReason('');
+    setModalErr('');
+    setModalAction('correct');
+  }
+
+  function updateCorrectItem(menuItemId, patch) {
+    setCorrectItemsDirty(true);
+    setCorrectItems((prev) =>
+      prev.map((it) => (it.menu_item_id === menuItemId ? { ...it, ...patch } : it))
+    );
+  }
+
+  function removeCorrectItem(menuItemId) {
+    setCorrectItems((prev) => {
+      if (prev.length <= 1) return prev;
+      setCorrectItemsDirty(true);
+      return prev.filter((it) => it.menu_item_id !== menuItemId);
+    });
+  }
+
+  function addCorrectMenuItem() {
+    const idNum = Number(correctAddItemId);
+    if (!idNum) return;
+    const found = menu.find((m) => Number(m.id) === idNum);
+    if (!found) return;
+    setCorrectItemsDirty(true);
+    setCorrectItems((prev) => {
+      const exists = prev.find((it) => it.menu_item_id === idNum);
+      if (exists) {
+        return prev.map((it) =>
+          it.menu_item_id === idNum ? { ...it, quantity: Math.min(200, it.quantity + 1) } : it
+        );
+      }
+      return [
+        ...prev,
+        {
+          menu_item_id: idNum,
+          name: found.name,
+          unit_price_toman: parseTomanInput(found.price),
+          quantity: 1,
+          discount_percent: 0,
+        },
+      ];
+    });
+    setCorrectAddItemId('');
+  }
+
   async function handleManagerCorrection(e) {
     e.preventDefault();
     if (!detailsPurchase || !apiClient) return;
+    if (actionReason.trim().length < 3) {
+      setModalErr('ثبت دلیل اصلاح فاکتور الزامی است (حداقل ۳ کاراکتر).');
+      return;
+    }
     setModalBusy(true);
     setModalErr('');
     try {
-      const res = await apiClient.correctSalesPurchase(detailsPurchase.id, {
+      const payload = {
         reason: actionReason.trim(),
         note: correctNote.trim(),
-      });
+      };
+      if (!correctHasDeletedItems && correctItemsDirty && correctItems.length > 0) {
+        payload.items = correctItems.map((it) => ({
+          menu_item_id: Number(it.menu_item_id),
+          quantity: Math.max(1, Number.parseInt(it.quantity, 10) || 1),
+          discount_percent: Math.min(100, Math.max(0, Number.parseInt(it.discount_percent, 10) || 0)),
+        }));
+      }
+      if (!correctHasDeletedItems && correctDiscountDirty) {
+        payload.purchase_discount_percent = Math.min(
+          100,
+          Math.max(0, Number.parseInt(correctPurchaseDiscountPct, 10) || 0)
+        );
+      }
+      const res = await apiClient.correctSalesPurchase(detailsPurchase.id, payload);
       setDetailsPurchase(res.purchase);
       setModalAction(null);
       setActionReason('');
@@ -1180,7 +1280,7 @@ export default function SalesRegister({
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={() => { setModalAction('correct'); setCorrectNote(detailsPurchase.note || ''); setActionReason(''); setModalErr(''); }}
+                  onClick={() => openCorrectionForm(detailsPurchase)}
                   data-testid="sales-open-correct-btn"
                 >
                   اصلاح فاکتور (مدیر)
@@ -1213,6 +1313,117 @@ export default function SalesRegister({
             {modalAction === 'correct' && (
               <form onSubmit={handleManagerCorrection} className="sales-payment-box" style={{ margin: 0 }} data-testid="sales-correct-form">
                 <strong>اصلاح فاکتور با ثبت لاگ مالی</strong>
+                <div className="sales-audit-entry" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.4rem' }}>
+                  <span>مبلغ فعلی فاکتور: <strong className="ltr-num">{formatTomanEN(detailsPurchase.final_payable_toman)}</strong> تومان</span>
+                  <span>پرداخت‌شده: <strong className="ltr-num">{formatTomanEN(detailsPurchase.paid_amount_toman)}</strong> تومان</span>
+                </div>
+
+                {correctHasDeletedItems ? (
+                  <p className="sales-audit-entry" style={{ margin: 0, color: '#78350f' }} data-testid="sales-correct-deleted-items-notice">
+                    این فاکتور شامل محصول حذف‌شده از منو است؛ برای حفظ سوابق و قیمت‌های تاریخی، فقط اصلاح توضیح فاکتور مجاز است.
+                  </p>
+                ) : correctItems.length > 0 && (
+                  <div style={{ display: 'grid', gap: '0.45rem' }} data-testid="sales-correct-items-list">
+                    <small style={{ color: '#5d554a' }}>ویرایش اقلام، تعداد و تخفیف سطر (محاسبه نهایی توسط سرور انجام می‌شود)</small>
+                    {correctItems.map((it) => (
+                      <div key={it.menu_item_id} className="sales-cart-item" style={{ padding: '0.45rem 0.6rem' }} data-testid={`sales-correct-item-${it.menu_item_id}`}>
+                        <div className="sales-cart-top" style={{ gap: '0.5rem', flexWrap: 'wrap' }}>
+                          <strong>{it.name}</strong>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                            <button
+                              type="button"
+                              className="secondary-button"
+                              style={{ minWidth: '34px', minHeight: '34px', padding: '0 0.45rem' }}
+                              aria-label={`کاهش تعداد ${it.name}`}
+                              onClick={() => updateCorrectItem(it.menu_item_id, { quantity: Math.max(1, it.quantity - 1) })}
+                              data-testid={`sales-correct-dec-${it.menu_item_id}`}
+                            >
+                              −
+                            </button>
+                            <span className="ltr-num" style={{ minWidth: '1.5rem', textAlign: 'center', fontWeight: 700 }} data-testid={`sales-correct-qty-${it.menu_item_id}`}>
+                              {it.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              className="secondary-button"
+                              style={{ minWidth: '34px', minHeight: '34px', padding: '0 0.45rem' }}
+                              aria-label={`افزایش تعداد ${it.name}`}
+                              onClick={() => updateCorrectItem(it.menu_item_id, { quantity: Math.min(200, it.quantity + 1) })}
+                              data-testid={`sales-correct-inc-${it.menu_item_id}`}
+                            >
+                              +
+                            </button>
+                            <label style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.8rem' }}>
+                              <span>تخفیف٪</span>
+                              <input
+                                type="number"
+                                min="0"
+                                max="100"
+                                dir="ltr"
+                                style={{ width: '3.6rem' }}
+                                value={it.discount_percent}
+                                onChange={(e) => updateCorrectItem(it.menu_item_id, { discount_percent: Math.min(100, Math.max(0, Number.parseInt(e.target.value, 10) || 0)) })}
+                                data-testid={`sales-correct-disc-${it.menu_item_id}`}
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              className="danger-button"
+                              style={{ minWidth: '34px', minHeight: '34px', padding: '0 0.45rem' }}
+                              aria-label={`حذف ${it.name}`}
+                              disabled={correctItems.length <= 1}
+                              onClick={() => removeCorrectItem(it.menu_item_id)}
+                              data-testid={`sales-correct-rm-${it.menu_item_id}`}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+
+                    {menu.length > 0 && (
+                      <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                        <SelectMenu
+                          compact
+                          ariaLabel="افزودن محصول به فاکتور"
+                          value={correctAddItemId}
+                          onChange={setCorrectAddItemId}
+                          options={[
+                            { value: '', label: 'افزودن محصول دیگر…' },
+                            ...menu.map((m) => ({ value: String(m.id), label: `${m.name} (${formatTomanEN(parseTomanInput(m.price))} ت)` })),
+                          ]}
+                        />
+                        <button
+                          type="button"
+                          className="secondary-button"
+                          onClick={addCorrectMenuItem}
+                          disabled={!correctAddItemId}
+                          data-testid="sales-correct-add-item"
+                        >
+                          افزودن
+                        </button>
+                      </div>
+                    )}
+
+                    <div className="sales-field" style={{ marginBottom: 0 }}>
+                      <label htmlFor="correct-purchase-discount">تخفیف کلی فاکتور (درصد ۰ تا ۱۰۰)</label>
+                      <input
+                        id="correct-purchase-discount"
+                        type="number"
+                        min="0"
+                        max="100"
+                        dir="ltr"
+                        value={correctPurchaseDiscountPct}
+                        onChange={(e) => {
+                          setCorrectDiscountDirty(true);
+                          setCorrectPurchaseDiscountPct(e.target.value);
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div className="sales-field" style={{ marginBottom: 0 }}>
                   <label htmlFor="correct-reason">دلیل اصلاح *</label>
                   <input id="correct-reason" value={actionReason} onChange={(e) => setActionReason(e.target.value)} required placeholder="دلیل دقیق اصلاح را بنویسید…" />
@@ -1222,7 +1433,7 @@ export default function SalesRegister({
                   <input id="correct-note" value={correctNote} onChange={(e) => setCorrectNote(e.target.value)} />
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                  <button type="button" className="secondary-button" onClick={() => setModalAction(null)}>انصراف</button>
+                  <button type="button" className="secondary-button" onClick={() => { setModalAction(null); setModalErr(''); }}>انصراف</button>
                   <button type="submit" className="primary-button" disabled={modalBusy} data-testid="sales-confirm-correct">ثبت اصلاح</button>
                 </div>
               </form>
@@ -1239,7 +1450,7 @@ export default function SalesRegister({
                   <input id="void-reason" value={actionReason} onChange={(e) => setActionReason(e.target.value)} required placeholder="دلیل دقیق ابطال فاکتور…" />
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                  <button type="button" className="secondary-button" onClick={() => setModalAction(null)}>انصراف</button>
+                  <button type="button" className="secondary-button" onClick={() => { setModalAction(null); setModalErr(''); }}>انصراف</button>
                   <button type="submit" className="danger-button" disabled={modalBusy} data-testid="sales-confirm-void">تأیید ابطال</button>
                 </div>
               </form>
@@ -1263,7 +1474,7 @@ export default function SalesRegister({
                   <input id="refund-reason" value={actionReason} onChange={(e) => setActionReason(e.target.value)} required placeholder="دلیل دقیق استرداد…" />
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                  <button type="button" className="secondary-button" onClick={() => setModalAction(null)}>انصراف</button>
+                  <button type="button" className="secondary-button" onClick={() => { setModalAction(null); setModalErr(''); }}>انصراف</button>
                   <button type="submit" className="danger-button" disabled={modalBusy} data-testid="sales-confirm-refund">تأیید استرداد</button>
                 </div>
               </form>

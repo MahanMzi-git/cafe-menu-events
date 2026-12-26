@@ -304,7 +304,12 @@ def compute_purchase_pricing(
                         disc_source = f"تخفیف آیتم ({line_pct}%) + کمپین: {spec.name} ({spec.percentage}%)"
                 else:
                     line_fixed_disc = min(line_sub, int(spec.fixed_amount_toman) * qty)
-                    disc_source = f"کمپین: {spec.name} ({spec.fixed_amount_toman:,} تومان)"
+                    if line_pct > 0:
+                        disc_source = (
+                            f"تخفیف آیتم ({line_pct}%) + کمپین: {spec.name} ({spec.fixed_amount_toman:,} تومان)"
+                        )
+                    else:
+                        disc_source = f"کمپین: {spec.name} ({spec.fixed_amount_toman:,} تومان)"
         elif line_pct > 0:
             disc_source = f"تخفیف آیتم ({line_pct}%)"
 
@@ -742,6 +747,14 @@ def build_campaign_preview(
         "config_hash": compute_campaign_config_hash(spec),
         "catalog_fingerprint": compute_catalog_fingerprint(),
     }
+
+
+def extract_manual_line_discount_percent(item: PurchaseItem) -> int:
+    """Return only the manually entered line discount %, excluding campaign-only discounts."""
+    source = (item.discount_source or "").strip()
+    if source.startswith("کمپین:"):
+        return 0
+    return int(item.discount_percent or 0)
 
 
 def build_purchase_snapshot(purchase: Purchase) -> dict:

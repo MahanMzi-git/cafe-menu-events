@@ -492,4 +492,302 @@ describe('PR08 Simple Sales & Customer Foundation (Restaurant Workflow Removed)'
     expect(document.body.querySelector('[data-testid="sales-open-void-btn"]')).toBeNull();
     expect(document.body.querySelector('[data-testid="sales-open-correct-btn"]')).toBeNull();
   });
+
+  it('PR-A3: manager can edit item quantity, purchase discount, and note in Purchase Correction UI', async () => {
+    const basePurchase = {
+      id: 88,
+      receipt_code: 'SIN-000088',
+      is_anonymous: true,
+      customer_name_snapshot: '',
+      customer_phone_snapshot: '',
+      note: 'یادداشت اولیه',
+      financial_status: 'paid',
+      payment_method_summary: 'pos_terminal',
+      purchase_discount_percent: 0,
+      discount_details: { manual_purchase_discount_percent: 0 },
+      final_payable_toman: 190000,
+      paid_amount_toman: 190000,
+      refunded_amount_toman: 0,
+      remaining_balance_toman: 0,
+      items: [
+        {
+          id: 10,
+          menu_item_id: 1,
+          product_name_snapshot: 'اسپرسو سینگل',
+          unit_price_toman_snapshot: 190000,
+          quantity: 1,
+          discount_percent: 0,
+          final_line_toman: 190000,
+        },
+      ],
+      payments: [{ id: 1, method: 'pos_terminal', amount_toman: 190000 }],
+      audit_logs: [],
+    };
+    const correctedPurchase = {
+      ...basePurchase,
+      final_payable_toman: 342000,
+      remaining_balance_toman: 152000,
+      financial_status: 'partially_paid',
+      current_revision: 2,
+      note: 'اصلاح تعداد به ۲ عدد',
+    };
+    const correctSalesPurchase = vi.fn().mockResolvedValue({ purchase: correctedPurchase });
+    const apiClient = {
+      listSalesPurchases: vi.fn().mockResolvedValue({
+        purchases: [basePurchase],
+        summary: { successful_purchase_count: 1, net_sales_toman: 190000, average_purchase_toman: 190000 },
+        pagination: { page: 1, page_size: 8, total_filtered: 1, total_pages: 1 },
+      }),
+      listDiscountCampaigns: vi.fn().mockResolvedValue({ campaigns: [] }),
+      getSalesCustomerMetrics: vi.fn().mockResolvedValue({ customers: [], summary: {}, pagination: {} }),
+      getLoyaltySettings: vi.fn().mockResolvedValue({ loyalty_settings: { threshold_purchases: 5, inactive_customer_days: 60 } }),
+      correctSalesPurchase,
+    };
+
+    const host = renderEl(
+      <SalesRegister
+        menu={SAMPLE_MENU}
+        categories={SAMPLE_CATS}
+        apiClient={apiClient}
+        liveMode={true}
+        currentUser={{ username: 'mgr', is_manager: true, is_superuser: false }}
+        onNotify={vi.fn()}
+      />
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    act(() => {
+      (host.querySelector('[data-testid="sales-details-btn-88"]') as HTMLButtonElement).click();
+    });
+    act(() => {
+      (document.body.querySelector('[data-testid="sales-open-correct-btn"]') as HTMLButtonElement).click();
+    });
+    act(() => {
+      (document.body.querySelector('[data-testid="sales-correct-inc-1"]') as HTMLButtonElement).click();
+    });
+    expect(document.body.querySelector('[data-testid="sales-correct-qty-1"]')?.textContent).toBe('2');
+
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    const discInput = document.body.querySelector('#correct-purchase-discount') as HTMLInputElement;
+    const reasonInput = document.body.querySelector('#correct-reason') as HTMLInputElement;
+    const noteInput = document.body.querySelector('#correct-note') as HTMLInputElement;
+    act(() => {
+      setter?.call(discInput, '10');
+      discInput.dispatchEvent(new Event('input', { bubbles: true }));
+      setter?.call(reasonInput, 'مشتری یک اسپرسو اضافه کرد');
+      reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
+      setter?.call(noteInput, 'اصلاح تعداد به ۲ عدد');
+      noteInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    await act(async () => {
+      const form = document.body.querySelector('[data-testid="sales-correct-form"]') as HTMLFormElement;
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    expect(correctSalesPurchase).toHaveBeenCalledWith(88, {
+      reason: 'مشتری یک اسپرسو اضافه کرد',
+      note: 'اصلاح تعداد به ۲ عدد',
+      purchase_discount_percent: 10,
+      items: [{ menu_item_id: 1, quantity: 2, discount_percent: 0 }],
+    });
+  });
+
+  it('PR-A3 Finding 1: note-only correction omits items and purchase_discount_percent and preserves deleted items', async () => {
+    const purchaseWithDeletedItem = {
+      id: 89,
+      receipt_code: 'SIN-000089',
+      is_anonymous: true,
+      note: 'یادداشت قدیم',
+      financial_status: 'paid',
+      payment_method_summary: 'pos_terminal',
+      purchase_discount_percent: 0,
+      discount_details: { manual_purchase_discount_percent: 0 },
+      final_payable_toman: 350000,
+      paid_amount_toman: 350000,
+      refunded_amount_toman: 0,
+      remaining_balance_toman: 0,
+      items: [
+        {
+          id: 11,
+          menu_item_id: 1,
+          product_name_snapshot: 'اسپرسو سینگل',
+          unit_price_toman_snapshot: 150000,
+          quantity: 1,
+          discount_percent: 0,
+          discount_source: '',
+          final_line_toman: 150000,
+        },
+        {
+          id: 12,
+          menu_item_id: null,
+          product_name_snapshot: 'محصول حذف‌شده قدیمی',
+          unit_price_toman_snapshot: 200000,
+          quantity: 1,
+          discount_percent: 0,
+          discount_source: '',
+          final_line_toman: 200000,
+        },
+      ],
+      payments: [{ id: 2, method: 'pos_terminal', amount_toman: 350000 }],
+      audit_logs: [],
+    };
+    const correctSalesPurchase = vi.fn().mockResolvedValue({
+      purchase: { ...purchaseWithDeletedItem, note: 'یادداشت جدید بدون تغییر اقلام', current_revision: 2 },
+    });
+    const apiClient = {
+      listSalesPurchases: vi.fn().mockResolvedValue({
+        purchases: [purchaseWithDeletedItem],
+        summary: { successful_purchase_count: 1, net_sales_toman: 350000, average_purchase_toman: 350000 },
+        pagination: { page: 1, page_size: 8, total_filtered: 1, total_pages: 1 },
+      }),
+      listDiscountCampaigns: vi.fn().mockResolvedValue({ campaigns: [] }),
+      getSalesCustomerMetrics: vi.fn().mockResolvedValue({ customers: [], summary: {}, pagination: {} }),
+      getLoyaltySettings: vi.fn().mockResolvedValue({ loyalty_settings: { threshold_purchases: 5, inactive_customer_days: 60 } }),
+      correctSalesPurchase,
+    };
+
+    const host = renderEl(
+      <SalesRegister
+        menu={SAMPLE_MENU}
+        categories={SAMPLE_CATS}
+        apiClient={apiClient}
+        liveMode={true}
+        currentUser={{ username: 'mgr', is_manager: true, is_superuser: false }}
+        onNotify={vi.fn()}
+      />
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    act(() => {
+      (host.querySelector('[data-testid="sales-details-btn-89"]') as HTMLButtonElement).click();
+    });
+    act(() => {
+      (document.body.querySelector('[data-testid="sales-open-correct-btn"]') as HTMLButtonElement).click();
+    });
+
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    const reasonInput = document.body.querySelector('#correct-reason') as HTMLInputElement;
+    const noteInput = document.body.querySelector('#correct-note') as HTMLInputElement;
+    act(() => {
+      setter?.call(reasonInput, 'اصلاح فقط توضیح فاکتور');
+      reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
+      setter?.call(noteInput, 'یادداشت جدید بدون تغییر اقلام');
+      noteInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    await act(async () => {
+      const form = document.body.querySelector('[data-testid="sales-correct-form"]') as HTMLFormElement;
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    // Must NOT include items or purchase_discount_percent on note-only edit
+    expect(correctSalesPurchase).toHaveBeenCalledWith(89, {
+      reason: 'اصلاح فقط توضیح فاکتور',
+      note: 'یادداشت جدید بدون تغییر اقلام',
+    });
+  });
+
+  it('PR-A3 Finding 2: stackable item-level campaign discount is not seeded as manual line discount', async () => {
+    const campaignPurchase = {
+      id: 90,
+      receipt_code: 'SIN-000090',
+      is_anonymous: true,
+      note: '',
+      financial_status: 'paid',
+      payment_method_summary: 'pos_terminal',
+      purchase_discount_percent: 0,
+      discount_details: { manual_purchase_discount_percent: 0, campaign_stackable: true },
+      campaign_snapshot: {
+        campaign_id: 5,
+        name: 'کمپین تجمیعی ۲۰٪',
+        scope: 'product',
+        discount_type: 'percentage',
+        percentage: 20,
+        stackable: true,
+      },
+      final_payable_toman: 152000,
+      paid_amount_toman: 152000,
+      refunded_amount_toman: 0,
+      remaining_balance_toman: 0,
+      items: [
+        {
+          id: 13,
+          menu_item_id: 1,
+          product_name_snapshot: 'اسپرسو سینگل',
+          unit_price_toman_snapshot: 190000,
+          quantity: 1,
+          discount_percent: 20,
+          discount_source: 'کمپین: کمپین تجمیعی ۲۰٪ (20%)',
+          final_line_toman: 152000,
+        },
+      ],
+      payments: [{ id: 3, method: 'pos_terminal', amount_toman: 152000 }],
+      audit_logs: [],
+    };
+    const correctSalesPurchase = vi.fn().mockResolvedValue({ purchase: { ...campaignPurchase, current_revision: 2 } });
+    const apiClient = {
+      listSalesPurchases: vi.fn().mockResolvedValue({
+        purchases: [campaignPurchase],
+        summary: { successful_purchase_count: 1, net_sales_toman: 152000, average_purchase_toman: 152000 },
+        pagination: { page: 1, page_size: 8, total_filtered: 1, total_pages: 1 },
+      }),
+      listDiscountCampaigns: vi.fn().mockResolvedValue({ campaigns: [] }),
+      getSalesCustomerMetrics: vi.fn().mockResolvedValue({ customers: [], summary: {}, pagination: {} }),
+      getLoyaltySettings: vi.fn().mockResolvedValue({ loyalty_settings: { threshold_purchases: 5, inactive_customer_days: 60 } }),
+      correctSalesPurchase,
+    };
+
+    const host = renderEl(
+      <SalesRegister
+        menu={SAMPLE_MENU}
+        categories={SAMPLE_CATS}
+        apiClient={apiClient}
+        liveMode={true}
+        currentUser={{ username: 'mgr', is_manager: true, is_superuser: false }}
+        onNotify={vi.fn()}
+      />
+    );
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    act(() => {
+      (host.querySelector('[data-testid="sales-details-btn-90"]') as HTMLButtonElement).click();
+    });
+    act(() => {
+      (document.body.querySelector('[data-testid="sales-open-correct-btn"]') as HTMLButtonElement).click();
+    });
+
+    // Line discount input must be seeded to 0 (manual), NOT 20 (campaign)
+    const discInput = document.body.querySelector('[data-testid="sales-correct-disc-1"]') as HTMLInputElement;
+    expect(discInput.value).toBe('0');
+
+    act(() => {
+      (document.body.querySelector('[data-testid="sales-correct-inc-1"]') as HTMLButtonElement).click();
+    });
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    const reasonInput = document.body.querySelector('#correct-reason') as HTMLInputElement;
+    act(() => {
+      setter?.call(reasonInput, 'افزایش تعداد با حفظ کمپین تجمیعی');
+      reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      const form = document.body.querySelector('[data-testid="sales-correct-form"]') as HTMLFormElement;
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    expect(correctSalesPurchase).toHaveBeenCalledWith(90, {
+      reason: 'افزایش تعداد با حفظ کمپین تجمیعی',
+      note: '',
+      items: [{ menu_item_id: 1, quantity: 2, discount_percent: 0 }],
+    });
+  });
 });

@@ -3110,3 +3110,148 @@ class PurchaseVoidAPITests(TestCase):
         self.assertEqual(report["sales"]["refunds_and_cancellations"]["voided_toman"], 240_000)
         self.assertEqual(report["top_products"][0]["quantity_sold"], 2)
         self.assertEqual(paid_p["financial_status"], "paid")
+
+
+class PurchaseCorrectionIntegrityTests(TestCase):
+    """PR #52 follow-up: Note-only price/deleted-item preservation & stackable campaign non-duplication."""
+
+    def setUp(self):
+        self.staff = User.objects.create_user(username="corr_staff", password="p", is_staff=True)
+        self.manager = User.objects.create_user(username="corr_mgr", password="p", is_staff=True)
+        perm = Permission.objects.get(codename="manage_sales_financials")
+        self.manager.user_permissions.add(perm)
+
+        self.cat = MenuCategory.objects.create(name="قهوه اصلاح", position=1)
+        self.item = MenuItem.objects.create(
+            category=self.cat, name="اسپرسو اصلاح", price_toman=100_000, position=1, is_available=True
+        )
+        self.deleted_item = MenuItem.objects.create(
+            category=self.cat, name="آیتم قابل‌حذف", price_toman=50_000, position=2, is_available=True
+        )
+        self.staff_client = APIClient()
+        self.staff_client.force_authenticate(user=self.staff)
+        self.manager_client = APIClient()
+        self.manager_client.force_authenticate(user=self.manager)
+
+    def test_note_only_correction_preserves_historical_prices_and_deleted_items(self):
+        res = self.staff_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": [
+                    {"menu_item_id": self.item.pk, "quantity": 1},
+                    {"menu_item_id": self.deleted_item.pk, "quantity": 1},
+                ],
+                "settlement_mode": "pos_terminal",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        pid = res.data["purchase"]["id"]
+        self.assertEqual(res.data["purchase"]["final_payable_toman"], 150_000)
+
+        # Catalog price increases and second item is deleted
+        self.item.price_toman = 250_000
+        self.item.save()
+        self.deleted_item.delete()
+
+        # Staff cannot correct -> 403
+        res_403 = self.staff_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/correct/",
+            {"reason": "تلاش کارمند", "note": "توضیح جدید"},
+            format="json",
+        )
+        self.assertEqual(res_403.status_code, 403)
+
+        # Manager note-only correction preserves both historical price and deleted item
+        res_corr = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/correct/",
+            {"reason": "اصلاح توضیح فاکتور تاریخی", "note": "توضیح اصلاح‌شده"},
+            format="json",
+        )
+        self.assertEqual(res_corr.status_code, 200, res_corr.data)
+        p = res_corr.data["purchase"]
+        self.assertEqual(p["final_payable_toman"], 150_000)
+        self.assertEqual(len(p["items"]), 2)
+        self.assertEqual(p["items"][0]["unit_price_toman_snapshot"], 100_000)
+        self.assertIsNone(p["items"][1]["menu_item_id"])
+        self.assertEqual(p["items"][1]["product_name_snapshot"], "آیتم قابل‌حذف")
+        self.assertEqual(p["audit_logs"][-1]["amount_delta_toman"], 0)
+
+        # Direct API discount-only correction without items MUST be rejected with 400 when deleted items exist
+        before_rev = p["current_revision"]
+        before_logs = PurchaseAuditLog.objects.filter(purchase_id=pid).count()
+        res_bad_disc = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/correct/",
+            {"reason": "تلاش تغییر تخفیف بدون ارسال اقلام", "purchase_discount_percent": 10},
+            format="json",
+        )
+        self.assertEqual(res_bad_disc.status_code, 400, res_bad_disc.data)
+        purchase_db = Purchase.objects.get(pk=pid)
+        self.assertEqual(purchase_db.current_revision, before_rev)
+        self.assertEqual(purchase_db.final_payable_toman, 150_000)
+        self.assertEqual(purchase_db.items.count(), 2)
+        self.assertEqual(PurchaseAuditLog.objects.filter(purchase_id=pid).count(), before_logs)
+
+        # Supplying a complete valid items payload still succeeds via normal correction flow
+        res_valid_items = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/correct/",
+            {
+                "reason": "ارسال فهرست کامل اقلام معتبر",
+                "items": [{"menu_item_id": self.item.pk, "quantity": 1, "discount_percent": 0}],
+                "purchase_discount_percent": 0,
+            },
+            format="json",
+        )
+        self.assertEqual(res_valid_items.status_code, 200, res_valid_items.data)
+        self.assertEqual(res_valid_items.data["purchase"]["final_payable_toman"], 250_000)
+        self.assertEqual(len(res_valid_items.data["purchase"]["items"]), 1)
+
+    def test_stackable_item_campaign_not_double_discounted_on_correction(self):
+        campaign = DiscountCampaign.objects.create(
+            name="کمپین تجمیعی ۲۰٪",
+            scope=DiscountCampaign.Scope.PRODUCT,
+            discount_type=DiscountCampaign.DiscountType.PERCENTAGE,
+            percentage=20,
+            stackable=True,
+            is_active=True,
+            menu_item=self.item,
+        )
+        # Create unpaid purchase with 0% manual discount + 20% stackable campaign -> 80,000
+        res = self.staff_client.post(
+            "/api/v1/manage/sales/purchases/",
+            {
+                "items": [{"menu_item_id": self.item.pk, "quantity": 1, "discount_percent": 0}],
+                "campaign_id": campaign.pk,
+                "settlement_mode": "unpaid",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        p = res.data["purchase"]
+        self.assertEqual(p["final_payable_toman"], 80_000)
+
+        # Correct purchase_discount_percent only (0% -> 10%): item campaign must NOT apply twice!
+        # Expected: item 100,000 - 20% campaign = 80,000; then 10% purchase discount = 72,000 (NOT 64,000 - 10% = 57,600)
+        res_corr = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{p['id']}/correct/",
+            {"reason": "افزودن ۱۰٪ تخفیف فاکتور روی کمپین تجمیعی", "purchase_discount_percent": 10},
+            format="json",
+        )
+        self.assertEqual(res_corr.status_code, 200, res_corr.data)
+        cp = res_corr.data["purchase"]
+        self.assertEqual(cp["final_payable_toman"], 72_000)
+        self.assertEqual(cp["items"][0]["final_line_toman"], 80_000)
+
+        # Correct quantity from 1 -> 2 with manual discount 0: must be 160,000 - 10% = 144,000
+        res_qty = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{p['id']}/correct/",
+            {
+                "reason": "افزایش تعداد به ۲ عدد",
+                "items": [{"menu_item_id": self.item.pk, "quantity": 2, "discount_percent": 0}],
+            },
+            format="json",
+        )
+        self.assertEqual(res_qty.status_code, 200, res_qty.data)
+        qp = res_qty.data["purchase"]
+        self.assertEqual(qp["items"][0]["final_line_toman"], 160_000)
+        self.assertEqual(qp["final_payable_toman"], 144_000)
