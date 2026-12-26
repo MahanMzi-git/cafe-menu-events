@@ -27,6 +27,7 @@ const PAYMENT_LABELS = {
   pos_terminal: 'کارت‌خوان',
   card_to_card: 'کارت‌به‌کارت',
   mixed: 'ترکیبی',
+  complementary: 'تخفیف ۱۰۰٪',
 };
 
 const PAYMENT_OPTIONS = [
@@ -105,6 +106,7 @@ export default function SalesRegister({
   const [settlementMode, setSettlementMode] = useState('pos_terminal');
   const [paymentRows, setPaymentRows] = useState([{ id: 'p1', method: 'pos_terminal', amount: '' }]);
   const [note, setNote] = useState('');
+  const [allowUnavailableOverride, setAllowUnavailableOverride] = useState(false);
   const [draftKey, setDraftKey] = useState(() => makeIdemKey('buy'));
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -117,6 +119,7 @@ export default function SalesRegister({
 
   // History filter & server-side pagination (DATA-01)
   const [statusFilter, setStatusFilter] = useState('all');
+  const [historyQuery, setHistoryQuery] = useState('');
   const [historyDateFrom, setHistoryDateFrom] = useState('');
   const [historyDateTo, setHistoryDateTo] = useState('');
   const [historyPage, setHistoryPage] = useState(1);
@@ -195,6 +198,7 @@ export default function SalesRegister({
         page_size: HISTORY_PAGE_SIZE,
       };
       if (statusFilter !== 'all') purchaseParams.status = statusFilter;
+      if (historyQuery.trim()) purchaseParams.q = historyQuery.trim();
       if (historyDateFrom.trim()) purchaseParams.date_from = historyDateFrom.trim();
       if (historyDateTo.trim()) purchaseParams.date_to = historyDateTo.trim();
 
@@ -223,7 +227,7 @@ export default function SalesRegister({
     } finally {
       setLoading(false);
     }
-  }, [liveMode, apiClient, loadCrmData, historyPage, statusFilter, historyDateFrom, historyDateTo]);
+  }, [liveMode, apiClient, loadCrmData, historyPage, statusFilter, historyQuery, historyDateFrom, historyDateTo]);
 
   useEffect(() => {
     loadSalesData();
@@ -245,7 +249,7 @@ export default function SalesRegister({
 
   useEffect(() => {
     setHistoryPage(1);
-  }, [statusFilter, historyDateFrom, historyDateTo]);
+  }, [statusFilter, historyQuery, historyDateFrom, historyDateTo]);
 
   useEffect(() => {
     const q = phoneSearch.trim();
@@ -328,10 +332,39 @@ export default function SalesRegister({
     [paymentRows]
   );
 
+  const unavailableCartItems = useMemo(() => {
+    const map = new Map(menu.map((m) => [Number(m.id), m]));
+    return cart.filter((r) => {
+      const m = map.get(Number(r.menu_item_id));
+      return m && m.available === false;
+    });
+  }, [cart, menu]);
+
+  useEffect(() => {
+    if (unavailableCartItems.length === 0 && allowUnavailableOverride) {
+      setAllowUnavailableOverride(false);
+    }
+  }, [unavailableCartItems.length, allowUnavailableOverride]);
+
   const totalHistoryItems = purchasePagination.total_filtered ?? purchases.length;
-  const pagedPurchases = purchases;
+  const pagedPurchases = useMemo(() => {
+    if (liveMode) return purchases;
+    const q = normalize(historyQuery);
+    if (!q) return purchases;
+    return purchases.filter(
+      (p) =>
+        normalize(p.receipt_code).includes(q) ||
+        normalize(p.customer_name_snapshot).includes(q) ||
+        normalize(p.customer_phone_snapshot).includes(q)
+    );
+  }, [liveMode, purchases, historyQuery]);
 
   function addToCart(item) {
+    if (item.available === false && !isManager) {
+      setFormError(`محصول «${item.name}» در حال حاضر ناموجود است و امکان ثبت فروش عادی آن وجود ندارد.`);
+      return;
+    }
+    setFormError('');
     setCart((prev) => {
       const idx = prev.findIndex((r) => r.menu_item_id === Number(item.id));
       if (idx >= 0) {
@@ -406,6 +439,17 @@ export default function SalesRegister({
       return;
     }
 
+    if (unavailableCartItems.length > 0) {
+      if (!isManager) {
+        setFormError('سبد شامل محصول ناموجود است. فقط مدیر می‌تواند با تأیید صریح آن را ثبت کند.');
+        return;
+      }
+      if (!allowUnavailableOverride) {
+        setFormError('سبد شامل محصول ناموجود است. برای ثبت استثنایی، تیک تأیید مدیر را فعال کنید.');
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const payload = {
@@ -416,6 +460,9 @@ export default function SalesRegister({
         })),
         purchase_discount_percent: pricing.pPct,
         note: note.trim(),
+        ...(unavailableCartItems.length > 0 && isManager && allowUnavailableOverride
+          ? { allow_unavailable_override: true }
+          : {}),
       };
       if (isExplicitFullMode || isExplicitUnpaid) {
         payload.settlement_mode = settlementMode;
@@ -486,6 +533,7 @@ export default function SalesRegister({
       setSettlementMode('pos_terminal');
       setPaymentRows([{ id: 'p1', method: 'pos_terminal', amount: '' }]);
       setNote('');
+      setAllowUnavailableOverride(false);
       clearCustomer();
       setDraftKey(makeIdemKey('buy'));
       onNotify?.(`فاکتور خرید ${created?.receipt_code || ''} با موفقیت ثبت شد.`);
@@ -900,13 +948,14 @@ export default function SalesRegister({
               <div className="sales-menu-grid" data-testid="sales-menu-grid">
                 {pagedMenu.map((item) => {
                   const qty = cartQtyById[String(item.id)] || 0;
+                  const isUnavailable = item.available === false;
                   return (
                     <button
                       key={item.id}
                       type="button"
-                      className={`sales-menu-card ${qty > 0 ? 'is-selected' : ''}`}
+                      className={`sales-menu-card ${qty > 0 ? 'is-selected' : ''} ${isUnavailable ? 'is-unavailable' : ''}`}
                       onClick={() => addToCart(item)}
-                      aria-label={`افزودن ${item.name}`}
+                      aria-label={isUnavailable ? `${item.name} (ناموجود)` : `افزودن ${item.name}`}
                       data-testid={`sales-menu-item-${item.id}`}
                     >
                       <span className="sales-thumb-wrap">
@@ -914,7 +963,14 @@ export default function SalesRegister({
                         {qty > 0 && <span className="sales-thumb-qty" dir="ltr">×{qty}</span>}
                       </span>
                       <span className="sales-menu-card-body">
-                        <strong>{item.name}</strong>
+                        <strong>
+                          {item.name}
+                          {isUnavailable && (
+                            <span className="sales-unavailable-tag" data-testid={`sales-unavailable-badge-${item.id}`}>
+                              ناموجود
+                            </span>
+                          )}
+                        </strong>
                         <small><span className="ltr-num">{formatTomanEN(item.price)}</span> تومان</small>
                       </span>
                       <span className="sales-plus-btn" aria-hidden="true">
@@ -994,6 +1050,25 @@ export default function SalesRegister({
                     <small style={{ color: '#566451' }}>
                       تخفیف و مبلغ نهایی کمپین هنگام ثبت توسط موتور قیمت‌گذاری سرور محاسبه می‌شود.
                     </small>
+                  )}
+                </div>
+              )}
+
+              {unavailableCartItems.length > 0 && (
+                <div className="sales-override-warning" role="alert" data-testid="sales-unavailable-override-box">
+                  <strong>هشدار محصول ناموجود در سبد: {unavailableCartItems.map((i) => i.name).join('، ')}</strong>
+                  {isManager ? (
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={allowUnavailableOverride}
+                        onChange={(e) => setAllowUnavailableOverride(e.target.checked)}
+                        data-testid="sales-unavailable-override-checkbox"
+                      />
+                      <span>تأیید صریح مدیر برای ثبت فروش استثنایی محصول ناموجود (با ثبت در تاریخچه ممیزی)</span>
+                    </label>
+                  ) : (
+                    <span>فقط مدیر مجاز به ثبت فروش استثنایی برای محصولات ناموجود است.</span>
                   )}
                 </div>
               )}
@@ -1082,6 +1157,17 @@ export default function SalesRegister({
                   { value: 'refunded', label: 'مستردشده' },
                   { value: 'voided', label: 'باطل‌شده' },
                 ]}
+              />
+            </div>
+
+            <div className="sales-field" style={{ marginBottom: '0.55rem' }}>
+              <input
+                type="search"
+                value={historyQuery}
+                onChange={(e) => setHistoryQuery(e.target.value)}
+                placeholder="جست‌وجوی رسید (SIN-...)، نام یا شماره تلفن مشتری…"
+                aria-label="جست‌وجو در تاریخچه فروش"
+                data-testid="sales-history-search"
               />
             </div>
 

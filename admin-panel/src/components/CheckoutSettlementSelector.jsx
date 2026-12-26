@@ -61,7 +61,7 @@ export default function CheckoutSettlementSelector({
             onAddPaymentRow();
           }}
           data-testid="sales-add-payment-row"
-          style={{ minHeight: '34px', padding: '0 0.7rem', fontSize: '0.8rem' }}
+          style={{ minHeight: '44px', padding: '0 0.85rem', fontSize: '0.84rem' }}
         >
           + پرداخت ترکیبی
         </button>

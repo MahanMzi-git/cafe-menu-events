@@ -564,6 +564,28 @@
 .sales-badge.status-partially_refunded { background: #ffedd5; color: #9a3412; }
 .sales-badge.status-refunded { background: #fee2e2; color: #991b1b; }
 .sales-badge.status-voided { background: #f1f5f9; color: #475569; text-decoration: line-through; }
+.sales-menu-card.is-unavailable { opacity: 0.72; border-style: dashed; border-color: #d97706; }
+.sales-unavailable-tag {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 999px;
+  padding: 0.08rem 0.45rem;
+  margin-inline-start: 0.35rem;
+}
+.sales-override-warning {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.65rem;
+  color: #78350f;
+  font-size: 0.86rem;
+}
 
 .sales-history-list {
   display: grid;

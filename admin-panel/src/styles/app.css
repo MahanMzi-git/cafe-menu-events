@@ -1411,13 +1411,18 @@ select {
 }
 
 .record-list.menu-records .record-controls .availability {
-  min-height: 36px;
+  min-height: 44px;
   padding: 4px 12px;
 }
 
 .record-list.menu-records .record-controls .row-actions {
   margin-inline-start: auto;
-  gap: 2px;
+  gap: 4px;
+}
+
+.record-list.menu-records .record-controls .icon-button {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 @media (max-width: 960px) {
