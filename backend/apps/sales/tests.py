@@ -3177,6 +3177,35 @@ class PurchaseCorrectionIntegrityTests(TestCase):
         self.assertEqual(p["items"][1]["product_name_snapshot"], "آیتم قابل‌حذف")
         self.assertEqual(p["audit_logs"][-1]["amount_delta_toman"], 0)
 
+        # Direct API discount-only correction without items MUST be rejected with 400 when deleted items exist
+        before_rev = p["current_revision"]
+        before_logs = PurchaseAuditLog.objects.filter(purchase_id=pid).count()
+        res_bad_disc = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/correct/",
+            {"reason": "تلاش تغییر تخفیف بدون ارسال اقلام", "purchase_discount_percent": 10},
+            format="json",
+        )
+        self.assertEqual(res_bad_disc.status_code, 400, res_bad_disc.data)
+        purchase_db = Purchase.objects.get(pk=pid)
+        self.assertEqual(purchase_db.current_revision, before_rev)
+        self.assertEqual(purchase_db.final_payable_toman, 150_000)
+        self.assertEqual(purchase_db.items.count(), 2)
+        self.assertEqual(PurchaseAuditLog.objects.filter(purchase_id=pid).count(), before_logs)
+
+        # Supplying a complete valid items payload still succeeds via normal correction flow
+        res_valid_items = self.manager_client.post(
+            f"/api/v1/manage/sales/purchases/{pid}/correct/",
+            {
+                "reason": "ارسال فهرست کامل اقلام معتبر",
+                "items": [{"menu_item_id": self.item.pk, "quantity": 1, "discount_percent": 0}],
+                "purchase_discount_percent": 0,
+            },
+            format="json",
+        )
+        self.assertEqual(res_valid_items.status_code, 200, res_valid_items.data)
+        self.assertEqual(res_valid_items.data["purchase"]["final_payable_toman"], 250_000)
+        self.assertEqual(len(res_valid_items.data["purchase"]["items"]), 1)
+
     def test_stackable_item_campaign_not_double_discounted_on_correction(self):
         campaign = DiscountCampaign.objects.create(
             name="کمپین تجمیعی ۲۰٪",
