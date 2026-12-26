@@ -55,6 +55,7 @@ from .services import (
     compute_purchase_payload_hash,
     compute_purchase_pricing,
     extract_campaign_spec,
+    extract_manual_line_discount_percent,
     format_receipt_code,
     get_customer_metrics_map,
     issue_campaign_preview_token,
@@ -842,7 +843,7 @@ class PurchaseCorrectView(SalesManagementAPIView):
                         {
                             "menu_item_id": it.menu_item_id,
                             "quantity": it.quantity,
-                            "discount_percent": it.discount_percent,
+                            "discount_percent": extract_manual_line_discount_percent(it),
                         }
                         for it in purchase.items.all()
                         if it.menu_item_id is not None
