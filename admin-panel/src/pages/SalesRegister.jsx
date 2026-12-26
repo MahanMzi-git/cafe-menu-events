@@ -54,6 +54,12 @@ function calcPercent(amount, pct) {
   return Math.floor((amount * pct + 50) / 100);
 }
 
+function getManualLineDiscountPercent(item) {
+  const source = String(item?.discount_source || '').trim();
+  if (source.startsWith('کمپین:')) return 0;
+  return Number.parseInt(item?.discount_percent, 10) || 0;
+}
+
 function ItemThumb({ src, size = 'md' }) {
   if (src) {
     return <img src={asset(src)} alt="" className={`sales-item-thumb thumb-${size}`} loading="lazy" />;
@@ -143,6 +149,9 @@ export default function SalesRegister({
   const [correctItems, setCorrectItems] = useState([]);
   const [correctPurchaseDiscountPct, setCorrectPurchaseDiscountPct] = useState('0');
   const [correctAddItemId, setCorrectAddItemId] = useState('');
+  const [correctItemsDirty, setCorrectItemsDirty] = useState(false);
+  const [correctDiscountDirty, setCorrectDiscountDirty] = useState(false);
+  const [correctHasDeletedItems, setCorrectHasDeletedItems] = useState(false);
   const [modalBusy, setModalBusy] = useState(false);
   const [modalErr, setModalErr] = useState('');
 
@@ -567,14 +576,16 @@ export default function SalesRegister({
   }
 
   function openCorrectionForm(purchase) {
-    const editableItems = (purchase.items || [])
+    const allItems = purchase.items || [];
+    const hasDeleted = allItems.some((it) => it.menu_item_id == null);
+    const editableItems = allItems
       .filter((it) => it.menu_item_id != null)
       .map((it) => ({
         menu_item_id: Number(it.menu_item_id),
         name: it.product_name_snapshot,
         unit_price_toman: Number(it.unit_price_toman_snapshot || 0),
         quantity: Number(it.quantity || 1),
-        discount_percent: Number(it.discount_percent || 0),
+        discount_percent: getManualLineDiscountPercent(it),
       }));
     setCorrectItems(editableItems);
     const manualPct =
@@ -583,6 +594,9 @@ export default function SalesRegister({
       0;
     setCorrectPurchaseDiscountPct(String(manualPct));
     setCorrectAddItemId('');
+    setCorrectItemsDirty(false);
+    setCorrectDiscountDirty(false);
+    setCorrectHasDeletedItems(hasDeleted);
     setCorrectNote(purchase.note || '');
     setActionReason('');
     setModalErr('');
@@ -590,13 +604,18 @@ export default function SalesRegister({
   }
 
   function updateCorrectItem(menuItemId, patch) {
+    setCorrectItemsDirty(true);
     setCorrectItems((prev) =>
       prev.map((it) => (it.menu_item_id === menuItemId ? { ...it, ...patch } : it))
     );
   }
 
   function removeCorrectItem(menuItemId) {
-    setCorrectItems((prev) => (prev.length <= 1 ? prev : prev.filter((it) => it.menu_item_id !== menuItemId)));
+    setCorrectItems((prev) => {
+      if (prev.length <= 1) return prev;
+      setCorrectItemsDirty(true);
+      return prev.filter((it) => it.menu_item_id !== menuItemId);
+    });
   }
 
   function addCorrectMenuItem() {
@@ -604,6 +623,7 @@ export default function SalesRegister({
     if (!idNum) return;
     const found = menu.find((m) => Number(m.id) === idNum);
     if (!found) return;
+    setCorrectItemsDirty(true);
     setCorrectItems((prev) => {
       const exists = prev.find((it) => it.menu_item_id === idNum);
       if (exists) {
@@ -639,12 +659,14 @@ export default function SalesRegister({
         reason: actionReason.trim(),
         note: correctNote.trim(),
       };
-      if (correctItems.length > 0) {
+      if (!correctHasDeletedItems && correctItemsDirty && correctItems.length > 0) {
         payload.items = correctItems.map((it) => ({
           menu_item_id: Number(it.menu_item_id),
-          quantity: Math.max(1, Number(it.quantity) || 1),
-          discount_percent: Math.min(100, Math.max(0, Number(it.discount_percent) || 0)),
+          quantity: Math.max(1, Number.parseInt(it.quantity, 10) || 1),
+          discount_percent: Math.min(100, Math.max(0, Number.parseInt(it.discount_percent, 10) || 0)),
         }));
+      }
+      if (!correctHasDeletedItems && correctDiscountDirty) {
         payload.purchase_discount_percent = Math.min(
           100,
           Math.max(0, Number.parseInt(correctPurchaseDiscountPct, 10) || 0)
@@ -1397,7 +1419,11 @@ export default function SalesRegister({
                   <span>پرداخت‌شده: <strong className="ltr-num">{formatTomanEN(detailsPurchase.paid_amount_toman)}</strong> تومان</span>
                 </div>
 
-                {correctItems.length > 0 && (
+                {correctHasDeletedItems ? (
+                  <p className="sales-audit-entry" style={{ margin: 0, color: '#78350f' }} data-testid="sales-correct-deleted-items-notice">
+                    این فاکتور شامل محصول حذف‌شده از منو است؛ برای حفظ سوابق و قیمت‌های تاریخی، فقط اصلاح توضیح فاکتور مجاز است.
+                  </p>
+                ) : correctItems.length > 0 && (
                   <div style={{ display: 'grid', gap: '0.45rem' }} data-testid="sales-correct-items-list">
                     <small style={{ color: '#5d554a' }}>ویرایش اقلام، تعداد و تخفیف سطر (محاسبه نهایی توسط سرور انجام می‌شود)</small>
                     {correctItems.map((it) => (
@@ -1437,7 +1463,7 @@ export default function SalesRegister({
                                 dir="ltr"
                                 style={{ width: '3.6rem' }}
                                 value={it.discount_percent}
-                                onChange={(e) => updateCorrectItem(it.menu_item_id, { discount_percent: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })}
+                                onChange={(e) => updateCorrectItem(it.menu_item_id, { discount_percent: Math.min(100, Math.max(0, Number.parseInt(e.target.value, 10) || 0)) })}
                                 data-testid={`sales-correct-disc-${it.menu_item_id}`}
                               />
                             </label>
@@ -1490,7 +1516,10 @@ export default function SalesRegister({
                         max="100"
                         dir="ltr"
                         value={correctPurchaseDiscountPct}
-                        onChange={(e) => setCorrectPurchaseDiscountPct(e.target.value)}
+                        onChange={(e) => {
+                          setCorrectDiscountDirty(true);
+                          setCorrectPurchaseDiscountPct(e.target.value);
+                        }}
                       />
                     </div>
                   </div>
@@ -1505,7 +1534,7 @@ export default function SalesRegister({
                   <input id="correct-note" value={correctNote} onChange={(e) => setCorrectNote(e.target.value)} />
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                  <button type="button" className="secondary-button" onClick={() => setModalAction(null)}>انصراف</button>
+                  <button type="button" className="secondary-button" onClick={() => { setModalAction(null); setModalErr(''); }}>انصراف</button>
                   <button type="submit" className="primary-button" disabled={modalBusy} data-testid="sales-confirm-correct">ثبت اصلاح</button>
                 </div>
               </form>
@@ -1522,7 +1551,7 @@ export default function SalesRegister({
                   <input id="void-reason" value={actionReason} onChange={(e) => setActionReason(e.target.value)} required placeholder="دلیل دقیق ابطال فاکتور…" />
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                  <button type="button" className="secondary-button" onClick={() => setModalAction(null)}>انصراف</button>
+                  <button type="button" className="secondary-button" onClick={() => { setModalAction(null); setModalErr(''); }}>انصراف</button>
                   <button type="submit" className="danger-button" disabled={modalBusy} data-testid="sales-confirm-void">تأیید ابطال</button>
                 </div>
               </form>
@@ -1546,7 +1575,7 @@ export default function SalesRegister({
                   <input id="refund-reason" value={actionReason} onChange={(e) => setActionReason(e.target.value)} required placeholder="دلیل دقیق استرداد…" />
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                  <button type="button" className="secondary-button" onClick={() => setModalAction(null)}>انصراف</button>
+                  <button type="button" className="secondary-button" onClick={() => { setModalAction(null); setModalErr(''); }}>انصراف</button>
                   <button type="submit" className="danger-button" disabled={modalBusy} data-testid="sales-confirm-refund">تأیید استرداد</button>
                 </div>
               </form>
