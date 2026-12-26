@@ -385,6 +385,10 @@ export default function SalesRegister({
     );
   }
 
+  function removeFromCart(id) {
+    setCart((prev) => prev.filter((r) => r.menu_item_id !== id));
+  }
+
   function updateLineDiscount(id, rawPct) {
     const pct = Math.min(100, Math.max(0, Number.parseInt(rawPct, 10) || 0));
     setCart((prev) => prev.map((r) => (r.menu_item_id === id ? { ...r, discount_percent: pct } : r)));
@@ -1004,6 +1008,17 @@ export default function SalesRegister({
                           <button type="button" className="sales-qty-btn" onClick={() => updateQty(row.menu_item_id, -1)} aria-label="کاهش">−</button>
                           <span dir="ltr">{row.quantity}</span>
                           <button type="button" className="sales-qty-btn" onClick={() => updateQty(row.menu_item_id, 1)} aria-label="افزایش">+</button>
+                          <button
+                            type="button"
+                            className="sales-qty-btn"
+                            style={{ color: '#991b1b' }}
+                            onClick={() => removeFromCart(row.menu_item_id)}
+                            aria-label={`حذف ${row.name} از سبد`}
+                            title="حذف از سبد"
+                            data-testid={`sales-cart-remove-${row.menu_item_id}`}
+                          >
+                            <Icon name="trash" size={14} />
+                          </button>
                         </div>
                       </div>
                       <div className="sales-cart-meta">
