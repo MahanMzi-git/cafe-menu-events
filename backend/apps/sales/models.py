@@ -167,6 +167,7 @@ class Purchase(models.Model):
         PAID = "paid", "تسویه‌شده"
         PARTIALLY_REFUNDED = "partially_refunded", "استرداد جزئی"
         REFUNDED = "refunded", "مستردشده"
+        VOIDED = "voided", "باطل‌شده"
 
     class PaymentSummary(models.TextChoices):
         UNPAID = "unpaid", "پرداخت‌نشده"
@@ -369,6 +370,7 @@ class PurchaseAuditLog(models.Model):
         CORRECTED = "corrected", "اصلاح فاکتور"
         PARTIAL_REFUND = "partial_refund", "استرداد جزئی"
         FULL_REFUND = "full_refund", "استرداد کامل"
+        VOIDED = "voided", "ابطال فاکتور"
 
     purchase = models.ForeignKey(Purchase, on_delete=models.CASCADE, related_name="audit_logs")
     action = models.CharField(max_length=24, choices=Action.choices)

@@ -13,6 +13,7 @@ from .views import (
     PurchaseListCreateView,
     PurchasePaymentCreateView,
     PurchaseRefundView,
+    PurchaseVoidView,
 )
 
 urlpatterns = [
@@ -24,6 +25,7 @@ urlpatterns = [
     path("purchases/<int:pk>/payments/", PurchasePaymentCreateView.as_view(), name="sales-purchase-payments"),
     path("purchases/<int:pk>/correct/", PurchaseCorrectView.as_view(), name="sales-purchase-correct"),
     path("purchases/<int:pk>/refund/", PurchaseRefundView.as_view(), name="sales-purchase-refund"),
+    path("purchases/<int:pk>/void/", PurchaseVoidView.as_view(), name="sales-purchase-void"),
     path("loyalty/settings/", LoyaltySettingsView.as_view(), name="sales-loyalty-settings"),
     path("campaigns/", DiscountCampaignListCreateView.as_view(), name="sales-campaigns"),
     path("campaigns/preview/", DiscountCampaignPreviewView.as_view(), name="sales-campaign-preview"),

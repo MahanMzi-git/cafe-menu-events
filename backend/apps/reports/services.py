@@ -166,7 +166,8 @@ def _filter_purchases(
 
 
 def _aggregate_purchase_totals(qs) -> dict:
-    agg = qs.aggregate(
+    non_void_qs = qs.exclude(financial_status=Purchase.FinancialStatus.VOIDED)
+    agg = non_void_qs.aggregate(
         total_count=Count("pk"),
         subtotal_toman=Coalesce(Sum("subtotal_toman"), 0),
         item_discount_toman=Coalesce(Sum("item_discount_toman"), 0),
@@ -178,7 +179,7 @@ def _aggregate_purchase_totals(qs) -> dict:
         remaining_balance_toman=Coalesce(Sum("remaining_balance_toman"), 0),
     )
     net_sales = int(agg["paid_amount_toman"]) - int(agg["refunded_amount_toman"])
-    active_count = qs.exclude(financial_status=Purchase.FinancialStatus.REFUNDED).count()
+    active_count = non_void_qs.exclude(financial_status=Purchase.FinancialStatus.REFUNDED).count()
     avg_purchase = round(net_sales / active_count) if active_count > 0 else 0
 
     status_rows = (
@@ -196,6 +197,7 @@ def _aggregate_purchase_totals(qs) -> dict:
     refunded_partial = by_status.get(Purchase.FinancialStatus.PARTIALLY_REFUNDED, {})
     unpaid_row = by_status.get(Purchase.FinancialStatus.UNPAID, {})
     partially_paid_row = by_status.get(Purchase.FinancialStatus.PARTIALLY_PAID, {})
+    voided_row = by_status.get(Purchase.FinancialStatus.VOIDED, {})
 
     return {
         "total_purchase_count": int(agg["total_count"]),
@@ -219,6 +221,8 @@ def _aggregate_purchase_totals(qs) -> dict:
             "unpaid_count": int(unpaid_row.get("count", 0)),
             "unpaid_toman": int(unpaid_row.get("payable_toman", 0)),
             "partially_paid_count": int(partially_paid_row.get("count", 0)),
+            "voided_count": int(voided_row.get("count", 0)),
+            "voided_toman": int(voided_row.get("payable_toman", 0)),
         },
     }
 
@@ -360,9 +364,11 @@ def build_financial_report(params: dict, *, now: datetime | None = None) -> dict
         "operating_balance_delta_toman": approx_balance - prev_balance,
     }
 
-    # 4. Top-selling products & categories (exclude fully refunded purchases)
+    # 4. Top-selling products & categories (exclude fully refunded and voided purchases)
     line_qs = PurchaseItem.objects.filter(
-        purchase__in=filtered_purchases.exclude(financial_status=Purchase.FinancialStatus.REFUNDED)
+        purchase__in=filtered_purchases.exclude(
+            financial_status__in=(Purchase.FinancialStatus.REFUNDED, Purchase.FinancialStatus.VOIDED)
+        )
     )
     if category is not None:
         line_qs = line_qs.filter(Q(menu_item__category=category) | Q(category_name_snapshot=category.name))
@@ -460,7 +466,7 @@ def build_financial_report(params: dict, *, now: datetime | None = None) -> dict
     ):
         local_dt = created_at.astimezone(BUSINESS_TIME_ZONE)
         net_val = int(paid_amt) - int(refunded_amt)
-        if fin_status != Purchase.FinancialStatus.REFUNDED:
+        if fin_status not in (Purchase.FinancialStatus.REFUNDED, Purchase.FinancialStatus.VOIDED):
             hour_buckets[local_dt.hour]["count"] += 1
             daily_sales_map[local_dt.date()]["purchase_count"] += 1
         hour_buckets[local_dt.hour]["net_toman"] += net_val

@@ -400,6 +400,14 @@ export function createAdminApiClient({
     });
   }
 
+  async function voidSalesPurchase(purchaseId, payload, opts = {}) {
+    return request(`/manage/sales/purchases/${encodeURIComponent(purchaseId)}/void/`, {
+      method: 'POST',
+      body: payload,
+      ...opts,
+    });
+  }
+
   async function searchSalesCustomers(params = {}, opts = {}) {
     const qs = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {
@@ -612,6 +620,7 @@ export function createAdminApiClient({
     addSalesPayment,
     correctSalesPurchase,
     refundSalesPurchase,
+    voidSalesPurchase,
     searchSalesCustomers,
     createSalesCustomer,
     getSalesCustomer,
