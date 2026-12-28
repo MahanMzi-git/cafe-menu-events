@@ -84,6 +84,7 @@ test.describe('PR09 Café & Event Expenses Live E2E (Django + PostgreSQL 18)', (
     expect(desktopOverflow).toBe(false);
 
     // 5. Filter by scope = event
+    await page.getByRole('region', { name: 'فیلتر هزینه‌ها' }).getByRole('button', { name: /فیلترهای پیشرفته/ }).click();
     await page.getByRole('combobox', { name: 'فیلتر نوع هزینه' }).click();
     await page.getByRole('option', { name: 'رویداد', exact: true }).click();
     await expect(page.getByTestId('expenses-list')).toContainText(eventTitle);

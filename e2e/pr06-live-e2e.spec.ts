@@ -349,7 +349,7 @@ test.describe.serial('PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & 
     expect(pageErrors).toEqual([]);
   });
 
-  test('5. Admin regressions (Mode B mobile 375px + filters + language toggle & Mode A offline zero-API)', async ({ browser }) => {
+  test('5. Admin regressions (Mode B mobile 375px + Persian filters & Mode A offline zero-API)', async ({ browser }) => {
     const context = await browser.newContext({
       viewport: { width: 375, height: 812 },
       storageState: authStorageState,
@@ -365,6 +365,15 @@ test.describe.serial('PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & 
     await page.getByRole('navigation', { name: 'فهرست موبایل' }).getByRole('link', { name: 'منوی کافه' }).click();
     await expect(page.locator('.record-row').first()).toBeVisible();
     await assertNoHorizontalOverflow(page, 'Admin Mode B menu 375px');
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await expect(page.locator('.language-toggle')).toHaveCount(0);
+    const advanced = page.getByRole('button', { name: /فیلترهای پیشرفته/ });
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
+    await advanced.click();
+    await expect(page.getByRole('combobox', { name: 'فیلتر دسته‌بندی' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(advanced).toBeFocused();
+    await expect(advanced).toHaveAttribute('aria-expanded', 'false');
     await maybeShot(page, 'e2e-06-admin-modeb-menu-375.png');
 
     // Mode A offline admin: no login gate, 0 /api/ calls, local FileReader data: preview
@@ -469,6 +478,8 @@ test.describe.serial('PR06 Live E2E — Django + PostgreSQL 18 + Admin Mode B & 
     page.on('pageerror', (err) => pageErrors.push(err.message));
 
     const selectCategoryByIndex = async (optionIndex: number) => {
+      const advanced = page.getByRole('button', { name: /فیلترهای پیشرفته/ });
+      if (await advanced.getAttribute('aria-expanded') === 'false') await advanced.click();
       const trigger = page.getByRole('combobox', { name: 'فیلتر دسته‌بندی' });
       await expect(trigger).toBeVisible();
       await trigger.click();
