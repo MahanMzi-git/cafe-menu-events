@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import FilterBar from '../components/FilterBar.jsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CampaignManagerPanel from '../components/CampaignManagerPanel.jsx';
 import CheckoutSettlementSelector, { getSettlementSummaryText } from '../components/CheckoutSettlementSelector.jsx';
 import CustomerCrmPanel from '../components/CustomerCrmPanel.jsx';
@@ -118,6 +119,15 @@ export default function SalesRegister({
   const [menuPage, setMenuPage] = useState(1);
 
   // History filter & server-side pagination (DATA-01)
+  const historyStatuses = [
+    { value: 'all', label: 'همه' },
+    { value: 'paid', label: 'تسویه‌شده' },
+    { value: 'partially_paid', label: 'پرداخت جزئی' },
+    { value: 'unpaid', label: 'پرداخت‌نشده' },
+    { value: 'partially_refunded', label: 'استرداد جزئی' },
+    { value: 'refunded', label: 'مستردشده' },
+    { value: 'voided', label: 'باطل‌شده' },
+  ];
   const [statusFilter, setStatusFilter] = useState('all');
   const [historyQuery, setHistoryQuery] = useState('');
   const [historyDateFrom, setHistoryDateFrom] = useState('');
@@ -157,12 +167,14 @@ export default function SalesRegister({
 
   const [customerModal, setCustomerModal] = useState(null);
 
+  const crmRequest = useRef(0);
   const loadCrmData = useCallback(
     async (opts = {}) => {
       if (!liveMode || !apiClient) return;
       const statusParam = opts.status ?? crmFilter;
       const queryParam = opts.q ?? crmQuery;
       const pageParam = opts.page ?? crmPage;
+      const ticket = ++crmRequest.current;
       setCrmLoading(true);
       setCrmError('');
       try {
@@ -172,6 +184,7 @@ export default function SalesRegister({
           page: pageParam,
           page_size: 20,
         });
+        if (ticket !== crmRequest.current) return;
         if (mRes) {
           setCrmData({
             summary: mRes.summary || null,
@@ -181,19 +194,25 @@ export default function SalesRegister({
           if (mRes.loyalty_settings) setLoyaltySettings(mRes.loyalty_settings);
         }
       } catch (err) {
+        if (ticket !== crmRequest.current) return;
         setCrmError(err?.message || 'بارگذاری اطلاعات مشتریان با خطا مواجه شد.');
       } finally {
-        setCrmLoading(false);
+        if (ticket === crmRequest.current) setCrmLoading(false);
       }
     },
     [liveMode, apiClient, crmFilter, crmQuery, crmPage]
   );
 
-  const loadSalesData = useCallback(async () => {
+  const [historyError, setHistoryError] = useState('');
+  const historyRequest = useRef(0);
+  const loadHistory = useCallback(async () => {
     if (!liveMode || !apiClient) return;
+    const ticket = ++historyRequest.current;
     setLoading(true);
+    setHistoryError('');
     try {
       const purchaseParams = {
+        filtered_summary: 1,
         page: historyPage,
         page_size: HISTORY_PAGE_SIZE,
       };
@@ -202,10 +221,8 @@ export default function SalesRegister({
       if (historyDateFrom.trim()) purchaseParams.date_from = historyDateFrom.trim();
       if (historyDateTo.trim()) purchaseParams.date_to = historyDateTo.trim();
 
-      const [pRes, cRes] = await Promise.all([
-        apiClient.listSalesPurchases(purchaseParams),
-        apiClient.listDiscountCampaigns().catch(() => ({ campaigns: [] })),
-      ]);
+      const pRes = await apiClient.listSalesPurchases(purchaseParams);
+      if (ticket !== historyRequest.current) return;
       const rows = Array.isArray(pRes?.purchases) ? pRes.purchases : [];
       setPurchases(rows);
       if (pRes?.pagination) {
@@ -220,18 +237,24 @@ export default function SalesRegister({
       }
       if (pRes?.summary) setSummary(pRes.summary);
       if (pRes?.loyalty_settings) setLoyaltySettings(pRes.loyalty_settings);
-      if (Array.isArray(cRes?.campaigns)) setCampaigns(cRes.campaigns);
-      await loadCrmData();
     } catch {
-      // Errors surfaced via individual actions
+      if (ticket === historyRequest.current) setHistoryError('دریافت تاریخچه خریدها انجام نشد.');
     } finally {
-      setLoading(false);
+      if (ticket === historyRequest.current) setLoading(false);
     }
-  }, [liveMode, apiClient, loadCrmData, historyPage, statusFilter, historyQuery, historyDateFrom, historyDateTo]);
+  }, [liveMode, apiClient, historyPage, statusFilter, historyQuery, historyDateFrom, historyDateTo]);
 
-  useEffect(() => {
-    loadSalesData();
-  }, [loadSalesData]);
+  const loadCampaigns = useCallback(async () => {
+    if (!liveMode || !apiClient) return;
+    const result = await apiClient.listDiscountCampaigns().catch(() => ({ campaigns: [] }));
+    setCampaigns(result?.campaigns || []);
+  }, [liveMode, apiClient]);
+
+  const loadSalesData = useCallback(() => Promise.all([loadHistory(), loadCrmData(), loadCampaigns()]),
+    [loadHistory, loadCrmData, loadCampaigns]);
+  useEffect(() => { loadHistory(); }, [loadHistory]);
+  useEffect(() => { loadCrmData(); }, [loadCrmData]);
+  useEffect(() => { loadCampaigns(); }, [loadCampaigns]);
 
   async function handleSaveLoyaltySettings(payload) {
     if (!apiClient) return;
@@ -247,9 +270,7 @@ export default function SalesRegister({
     setMenuPage(1);
   }, [selectedCat, menuQuery]);
 
-  useEffect(() => {
-    setHistoryPage(1);
-  }, [statusFilter, historyQuery, historyDateFrom, historyDateTo]);
+  const changeHistory = setter => value => { setHistoryPage(1); setter(value); };
 
   useEffect(() => {
     const q = phoneSearch.trim();
@@ -791,7 +812,11 @@ export default function SalesRegister({
       </div>
 
       {/* Live Financial Metrics Strip */}
-      <div className="sales-kpi-strip" data-testid="sales-kpi-strip">
+      {loading || historyError ? (
+        <p role="status" className="empty-inline">
+          {loading ? 'در حال دریافت جمع فیلترشده…' : 'جمع فیلترشده در دسترس نیست. از فهرست دوباره تلاش کنید.'}
+        </p>
+      ) : <div className="sales-kpi-strip" data-testid="sales-kpi-strip">
         <div className="sales-kpi-card">
           <small>خریدهای موفق</small>
           <strong className="ltr-num" data-testid="kpi-purchase-count">{formatTomanEN(summary.successful_purchase_count)}</strong>
@@ -804,7 +829,7 @@ export default function SalesRegister({
           <small>میانگین هر خرید</small>
           <strong><span className="ltr-num">{formatTomanEN(summary.average_purchase_toman)}</span> تومان</strong>
         </div>
-      </div>
+      </div>}
 
       {activeTab === 'register' ? (
         <div className="sales-grid">
@@ -1158,39 +1183,31 @@ export default function SalesRegister({
           <div className="sales-panel">
             <div className="sales-panel-head">
               <h2>تاریخچه خریدها ({formatTomanEN(totalHistoryItems)})</h2>
-              <SelectMenu
-                compact
-                ariaLabel="فیلتر وضعیت مالی"
-                value={statusFilter}
-                onChange={setStatusFilter}
-                options={[
-                  { value: 'all', label: 'همه' },
-                  { value: 'paid', label: 'تسویه‌شده' },
-                  { value: 'partially_paid', label: 'پرداخت جزئی' },
-                  { value: 'unpaid', label: 'پرداخت‌نشده' },
-                  { value: 'partially_refunded', label: 'استرداد جزئی' },
-                  { value: 'refunded', label: 'مستردشده' },
-                  { value: 'voided', label: 'باطل‌شده' },
-                ]}
-              />
             </div>
-
-            <div className="sales-field" style={{ marginBottom: '0.55rem' }}>
-              <input
+            <FilterBar name="فیلتر تاریخچه خرید" query={historyQuery} onQuery={changeHistory(setHistoryQuery)}
+              dates={[historyDateFrom, historyDateTo, (from, to) => { setHistoryPage(1); setHistoryDateFrom(from); setHistoryDateTo(to); }]}
+              items={[{ label: 'وضعیت', value: historyStatuses.find(option => option.value === statusFilter && option.value !== 'all')?.label,
+                remove: () => changeHistory(setStatusFilter)('all') }]}
+              onReset={() => setStatusFilter('all')} search={<input
                 type="search"
                 value={historyQuery}
-                onChange={(e) => setHistoryQuery(e.target.value)}
+                onChange={(e) => changeHistory(setHistoryQuery)(e.target.value)}
                 placeholder="جست‌وجوی رسید (SIN-...)، نام یا شماره تلفن مشتری…"
                 aria-label="جست‌وجو در تاریخچه فروش"
                 data-testid="sales-history-search"
               />
-            </div>
-
-            <div className="sales-form-grid" style={{ marginBottom: '0.65rem' }}>
+              }>
+              <SelectMenu
+                compact
+                ariaLabel="فیلتر وضعیت مالی"
+                value={statusFilter}
+                onChange={changeHistory(setStatusFilter)}
+                options={historyStatuses}
+              />
               <PersianDatePicker
                 id="sales-history-date-from"
                 value={historyDateFrom}
-                onChange={setHistoryDateFrom}
+                onChange={changeHistory(setHistoryDateFrom)}
                 placeholder="از تاریخ"
                 ariaLabel="فیلتر تاریخ شروع خریدها"
                 testId="sales-history-date-from"
@@ -1198,15 +1215,16 @@ export default function SalesRegister({
               <PersianDatePicker
                 id="sales-history-date-to"
                 value={historyDateTo}
-                onChange={setHistoryDateTo}
+                onChange={changeHistory(setHistoryDateTo)}
                 placeholder="تا تاریخ"
                 ariaLabel="فیلتر تاریخ پایان خریدها"
                 testId="sales-history-date-to"
               />
-            </div>
+            </FilterBar>
 
-            {pagedPurchases.length === 0 ? (
-              <p className="empty-inline">هنوز خریدی ثبت نشده است.</p>
+            {historyError ? <p role="alert">{historyError} <button type="button" onClick={loadHistory}>تلاش مجدد</button></p> :
+              loading ? <p role="status">در حال دریافت خریدها…</p> : pagedPurchases.length === 0 ? (
+              <p className="empty-inline">خریدی برای نمایش پیدا نشد.</p>
             ) : (
               <>
                 <div className="sales-history-list" data-testid="sales-purchase-history">

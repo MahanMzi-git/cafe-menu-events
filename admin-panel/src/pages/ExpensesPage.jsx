@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import FilterBar from '../components/FilterBar.jsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
 import Pagination from '../components/Pagination.jsx';
@@ -164,10 +165,12 @@ export default function ExpensesPage({
     }
   }, [liveMode, apiClient]);
 
+  const expenseRequest = useRef(0);
   const loadExpenses = useCallback(async () => {
     if (!liveMode || !apiClient) return;
     setLoading(true);
     setLoadError('');
+    const ticket = ++expenseRequest.current;
     try {
       const params = {
         page,
@@ -181,13 +184,15 @@ export default function ExpensesPage({
       if (filterQuery.trim()) params.q = filterQuery.trim();
 
       const res = await apiClient.listExpenses(params);
+      if (ticket !== expenseRequest.current) return;
       setExpenses(Array.isArray(res?.expenses) ? res.expenses : []);
       if (res?.summary) setSummary(res.summary);
       if (res?.pagination) setPagination(res.pagination);
     } catch (err) {
+      if (ticket !== expenseRequest.current) return;
       setLoadError(err?.message || 'بارگذاری هزینه‌ها با خطا مواجه شد.');
     } finally {
-      setLoading(false);
+      if (ticket === expenseRequest.current) setLoading(false);
     }
   }, [liveMode, apiClient, page, filterScope, filterCategory, filterStatus, filterDateFrom, filterDateTo, filterQuery]);
 
@@ -199,9 +204,7 @@ export default function ExpensesPage({
     loadExpenses();
   }, [loadExpenses]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [filterScope, filterCategory, filterStatus, filterDateFrom, filterDateTo, filterQuery]);
+  const change = setter => value => { setPage(1); setter(value); };
 
   const compatibleCategories = useMemo(
     () => categories.filter((c) => c.is_active && (c.scope === 'both' || c.scope === scope)),
@@ -437,7 +440,11 @@ export default function ExpensesPage({
       </header>
 
       {/* 4-Card Financial Summary Row */}
-      <div className="sn-kpi-grid" data-testid="expenses-summary-kpis">
+      {loading || loadError ? (
+        <p role="status" className="empty-inline">
+          {loading ? 'در حال دریافت جمع فیلترشده…' : 'جمع فیلترشده در دسترس نیست. از فهرست دوباره تلاش کنید.'}
+        </p>
+      ) : <div className="sn-kpi-grid" data-testid="expenses-summary-kpis">
         <article className="sn-kpi-card is-primary">
           <span className="sn-kpi-label">جمع هزینه‌های فعال (فیلترشده)</span>
           <strong className="sn-kpi-value">
@@ -462,7 +469,7 @@ export default function ExpensesPage({
             <bdi dir="ltr">{formatTomanEN(summary.active_count)} / {formatTomanEN(summary.voided_count)}</bdi>
           </strong>
         </article>
-      </div>
+      </div>}
 
       <div className="exp-workspace">
         {/* Create Expense Card (Manager Only) */}
@@ -634,20 +641,28 @@ export default function ExpensesPage({
             <span className="sn-badge">{formatTomanEN(pagination.total_filtered)} مورد</span>
           </div>
 
-          <div className="exp-toolbar-grid" style={{ marginBottom: '1rem' }}>
-            <input
+          <FilterBar name="فیلتر هزینه‌ها" search={<input
               type="search"
               value={filterQuery}
-              onChange={(e) => setFilterQuery(e.target.value)}
+              onChange={e => change(setFilterQuery)(e.target.value)}
               placeholder="جستجو در عنوان، کد، فروشنده…"
               aria-label="جستجوی هزینه"
               data-testid="expenses-filter-query"
             />
+            }
+            query={filterQuery} onQuery={change(setFilterQuery)}
+            dates={[filterDateFrom, filterDateTo, (from, to) => { setPage(1); setFilterDateFrom(from); setFilterDateTo(to); }]}
+            items={[
+              { label: 'نوع', value: { cafe: 'کافه', event: 'رویداد' }[filterScope], remove: () => change(setFilterScope)('all') },
+              { label: 'دسته', value: categories.find(c => String(c.id) === filterCategory)?.name, remove: () => change(setFilterCategory)('all') },
+              { label: 'وضعیت', value: { active: 'فعال', voided: 'باطل‌شده' }[filterStatus], remove: () => change(setFilterStatus)('all') },
+            ]}
+            onReset={() => { setFilterScope('all'); setFilterCategory('all'); setFilterStatus('all'); }}>
             <SelectMenu
               compact
               ariaLabel="فیلتر نوع هزینه"
               value={filterScope}
-              onChange={setFilterScope}
+              onChange={change(setFilterScope)}
               options={[
                 { value: 'all', label: 'همه نوع‌ها' },
                 { value: 'cafe', label: 'کافه' },
@@ -659,7 +674,7 @@ export default function ExpensesPage({
               compact
               ariaLabel="فیلتر دسته‌بندی هزینه"
               value={filterCategory}
-              onChange={setFilterCategory}
+              onChange={change(setFilterCategory)}
               options={[
                 { value: 'all', label: 'همه دسته‌ها' },
                 ...categories.map((c) => ({ value: String(c.id), label: c.name })),
@@ -670,7 +685,7 @@ export default function ExpensesPage({
               compact
               ariaLabel="فیلتر وضعیت هزینه"
               value={filterStatus}
-              onChange={setFilterStatus}
+              onChange={change(setFilterStatus)}
               options={[
                 { value: 'all', label: 'همه وضعیت‌ها' },
                 { value: 'active', label: 'فعال' },
@@ -681,18 +696,18 @@ export default function ExpensesPage({
             <PersianDatePicker
               ariaLabel="از تاریخ"
               value={filterDateFrom}
-              onChange={setFilterDateFrom}
+              onChange={change(setFilterDateFrom)}
               placeholder="از تاریخ (شمسی)…"
               testId="expenses-filter-date-from"
             />
             <PersianDatePicker
               ariaLabel="تا تاریخ"
               value={filterDateTo}
-              onChange={setFilterDateTo}
+              onChange={change(setFilterDateTo)}
               placeholder="تا تاریخ (شمسی)…"
               testId="expenses-filter-date-to"
             />
-          </div>
+          </FilterBar>
 
           {loading ? (
             <div className="sn-state" role="status"><p>در حال بارگذاری هزینه‌ها…</p></div>

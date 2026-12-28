@@ -166,6 +166,7 @@ describe('PR10 ReportsPage unit & contract tests', () => {
       );
     });
     expect(container.querySelector('[data-testid="reports-forbidden"]')).not.toBeNull();
+    for (const request of Object.values(apiClient)) expect(request).not.toHaveBeenCalled();
     expect(container.textContent).toContain('دسترسی محدود به مدیران');
   });
 

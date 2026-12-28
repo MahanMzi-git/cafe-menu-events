@@ -1,3 +1,5 @@
+import { ActiveFilters, offsetDate } from '../components/FilterBar.jsx';
+import { formatJalaliDisplay, toFaDigits } from '../services/jalali.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
@@ -162,15 +164,6 @@ const STATUS_LABELS = {
   refunded: { label: 'مستردشده', tone: 'danger' },
 };
 
-function isoOffsetDays(daysBack) {
-  const d = new Date();
-  d.setDate(d.getDate() - daysBack);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 function shortAxisAmount(val) {
   if (val >= 1_000_000) return `${(val / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
   if (val >= 1_000) return `${Math.round(val / 1_000)}K`;
@@ -260,6 +253,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
     }
   }, [apiClient, liveMode]);
 
+  const reportRequest = useRef(0);
   const loadReport = useCallback(async (queryParams) => {
     if (!liveMode || !apiClient) {
       setReport(DEMO_REPORT);
@@ -269,10 +263,13 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
     setLoading(true);
     setError('');
     setForbidden(false);
+    const ticket = ++reportRequest.current;
     try {
       const data = await apiClient.getFinancialReport(queryParams);
+      if (ticket !== reportRequest.current) return;
       setReport(data);
     } catch (err) {
+      if (ticket !== reportRequest.current) return;
       if (err?.status === 403) {
         setForbidden(true);
         setReport(null);
@@ -280,10 +277,12 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
         setError(err?.message || 'دریافت گزارش مالی با خطا مواجه شد.');
       }
     } finally {
-      setLoading(false);
+      if (ticket === reportRequest.current) setLoading(false);
     }
   }, [apiClient, liveMode]);
 
+  const [txError, setTxError] = useState(false);
+  const txRequest = useRef(0);
   const loadTransactions = useCallback(async (queryParams, pageNum) => {
     if (!liveMode || !apiClient || typeof apiClient.listSalesPurchases !== 'function') {
       setTxRows(DEMO_TRANSACTIONS);
@@ -292,40 +291,63 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
       return;
     }
     setTxLoading(true);
+    setTxError(false);
+    const ticket = ++txRequest.current;
     try {
-      const params = { page: pageNum, page_size: 8 };
-      if (queryParams.date_from) params.date_from = queryParams.date_from;
-      if (queryParams.date_to) params.date_to = queryParams.date_to;
-      if (queryParams.payment_method) params.payment_method = queryParams.payment_method;
+      const params = { ...queryParams, report_filters: 1, page: pageNum, page_size: 8 };
       const res = await apiClient.listSalesPurchases(params, { suppressExpiryCallback: true });
+      if (ticket !== txRequest.current) return;
+      const pagination = res?.pagination ?? res;
       setTxRows(res?.purchases || []);
-      setTxTotalPages(res?.total_pages || 1);
-      setTxTotalCount(res?.total_filtered ?? (res?.purchases?.length || 0));
+      setTxTotalPages(pagination?.total_pages || 1);
+      setTxTotalCount(pagination?.total_filtered ?? (res?.purchases?.length || 0));
     } catch {
-      setTxRows([]);
+      if (ticket === txRequest.current) {
+        setTxRows([]);
+        setTxTotalCount(0);
+        setTxError(true);
+      }
     } finally {
-      setTxLoading(false);
+      if (ticket === txRequest.current) setTxLoading(false);
     }
   }, [apiClient, liveMode]);
 
   useEffect(() => {
-    loadFilterOptions();
-  }, [loadFilterOptions]);
+    if (canViewReports) loadFilterOptions();
+  }, [canViewReports, loadFilterOptions]);
 
   useEffect(() => {
-    loadReport(appliedFilters);
-    setTxPage(1);
-  }, [appliedFilters, loadReport]);
+    if (canViewReports) loadReport(appliedFilters);
+  }, [appliedFilters, loadReport, canViewReports]);
 
   useEffect(() => {
-    if (!forbidden) {
+    if (canViewReports && !forbidden) {
       loadTransactions(appliedFilters, txPage);
     }
-  }, [appliedFilters, txPage, forbidden, loadTransactions]);
+  }, [appliedFilters, txPage, forbidden, loadTransactions, canViewReports]);
+
+  function removeFilter(key) {
+    const next = { ...appliedFilters, [key]: key === 'expense_scope' ? 'all' : '' };
+    if (key.startsWith('date_')) setActivePreset(!next.date_from && !next.date_to ? '30d' : 'custom');
+    setTxPage(1);
+    setAppliedFilters(next);
+    setFilters(next);
+  }
+  const displayDate = date => /^20[0-9]{2}-[0-9]{2}-[0-9]{2}$/.test(date) ? formatJalaliDisplay(date) : toFaDigits(date);
+  const activeItems = [
+    ['date_from', 'از', displayDate(appliedFilters.date_from)],
+    ['date_to', 'تا', displayDate(appliedFilters.date_to)],
+    ['category', 'دسته', options.categories?.find(c => String(c.id) === appliedFilters.category)?.name],
+    ['product', 'محصول', options.products?.find(c => String(c.id) === appliedFilters.product)?.name],
+    ['payment_method', 'پرداخت', options.payment_methods?.find(m => m.value === appliedFilters.payment_method)?.label],
+    ['expense_scope', 'هزینه', options.expense_scopes?.find(m => m.value === appliedFilters.expense_scope)?.label],
+  ].map(([key, label, caption]) => ({ label, remove: () => removeFilter(key),
+    value: appliedFilters[key] && appliedFilters[key] !== 'all' && (caption || appliedFilters[key]) }));
 
   const handleApplyFilters = (e) => {
     e.preventDefault();
     setActivePreset('custom');
+    setTxPage(1);
     setAppliedFilters({ ...filters });
     setFiltersOpen(false);
   };
@@ -341,17 +363,19 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
     };
     setActivePreset('30d');
     setFilters(empty);
+    setTxPage(1);
     setAppliedFilters(empty);
   };
 
   const applyPreset = (presetKey, daysBack) => {
     setActivePreset(presetKey);
     const next = {
-      ...filters,
-      date_from: isoOffsetDays(daysBack),
-      date_to: isoOffsetDays(0),
+      ...appliedFilters,
+      date_from: offsetDate(daysBack),
+      date_to: offsetDate(0),
     };
     setFilters(next);
+    setTxPage(1);
     setAppliedFilters(next);
   };
 
@@ -455,6 +479,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
             <button
               type="button"
               className={`sn-chip ${activePreset === 'today' ? 'active' : ''}`}
+              aria-pressed={activePreset === 'today'}
               onClick={() => applyPreset('today', 0)}
             >
               امروز
@@ -462,6 +487,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
             <button
               type="button"
               className={`sn-chip ${activePreset === '7d' ? 'active' : ''}`}
+              aria-pressed={activePreset === '7d'}
               onClick={() => applyPreset('7d', 6)}
             >
               ۷ روز اخیر
@@ -469,6 +495,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
             <button
               type="button"
               className={`sn-chip ${activePreset === '30d' ? 'active' : ''}`}
+              aria-pressed={activePreset === '30d'}
               onClick={() => applyPreset('30d', 29)}
             >
               ۳۰ روز اخیر
@@ -482,7 +509,7 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
               className="sn-btn sn-btn-sm"
               aria-haspopup="dialog"
               aria-expanded={filtersOpen}
-              onClick={() => setFiltersOpen(true)}
+              onClick={() => { setFilters(appliedFilters); setFiltersOpen(true); }}
               data-testid="reports-toggle-filters"
             >
               <span>فیلترهای پیشرفته{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
@@ -496,11 +523,12 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
                 disabled={loading}
                 data-testid="reports-reset-filters"
               >
-                پاک‌سازی
+                پاک کردن همه
               </button>
             )}
           </div>
         </div>
+        <ActiveFilters items={activeItems} restore={() => filterToggleRef.current?.focus()} />
       </div>
 
       {loading && (
@@ -868,7 +896,8 @@ export default function ReportsPage({ apiClient, liveMode, currentUser, onNotify
               </div>
             </div>
 
-            {txLoading ? (
+            {txError ? <div role="alert">دریافت تراکنش‌ها انجام نشد. <button type="button"
+              onClick={() => loadTransactions(appliedFilters, txPage)}>تلاش مجدد</button></div> : txLoading ? (
               <div className="sn-state" role="status"><p>در حال بارگذاری تراکنش‌ها…</p></div>
             ) : txRows.length === 0 ? (
               <div className="sn-state"><p>تراکنشی مطابق فیلتر فعلی یافت نشد.</p></div>

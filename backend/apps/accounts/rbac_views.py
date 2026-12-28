@@ -11,15 +11,19 @@ Authorization:
 
 from __future__ import annotations
 
+from datetime import date
+
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group, Permission
 from django.db import IntegrityError, transaction
+from django.db.models import Q, Value
+from django.db.models.functions import TruncDate
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.catalog.calendar import format_jalali_date, normalize_digits
+from apps.catalog.calendar import BUSINESS_TIME_ZONE, format_jalali_date, normalize_digits
 from apps.expenses.models import ExpenseAuditLog
 from apps.sales.models import PurchaseAuditLog
 from .models import SecurityAuditLog
@@ -441,10 +445,58 @@ class RbacAuditLogListView(RbacManagementAPIView):
         except ValueError:
             return Response({"detail": "پارامتر صفحه‌بندی نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
 
+        query = request.query_params.get("q", "").strip()
+        try:
+            start_day, end_day = [
+                date.fromisoformat(normalize_digits(request.query_params[key])) if request.query_params.get(key) else None
+                for key in ("date_from", "date_to")
+            ]
+            if start_day and end_day and start_day > end_day:
+                raise ValueError
+        except ValueError:
+            return Response({"detail": "بازهٔ تاریخ ممیزی معتبر نیست."}, status=status.HTTP_400_BAD_REQUEST)
+
+        def matching(rows, target):
+            if start_day or end_day:
+                rows = rows.alias(local_day=TruncDate("created_at", tzinfo=BUSINESS_TIME_ZONE))
+                if start_day:
+                    rows = rows.filter(local_day__gte=start_day)
+                if end_day:
+                    rows = rows.filter(local_day__lte=end_day)
+            if query:
+                actions = [key for key, label in rows.model._meta.get_field("action").choices
+                           if query.casefold() in str(label).casefold()]
+                rows = rows.filter(Q(actor__username__icontains=query) | Q(reason__icontains=query)
+                                   | Q(action__in=actions) | Q(**{target + "__icontains": query}))
+            return rows.order_by()
+
+        # Page lightweight keys in PostgreSQL before fetching any snapshots.
+        sources = {
+            "security": (SecurityAuditLog, "target_label"),
+            "sales": (PurchaseAuditLog, "purchase__receipt_code"),
+            "expenses": (ExpenseAuditLog, "expense__expense_code"),
+        }
+        keys = [
+            matching(model.objects.all(), target).annotate(kind=Value(kind)).values_list("created_at", "kind", "id")
+            for kind, (model, target) in sources.items() if source in ("all", kind)
+        ]
+        timeline = keys[0].union(*keys[1:], all=True) if len(keys) > 1 else keys[0]
+        total_filtered = timeline.count()
+        start = (page - 1) * page_size
+        positions = {}
+        if start < total_filtered:
+            window = timeline.order_by("-created_at", "kind", "-id")[start : start + page_size]
+            positions = {(kind, pk): index for index, (_, kind, pk) in enumerate(window)}
+
+        def selected(rows, kind):
+            return rows.filter(pk__in=[pk for key, pk in positions if key == kind])
+
         entries = []
+        order = {}
 
         if source in ("all", "security"):
-            for row in SecurityAuditLog.objects.select_related("actor").all()[:200]:
+            for row in selected(SecurityAuditLog.objects.select_related("actor"), "security"):
+                order[f"sec-{row.pk}"] = positions[("security", row.pk)]
                 entries.append(
                     {
                         "id": f"sec-{row.pk}",
@@ -460,12 +512,13 @@ class RbacAuditLogListView(RbacManagementAPIView):
                         "after_snapshot": row.after_snapshot,
                         "actor": row.actor.username if row.actor_id else "",
                         "created_at": row.created_at.isoformat(),
-                        "created_at_jalali": format_jalali_date(row.created_at.date(), persian_digits=True),
+                        "created_at_jalali": format_jalali_date(row.created_at.astimezone(BUSINESS_TIME_ZONE).date(), persian_digits=True),
                     }
                 )
 
         if source in ("all", "sales"):
-            for row in PurchaseAuditLog.objects.select_related("actor", "purchase").order_by("-created_at", "-pk")[:200]:
+            for row in selected(PurchaseAuditLog.objects.select_related("actor", "purchase"), "sales"):
+                order[f"sales-{row.pk}"] = positions[("sales", row.pk)]
                 entries.append(
                     {
                         "id": f"sales-{row.pk}",
@@ -481,12 +534,13 @@ class RbacAuditLogListView(RbacManagementAPIView):
                         "after_snapshot": row.after_snapshot,
                         "actor": row.actor.username if row.actor_id else "",
                         "created_at": row.created_at.isoformat(),
-                        "created_at_jalali": format_jalali_date(row.created_at.date(), persian_digits=True),
+                        "created_at_jalali": format_jalali_date(row.created_at.astimezone(BUSINESS_TIME_ZONE).date(), persian_digits=True),
                     }
                 )
 
         if source in ("all", "expenses"):
-            for row in ExpenseAuditLog.objects.select_related("actor", "expense").order_by("-created_at", "-pk")[:200]:
+            for row in selected(ExpenseAuditLog.objects.select_related("actor", "expense"), "expenses"):
+                order[f"exp-{row.pk}"] = positions[("expenses", row.pk)]
                 entries.append(
                     {
                         "id": f"exp-{row.pk}",
@@ -502,15 +556,13 @@ class RbacAuditLogListView(RbacManagementAPIView):
                         "after_snapshot": row.after_snapshot,
                         "actor": row.actor.username if row.actor_id else "",
                         "created_at": row.created_at.isoformat(),
-                        "created_at_jalali": format_jalali_date(row.created_at.date(), persian_digits=True),
+                        "created_at_jalali": format_jalali_date(row.created_at.astimezone(BUSINESS_TIME_ZONE).date(), persian_digits=True),
                     }
                 )
 
-        entries.sort(key=lambda item: item["created_at"], reverse=True)
-        total_filtered = len(entries)
+        entries.sort(key=lambda item: order[item["id"]])
         total_pages = max(1, (total_filtered + page_size - 1) // page_size)
-        start = (page - 1) * page_size
-        page_items = entries[start : start + page_size]
+        page_items = entries
 
         return Response(
             {

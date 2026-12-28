@@ -1,0 +1,41 @@
+/* Compact controls follow the width of the ledger, including the narrow POS column. */
+.sn-filters, .sn-applied { --filter-active: #8b3023; min-width: 0; }
+.sn-filters { margin-block: .5rem .85rem; direction: rtl; }
+.sn-filter-line, .sn-applied, .sn-quick { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+.sn-filter-line > :is(input, label, .sn-field, .sales-field, .list-search, .sales-crm-search) {
+  flex: 1 1 14rem; min-width: 0; margin: 0; max-width: 100%;
+}
+.sn-filters input[type=search], .sn-filters select {
+  width: 100%; min-width: 0; min-height: 42px; border: 1px solid var(--sn-border);
+  color: var(--sn-navy); background: var(--sn-surface); border-radius: 9px; padding: .4rem .7rem; font: inherit;
+}
+.sn-filter-line .list-search input { background: transparent; border: 0; min-width: 0; }
+.sn-filter-toggle, .sn-applied button, .sn-quick button {
+  font: inherit; color: var(--sn-navy); background: transparent; border: 1px solid transparent;
+  min-height: 42px; padding: .22rem .6rem; cursor: pointer; border-radius: 8px; max-width: 100%;
+}
+.sn-quick [aria-pressed=true], .sn-toolbar .sn-chip[aria-pressed=true],
+.sales-filter-pills [aria-pressed=true] { text-decoration: underline; text-underline-offset: .25em; }
+.sn-filter-toggle { border-color: var(--sn-border); background: var(--sn-surface); }
+.sn-filter-toggle[aria-expanded=true], .sn-quick button:hover { background: var(--sn-navy-soft); color: var(--sn-cobalt); }
+.sn-quick { background: var(--sn-cream); border-radius: 9px; gap: 0; }
+.sn-quick button[aria-pressed=true], .sn-applied button:not(.sn-reset), .sn-toolbar .sn-chip.active {
+  background: #fff7f4; border-color: #d7b8af; color: #8b3023;
+}
+.sn-applied { margin-block-start: .45rem; }
+.sn-applied button { overflow-wrap: anywhere; min-height: 36px; line-height: 1.35; }
+.sn-applied .sn-reset { text-decoration: underline; text-underline-offset: .22em; }
+.sn-filter-more:not([hidden]) {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .6rem; align-items: end; margin-block-start: .55rem; padding-block: .55rem; border-block: 1px solid var(--sn-border);
+}
+.sn-filter-more[hidden] { display: none; }
+.sn-filter-more > * { min-width: 0; max-width: 100%; }
+.sn-filters :focus-visible, .sn-applied button:focus-visible { outline: 2px solid var(--sn-cobalt); outline-offset: 2px; }
+.sn-filters .list-search:focus-within { outline: 2px solid var(--sn-cobalt); outline-offset: 2px; }
+.sn-filters .list-search input:focus-visible { outline: none; box-shadow: none; }
+@media (max-width: 600px) {
+  .sn-filter-line > :is(input, label, .sn-field, .sales-field, .list-search, .sales-crm-search) { flex-basis: 100%; }
+  .sn-quick, .sn-filter-toggle { flex: 1 1 auto; justify-content: space-evenly; }
+  .sn-applied button, .sn-filter-toggle, .sn-quick button { min-height: 44px; }
+}
