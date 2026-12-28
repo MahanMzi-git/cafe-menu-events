@@ -1,3 +1,4 @@
+import FilterBar from '../components/FilterBar.jsx';
 import { useEffect, useState } from 'react';
 import Pagination from './Pagination.jsx';
 import { formatTomanEN } from '../services/content.js';
@@ -106,6 +107,7 @@ export default function CustomerCrmPanel({
           <button
             type="button"
             className={`sales-kpi-card sales-kpi-button ${crmFilter === 'inactive' ? 'is-selected' : ''}`}
+            aria-pressed={crmFilter === 'inactive'}
             onClick={() => onFilterChange(crmFilter === 'inactive' ? 'all' : 'inactive')}
             data-testid="crm-kpi-inactive-btn"
           >
@@ -165,34 +167,9 @@ export default function CustomerCrmPanel({
       )}
 
       {/* Filter & search bar */}
-      <div className="sales-panel sales-crm-toolbar">
-        <div className="sales-filter-pills" role="tablist" aria-label="فیلتر وضعیت مشتریان">
-          <button
-            type="button"
-            className={`sales-pill-btn ${crmFilter === 'all' ? 'active' : ''}`}
-            onClick={() => onFilterChange('all')}
-            data-testid="crm-filter-all"
-          >
-            همه مشتریان
-          </button>
-          <button
-            type="button"
-            className={`sales-pill-btn ${crmFilter === 'inactive' ? 'active' : ''}`}
-            onClick={() => onFilterChange('inactive')}
-            data-testid="crm-filter-inactive"
-          >
-            مشتریان غیرفعال ({formatTomanEN(summary?.inactive_customers ?? 0)})
-          </button>
-          <button
-            type="button"
-            className={`sales-pill-btn ${crmFilter === 'returning' ? 'active' : ''}`}
-            onClick={() => onFilterChange('returning')}
-            data-testid="crm-filter-returning"
-          >
-            مشتریان بازگشتی ({formatTomanEN(summary?.returning_customers ?? 0)})
-          </button>
-        </div>
-        <div className="sales-crm-search">
+      <FilterBar name="فیلتر مشتریان" query={crmQuery} onQuery={onQueryChange}
+        items={[{ label: 'وضعیت', value: { inactive: 'غیرفعال', returning: 'بازگشتی' }[crmFilter], remove: () => onFilterChange('all') }]}
+        onReset={() => onFilterChange('all')} search={<div className="sales-crm-search">
           <input
             type="search"
             placeholder="جستجو با نام یا شماره تلفن…"
@@ -202,7 +179,37 @@ export default function CustomerCrmPanel({
             data-testid="crm-search-input"
           />
         </div>
-      </div>
+        }>
+        <div className="sales-filter-pills" role="group" aria-label="فیلتر وضعیت مشتریان">
+          <button
+            type="button"
+            className={`sales-pill-btn ${crmFilter === 'all' ? 'active' : ''}`}
+            onClick={() => onFilterChange('all')}
+            aria-pressed={crmFilter === 'all'}
+            data-testid="crm-filter-all"
+          >
+            همه مشتریان
+          </button>
+          <button
+            type="button"
+            className={`sales-pill-btn ${crmFilter === 'inactive' ? 'active' : ''}`}
+            onClick={() => onFilterChange('inactive')}
+            aria-pressed={crmFilter === 'inactive'}
+            data-testid="crm-filter-inactive"
+          >
+            مشتریان غیرفعال ({formatTomanEN(summary?.inactive_customers ?? 0)})
+          </button>
+          <button
+            type="button"
+            className={`sales-pill-btn ${crmFilter === 'returning' ? 'active' : ''}`}
+            onClick={() => onFilterChange('returning')}
+            aria-pressed={crmFilter === 'returning'}
+            data-testid="crm-filter-returning"
+          >
+            مشتریان بازگشتی ({formatTomanEN(summary?.returning_customers ?? 0)})
+          </button>
+        </div>
+      </FilterBar>
 
       {crmError && (
         <div className="sales-panel" role="alert" data-testid="crm-error-banner">

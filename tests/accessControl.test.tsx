@@ -60,6 +60,7 @@ describe('PR11 AccessControlPage unit & security tests', () => {
       );
     });
     expect(container.querySelector('[data-testid="access-forbidden"]')).not.toBeNull();
+    for (const request of Object.values(apiClient)) expect(request).not.toHaveBeenCalled();
     expect(container.textContent).toContain('دسترسی محدود به مدیر امنیت و سوپرکاربر');
   });
 

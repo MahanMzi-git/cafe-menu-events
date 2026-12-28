@@ -1,3 +1,4 @@
+import FilterBar from '../components/FilterBar.jsx';
 import { useLanguage } from "../i18n/index.js";
 import { useEffect, useState } from 'react';
 import Icon from '../components/Icon.jsx';
@@ -56,7 +57,7 @@ export default function Gallery({
   };
   const allChildren = active ? items.filter(i => String(i.collectionId) === String(active.id)) : [];
   const shownItems = allChildren.filter(i => normalize(`${i.name} ${i.description}`).includes(normalize(query)) && (status === 'all' || i.status === status));
-  const collections = data.collections.filter(c => c.audience === audience && (normalize(`${c.name} ${c.title}`).includes(normalize(query)) || items.some(i => String(i.collectionId) === String(c.id) && normalize(i.name).includes(normalize(query)))));
+  const collections = data.collections.filter(c => c.audience === audience && (status === 'all' || c.status === status) && (normalize(`${c.name} ${c.title}`).includes(normalize(query)) || items.some(i => String(i.collectionId) === String(c.id) && normalize(i.name).includes(normalize(query)))));
   const counts = key => ({
     collections: data.collections.filter(c => c.audience === key).length,
     items: items.filter(i => data.collections.some(c => String(c.id) === String(i.collectionId) && c.audience === key)).length
@@ -84,7 +85,13 @@ export default function Gallery({
           }}><span>{t(label)}</span><small>{fa(count.collections)} {t("مجموعه")} <span aria-hidden="true">·</span> {fa(count.items)} {t("آیتم")}</small></button>;
         })}</div>
       <section className="surface management-surface" id="gallery-collections" role="tabpanel" aria-labelledby={`audience-${audience}`}>
-        <label className="list-search"><Icon name="search" size={20} /><span className="sr-only">{t("جست‌وجوی مجموعه یا آیتم")}</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder={t("نام مجموعه یا آیتم را جست‌وجو کنید…")} /></label>
+        <FilterBar name="فیلتر مجموعه‌ها" query={query} onQuery={setQuery}
+          items={[{ label: 'وضعیت', value: { published: 'منتشرشده', draft: 'پیش‌نویس' }[status], remove: () => setStatus('all') }]}
+          onReset={() => setStatus('all')} search={<label className="list-search"><Icon name="search" size={20} /><span className="sr-only">{t("جست‌وجوی مجموعه یا آیتم")}</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder={t("نام مجموعه یا آیتم را جست‌وجو کنید…")} /></label>}>
+          <SelectMenu compact ariaLabel="وضعیت مجموعه" value={status} onChange={setStatus} options={[
+            { value: 'all', label: 'همهٔ وضعیت‌ها' }, { value: 'published', label: 'منتشرشده' }, { value: 'draft', label: 'پیش‌نویس' },
+          ]} />
+        </FilterBar>
         <div className="list-summary" role="status"><span>{fa(collections.length)} {t("مجموعهٔ")} {t(audienceNames[audience])}</span><small>{t("هر مجموعه می‌تواند چندین آیتم داشته باشد")}</small></div>
         <div className="gallery-collection-grid">{collections.map(collection => {
             const children = items.filter(i => String(i.collectionId) === String(collection.id));

@@ -1,4 +1,5 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
+import FilterBar from '../components/FilterBar.jsx';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
 import Modal from '../components/Modal.jsx';
 import PersianDatePicker from '../components/PersianDatePicker.jsx';
@@ -190,30 +191,40 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
     }
   }, [apiClient, liveMode]);
 
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState('');
+  const auditRequest = useRef(0);
   const loadAudit = useCallback(async (source, pageNum) => {
     if (!liveMode || !apiClient) return;
+    setAuditLoading(true);
+    setAuditError('');
+    const ticket = ++auditRequest.current;
     try {
-      const res = await apiClient.listRbacAuditLogs({ source, page: pageNum, page_size: 20 });
+      const res = await apiClient.listRbacAuditLogs({ source, page: pageNum, page_size: 20, q: auditSearch.trim(), date_from: auditDateFrom, date_to: auditDateTo });
+      if (ticket !== auditRequest.current) return;
       setAuditLogs(res?.entries || []);
       setAuditTotalPages(res?.total_pages || 1);
     } catch (err) {
+      if (ticket !== auditRequest.current) return;
       if (err?.status === 403) {
         setForbidden(true);
       } else {
-        setError(err?.message || 'دریافت گزارش ممیزی با خطا مواجه شد.');
+        setAuditError(err?.message || 'دریافت گزارش ممیزی با خطا مواجه شد.');
       }
+    } finally {
+      if (ticket === auditRequest.current) setAuditLoading(false);
     }
-  }, [apiClient, liveMode]);
+  }, [apiClient, liveMode, auditSearch, auditDateFrom, auditDateTo]);
 
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (canManageRbac) loadAll();
+  }, [canManageRbac, loadAll]);
 
   useEffect(() => {
-    if (liveMode && !forbidden) {
+    if (liveMode && canManageRbac && !forbidden) {
       loadAudit(auditSource, auditPage);
     }
-  }, [auditSource, auditPage, forbidden, liveMode, loadAudit]);
+  }, [auditSource, auditPage, forbidden, liveMode, canManageRbac, loadAudit]);
 
   const groupedPermissions = useMemo(() => {
     const map = new Map();
@@ -232,6 +243,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
   }, [permissions]);
 
   const filteredAuditLogs = useMemo(() => {
+    if (liveMode) return auditLogs;
     const q = auditSearch.trim().toLowerCase();
     return auditLogs.filter((entry) => {
       if (q) {
@@ -243,7 +255,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       if (auditDateTo && isoDay && isoDay > auditDateTo) return false;
       return true;
     });
-  }, [auditLogs, auditSearch, auditDateFrom, auditDateTo]);
+  }, [liveMode, auditLogs, auditSearch, auditDateFrom, auditDateTo]);
 
   const openUserModal = (user) => {
     setEditingUser(user);
@@ -274,7 +286,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       setEditingUser(null);
       onNotify?.(`نقش‌های کاربر «${editingUser.username}» با ثبت در ممیزی به‌روزرسانی شد.`);
       await loadAll();
-      await loadAudit(auditSource, 1);
+      if (auditPage === 1) await loadAudit(auditSource, 1); else setAuditPage(1);
     } catch (err) {
       setModalError(err?.message || 'ذخیره نقش‌های کاربر با خطا مواجه شد.');
     } finally {
@@ -334,7 +346,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       }
       setEditingRole(null);
       await loadAll();
-      await loadAudit(auditSource, 1);
+      if (auditPage === 1) await loadAudit(auditSource, 1); else setAuditPage(1);
     } catch (err) {
       setModalError(err?.message || 'ذخیره نقش با خطا مواجه شد.');
     } finally {
@@ -360,7 +372,7 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
       onNotify?.(`نقش «${deletingRole.name}» با ثبت در ممیزی حذف شد.`);
       setDeletingRole(null);
       await loadAll();
-      await loadAudit(auditSource, 1);
+      if (auditPage === 1) await loadAudit(auditSource, 1); else setAuditPage(1);
     } catch (err) {
       setModalError(err?.message || 'حذف نقش با خطا مواجه شد.');
     } finally {
@@ -700,7 +712,12 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
             تمامی سوابق ممیزی در لایه سرور و پایگاه داده محافظت‌شده و تغییرناپذیر (غیرقابل ویرایش و غیرقابل حذف) هستند.
           </div>
 
-          <div className="acc-audit-filters" role="search" aria-label="فیلترهای گزارش ممیزی">
+          <FilterBar name="فیلترهای گزارش ممیزی" query={auditSearch}
+            onQuery={value => { setAuditSearch(value); setAuditPage(1); }}
+            dates={[auditDateFrom, auditDateTo, (from, to) => { setAuditDateFrom(from); setAuditDateTo(to); setAuditPage(1); }]}
+            items={[{ label: 'منبع', value: { security: 'امنیت و نقش‌ها', sales: 'مالی فروش', expenses: 'هزینه‌ها' }[auditSource],
+              remove: () => { setAuditSource('all'); setAuditPage(1); } }]}
+            onReset={() => setAuditSource('all')} search={
             <div className="sn-field">
               <label htmlFor="audit-search-input">جست‌وجو (عامل، هدف یا دلیل)</label>
               <input
@@ -708,10 +725,11 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                 type="search"
                 placeholder="مثلاً نام نقش یا نام کاربری…"
                 value={auditSearch}
-                onChange={(e) => setAuditSearch(e.target.value)}
+                onChange={e => { setAuditSearch(e.target.value); setAuditPage(1); }}
                 data-testid="audit-search-input"
               />
             </div>
+            }>
             <div className="sn-field">
               <label htmlFor="audit-source-filter">بخش / منبع</label>
               <SelectMenu
@@ -747,9 +765,11 @@ export default function AccessControlPage({ apiClient, liveMode, currentUser, on
                 placeholder="انتخاب تاریخ پایان…"
               />
             </div>
-          </div>
+          </FilterBar>
 
-          {filteredAuditLogs.length === 0 ? (
+          {auditLoading ? <p role="status">در حال دریافت سوابق…</p> : auditError ?
+            <div role="alert">{auditError} <button type="button" onClick={() => loadAudit(auditSource, auditPage)}>تلاش مجدد</button></div> :
+            filteredAuditLogs.length === 0 ? (
             <div className="sn-state">
               <p>سابقه ممیزی مطابق فیلتر انتخابی یافت نشد.</p>
             </div>

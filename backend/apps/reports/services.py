@@ -81,8 +81,9 @@ def parse_report_filters(params: dict, *, now: datetime | None = None) -> dict:
     raw_from = (params.get("date_from") or "").strip()
     raw_to = (params.get("date_to") or "").strip()
 
-    date_from = parse_expense_date(raw_from) if raw_from else (today - timedelta(days=DEFAULT_REPORT_SPAN_DAYS - 1))
     date_to = parse_expense_date(raw_to) if raw_to else today
+    # An end-only historical report uses the 30 days ending on that date.
+    date_from = parse_expense_date(raw_from) if raw_from else (date_to - timedelta(days=DEFAULT_REPORT_SPAN_DAYS - 1))
 
     if date_from > date_to:
         raise ValidationError({"date_from": "تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد."})

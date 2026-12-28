@@ -19,6 +19,24 @@ User = get_user_model()
 
 
 class RbacAndAuditSecurityTests(TestCase):
+    def test_filtered_audit_crosses_200_without_losing_rows(self):
+        rows = SecurityAuditLog.objects.bulk_create([
+            SecurityAuditLog(actor=self.superuser, action="role_created", target_type="group",
+                             target_id=str(i), target_label="timeline", reason="matching" if i < 205 else "other")
+            for i in range(210)
+        ])
+        client = self._client(self.rbac_manager)
+        url = "/api/v1/manage/access/audit-logs/"
+        params = {"q": "matching", "page_size": 100, "date_from": "2000-01-01"}
+        ids = []
+        for page in (1, 2, 3):
+            result = client.get(url, {**params, "page": page}).json()
+            self.assertEqual((result["total_filtered"], result["total_pages"]), (205, 3))
+            ids.extend(entry["id"] for entry in result["entries"])
+        self.assertEqual(ids, [f"sec-{row.pk}" for row in reversed(rows[:205])])
+        self.assertEqual(client.get(url, {**params, "page": 4}).json()["entries"], [])
+        self.assertEqual(self._client(self.expense_only).get(url, params).status_code, 403)
+
     def setUp(self):
         self.superuser = User.objects.create_superuser(
             username="rbac_super",
@@ -193,6 +211,13 @@ class RbacAndAuditSecurityTests(TestCase):
         audit_res = client.get("/api/v1/manage/access/audit-logs/?source=security")
         self.assertEqual(audit_res.status_code, 200)
         self.assertEqual(audit_res.json()["total_filtered"], 3)
+        url = "/api/v1/manage/access/audit-logs/"
+        found = client.get(url, {"source": "security", "page_size": 1, "q": "ایجاد نقش"}).json()
+        self.assertEqual(found["total_filtered"], 1)
+        self.assertEqual(found["entries"][0]["action"], "role_created")
+        self.assertEqual(client.get(url, {"date_to": "2001-01-01"}).json()["total_filtered"], 0)
+        self.assertEqual(client.get(url, {"date_from": "bad"}).status_code, 400)
+        self.assertEqual(self._client(self.expense_only).get(url, {"q": "ایجاد نقش"}).status_code, 403)
 
     def test_privilege_escalation_and_self_lockout_prevention(self):
         mgr_client = self._client(self.rbac_manager)

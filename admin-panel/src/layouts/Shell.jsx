@@ -1,8 +1,7 @@
 import { useLanguage } from "../i18n/index.js";
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
-import LanguageToggle from '../components/LanguageToggle.jsx';
-import { asset, fa, nav, normalize } from '../services/content.js';
+import { asset, fa, nav as allNav, normalize } from '../services/content.js';
 const PAGE_SUBTITLES = {
   dashboard: 'امروز هم با سلیقهٔ شما، سینادیا زیباتر است.',
   sales: 'صندوق فروش کافه، مشتریان، وفاداری و تاریخچه فاکتورها',
@@ -31,6 +30,12 @@ export default function Shell({
   const {
     t
   } = useLanguage();
+  const nav = allNav.filter(({ id }) => {
+    if (!isLiveMode || authUser?.is_superuser) return true;
+    if (id === 'access') return authUser?.can_manage_rbac;
+    if (id === 'reports') return authUser?.can_view_reports || authUser?.is_manager || authUser?.is_expense_manager;
+    return true;
+  });
   const [more, setMore] = useState(false),
     [panel, setPanel] = useState(''),
     [query, setQuery] = useState(''),
@@ -188,7 +193,7 @@ export default function Shell({
       <header className="topbar" ref={header}>
         <a href="#/dashboard" className="mobile-brand" lang="en">Sinadia<small>Café & Events</small></a>
         <div className="greeting"><span className="avatar">{t("س")}</span><div><h1>{page === 'dashboard' ? t("سلام، به خانه خوش آمدید") : t(nav.find(n => n.id === page)?.label)}</h1><p data-testid="topbar-subtitle">{t(PAGE_SUBTITLES[page] || 'مدیریت خانه سینادیا')}</p></div></div>
-        <div className="header-tools"><LanguageToggle />
+        <div className="header-tools">
           <div className={'global-search ' + (panel === 'search' ? 'search-open' : '')}>
             <button type="button" ref={searchButton} className="search-toggle" aria-label={t(panel === 'search' ? 'بستن جست‌وجو' : 'باز کردن جست‌وجو')} aria-expanded={panel === 'search'} aria-controls="header-search-panel" onClick={() => {
               if (panel === 'search') { setPanel(''); setQuery(''); }

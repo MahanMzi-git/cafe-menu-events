@@ -14,7 +14,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import IsManagerUser, IsStaffUser, is_sales_manager
+from apps.accounts.permissions import IsManagerUser, IsStaffUser, is_reports_viewer, is_sales_manager
 from apps.catalog.calendar import BUSINESS_TIME_ZONE, normalize_digits, parse_jalali_date
 from apps.catalog.locks import acquire_catalog_consistency_lock
 from apps.catalog.models import MenuItem
@@ -137,8 +137,9 @@ def _purchase_queryset():
     )
 
 
-def _sales_summary_dict() -> dict:
-    agg = Purchase.objects.filter(SUCCESSFUL_PURCHASE_Q).aggregate(
+def _sales_summary_dict(purchases=None) -> dict:
+    source = Purchase.objects if purchases is None else purchases
+    agg = source.filter(SUCCESSFUL_PURCHASE_Q).aggregate(
         total_purchases=Count("id"),
         gross_paid=Sum("paid_amount_toman"),
         total_refunded=Sum("refunded_amount_toman"),
@@ -416,6 +417,9 @@ class PurchaseListCreateView(SalesManagementAPIView):
     permission_classes = [IsStaffUser]
 
     def get(self, request):
+        report_mode = request.query_params.get("report_filters") == "1"
+        if report_mode and not is_reports_viewer(request.user):
+            self.permission_denied(request)
         try:
             page = _parse_positive_int_param(
                 request.query_params.get("page"),
@@ -430,8 +434,8 @@ class PurchaseListCreateView(SalesManagementAPIView):
             )
             raw_date_from = (request.query_params.get("date_from") or "").strip()
             raw_date_to = (request.query_params.get("date_to") or "").strip()
-            parsed_from = _parse_filter_date(raw_date_from, "date_from") if raw_date_from else None
-            parsed_to = _parse_filter_date(raw_date_to, "date_to") if raw_date_to else None
+            parsed_from = _parse_filter_date(raw_date_from, "date_from") if raw_date_from and not report_mode else None
+            parsed_to = _parse_filter_date(raw_date_to, "date_to") if raw_date_to and not report_mode else None
             if parsed_from and parsed_to and parsed_from > parsed_to:
                 raise ValueError("تاریخ شروع نمی‌تواند بعد از تاریخ پایان باشد.")
         except ValueError as exc:
@@ -445,7 +449,21 @@ class PurchaseListCreateView(SalesManagementAPIView):
 
         if fin_status:
             qs = qs.filter(financial_status=fin_status)
-        if method:
+        if report_mode:
+            # Reuse the report's Tehran window, item snapshots and split payment rules.
+            from apps.reports.services import _filter_purchases, parse_report_filters
+
+            try:
+                filters = parse_report_filters(request.query_params)
+            except DjangoValidationError as exc:
+                return Response({"detail": exc.messages[0]}, status=status.HTTP_400_BAD_REQUEST)
+            parsed_from, parsed_to = filters["date_from"], filters["date_to"]
+            matched = _filter_purchases(
+                filters["date_from"], filters["date_to"], category=filters["category"],
+                product=filters["product"], payment_method=filters["payment_method"],
+            )
+            qs = qs.filter(pk__in=matched.values("pk"))
+        elif method:
             qs = qs.filter(payment_method_summary=method)
         if customer_id.isdigit():
             qs = qs.filter(customer_id=int(customer_id))
@@ -467,10 +485,10 @@ class PurchaseListCreateView(SalesManagementAPIView):
                     customer_phone_snapshot__icontains=norm_q
                 )
             qs = qs.filter(q_filter)
-        if parsed_from is not None:
+        if not report_mode and parsed_from is not None:
             start_dt = datetime.combine(parsed_from, time.min, tzinfo=BUSINESS_TIME_ZONE)
             qs = qs.filter(created_at__gte=start_dt)
-        if parsed_to is not None:
+        if not report_mode and parsed_to is not None:
             end_exclusive_dt = datetime.combine(parsed_to + timedelta(days=1), time.min, tzinfo=BUSINESS_TIME_ZONE)
             qs = qs.filter(created_at__lt=end_exclusive_dt)
 
@@ -481,7 +499,7 @@ class PurchaseListCreateView(SalesManagementAPIView):
         return Response(
             {
                 "server_time": timezone.now().isoformat(),
-                "summary": _sales_summary_dict(),
+                "summary": _sales_summary_dict(qs) if request.query_params.get("filtered_summary") == "1" else _sales_summary_dict(),
                 "loyalty_settings": LoyaltySettingsSerializer(LoyaltySettings.get_solo()).data,
                 "pagination": {
                     "page": page,

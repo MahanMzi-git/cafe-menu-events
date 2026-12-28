@@ -141,7 +141,9 @@ test.describe('PR08 — Simple Sales & Customer Foundation Real Browser E2E', ()
     await page.fill('[data-testid="crm-inactive-days-input"]', '60');
     await page.click('[data-testid="crm-save-threshold-btn"]');
     await expect(page.locator('[data-testid="crm-configured-threshold-badge"]')).toContainText('60');
+    await page.getByRole('region', { name: 'فیلتر مشتریان' }).getByRole('button', { name: /فیلترهای پیشرفته/ }).click();
     await page.click('[data-testid="crm-filter-inactive"]');
+    await expect(page.getByTestId('crm-filter-inactive')).toHaveAttribute('aria-pressed', 'true');
     if (SCREENSHOT_DIR) {
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'pr08-crm-desktop.png'), fullPage: true });
     }

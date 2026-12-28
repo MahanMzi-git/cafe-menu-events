@@ -320,6 +320,24 @@ class FinancialReportsTests(TestCase):
         self.assertTrue(pdf_res.content.startswith(b"%PDF-"))
         self.assertGreater(len(pdf_res.content), 2000)
 
+    def test_report_boundaries_follow_selected_end_or_tehran_today(self):
+        from datetime import timedelta
+        from apps.reports.services import tehran_today
+
+        today = tehran_today()
+        client = self._client(self.sales_manager)
+        for params, start, end in [
+            ({}, today - timedelta(days=29), today),
+            ({"date_from": today.isoformat()}, today, today),
+            ({"date_to": "2024-03-01"}, "2024-02-01", "2024-03-01"),
+            ({"date_from": "2024-02-29", "date_to": "2024-03-01"}, "2024-02-29", "2024-03-01"),
+        ]:
+            with self.subTest(params=params):
+                result = client.get("/api/v1/manage/reports/financial/", params)
+                self.assertEqual(result.status_code, 200)
+                filters = result.json()["filters"]
+                self.assertEqual((filters["date_from"], filters["date_to"]), (str(start), str(end)))
+
     def test_invalid_filter_parameters_return_400_with_no_store(self):
         client = self._client(self.sales_manager)
         # Reversed date range
@@ -372,6 +390,17 @@ class FinancialReportsTests(TestCase):
         self.assertEqual(data["expenses"]["event_expenses_toman"], 0)
         self.assertEqual(data["expenses"]["total_expenses_toman"], 30000)
         self.assertEqual(data["operating_overview"]["approximate_operating_balance_toman"], 90000)
+
+        url = "/api/v1/manage/sales/purchases/"
+        params = {"report_filters": "1", "category": self.cat_coffee.pk, "product": self.item_latte.pk,
+                  "payment_method": "cash", "page_size": 1, "date_from": "2026-12-10", "date_to": "2026-12-10",
+                  "filtered_summary": "1"}
+        rows = client.get(url, params).json()
+        self.assertEqual(rows["pagination"]["total_filtered"], 1)
+        self.assertEqual(rows["summary"]["net_sales_toman"], 120000)
+        self.assertEqual(client.get(url, {**params, "product": self.item_cake.pk}).json()["purchases"], [])
+        self.assertEqual(client.get(url, {**params, "category": "-1"}).status_code, 400)
+        self.assertEqual(self._client(self.ordinary_staff).get(url, params).status_code, 403)
 
         # Filter options endpoint
         opt_res = client.get("/api/v1/manage/reports/filter-options/")
